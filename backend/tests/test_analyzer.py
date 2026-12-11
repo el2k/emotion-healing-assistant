@@ -54,10 +54,13 @@ def test_high_risk():
     assert r["heal_score"] == 1.0
 
 
-async def test_combined_fallback():
+def test_combined_fallback():
     # 未配置 LLM 时应返回 rule 结果，不抛异常
-    r = await analyzer.analyze("我今天很难过")
-    assert r["source"] == "rule"
+    # （同步包装：pytest 与 python -m tests.test_analyzer 两种运行方式均可）
+    async def _run():
+        r = await analyzer.analyze("我今天很难过")
+        assert r["source"] == "rule"
+    asyncio.run(_run())
 
 
 def main():

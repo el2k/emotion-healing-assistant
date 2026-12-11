@@ -114,7 +114,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '../../lib/echarts'
 import AdmIcon from '../../components/AdmIcon.vue'
 import { api } from '../../api'
 

@@ -14,6 +14,8 @@ from datetime import datetime
 
 from lunar_python import Solar
 
+from .. import timeutil as tu
+
 from .bazi import (SHENGXIAO, day_fortune_from_bazi)
 
 COLORS = ["月白", "竹青", "琥珀金", "藕荷粉", "黛蓝", "樱草黄", "石榴红", "雾灰紫", "湖水绿", "蜜柑橙"]
@@ -59,7 +61,7 @@ def daily_fortune(user_key: str, date: datetime | None = None,
         day_master_gan / day_master_wuxing: 来自八字排盘的日主信息。
         有这两个参数时走五行生克算法；否则按生肖+日支规则+确定性种子兜底。
     """
-    day = date or datetime.now()
+    day = date or tu.now_local()
     date_str = day.strftime("%Y-%m-%d")
 
     solar = Solar.fromYmd(day.year, day.month, day.day)

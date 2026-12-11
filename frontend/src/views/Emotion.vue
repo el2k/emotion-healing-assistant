@@ -232,7 +232,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '../lib/echarts'
 import { api } from '../api'
 
 const ranges = [
@@ -288,6 +288,11 @@ const pieEl = ref(null), lineEl = ref(null), barEl = ref(null)
 let pieChart, lineChart, barChart
 
 const heatWeeks = 13
+// 本地日期键（toISOString 是 UTC，东八区 8 点后会把"今天"错位到"明天"）
+const _localDateKey = (d) => {
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate()
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
 const heatCells = computed(() => {
   if (!profile.value) return []
   const map = {}
@@ -302,7 +307,7 @@ const heatCells = computed(() => {
     for (let d = 0; d < 7; d++) {
       const cur = new Date(start)
       cur.setDate(start.getDate() + w * 7 + d)
-      const key = cur.toISOString().slice(0, 10)
+      const key = _localDateKey(cur)
       const rec = map[key]
       if (rec) cells.push({ date: key, mood: rec.mood, count: rec.count, emotion: rec.emotion })
       else cells.push({ date: null })

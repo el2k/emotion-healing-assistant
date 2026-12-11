@@ -10,6 +10,8 @@ from datetime import datetime
 
 from lunar_python import Solar
 
+from .. import timeutil as tu
+
 GAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 ZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
 
@@ -253,7 +255,7 @@ def compute_dayun_for_date(birth_date: str, birth_hour: int | None, gender: str,
     base = compute_dayun(birth_date, birth_hour, gender)
 
     # 查询日期的干支
-    qd = _dt.strptime(query_date, "%Y-%m-%d") if query_date else _dt.now()
+    qd = _dt.strptime(query_date, "%Y-%m-%d") if query_date else tu.now_local().replace(tzinfo=None)
     q_solar = _Solar.fromYmd(qd.year, qd.month, qd.day)
     q_lunar = q_solar.getLunar()
     q_year_gz = q_lunar.getYearInGanZhi()

@@ -35,9 +35,11 @@ const ROUTE_META = {
   'admin-emotions':   { emoji: '💗', title: '情绪分析 · 管理平台' },
   'admin-heal':       { emoji: '🩺', title: '疗愈室数据 · 管理平台' },
   'admin-personas':   { emoji: '🎭', title: '角色运营 · 管理平台' },
+  'admin-prompts':    { emoji: '📝', title: '提示词管理 · 管理平台' },
   'admin-forum':      { emoji: '🧹', title: '社区审核 · 管理平台' },
   'admin-sessions':   { emoji: '🗂', title: '会话抽查 · 管理平台' },
   'admin-observability': { emoji: '📡', title: '可观测性 · 管理平台' },
+  'admin-models':     { emoji: '🤖', title: '模型管理 · 管理平台' },
   'admin-system':     { emoji: '⚙️', title: '系统信息 · 管理平台' },
 }
 

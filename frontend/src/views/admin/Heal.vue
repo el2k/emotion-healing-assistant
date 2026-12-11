@@ -176,7 +176,7 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '../../lib/echarts'
 import { api } from '../../api'
 
 const days = ref(90)

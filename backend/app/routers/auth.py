@@ -4,28 +4,21 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from .. import timeutil as tu
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import ChatSession, EmotionRecord, Message, User
 from ..schemas import LoginIn, ProfileUpdateIn, RegisterIn, TokenOut
-from ..security import create_token, hash_password, verify_password
+from ..security import client_ip, create_token, hash_password, verify_password
 from ..security.rate_limit import login_limiter, register_limiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def _client_ip(request: Request) -> str:
-    """取真实客户端 IP（支持代理头）。"""
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
-
-
 @router.post("/register", response_model=TokenOut)
 def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
     # 限流：单 IP 60秒/5次，超限封禁 10 分钟（防批量注册）
-    ip = _client_ip(request)
+    ip = client_ip(request)
     if not register_limiter.check(f"reg:{ip}"):
         raise HTTPException(status_code=429, detail="注册请求过于频繁，请稍后再试")
     if db.query(User).filter(User.phone == data.phone).first():
@@ -48,7 +41,7 @@ def register(data: RegisterIn, request: Request, db: Session = Depends(get_db)):
 def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
     # 双维度限流：IP（防扫描）+ 账号（防定向爆破）
     # 60秒内每 IP 最多10次、每账号最多10次；超限封禁5分钟
-    ip = _client_ip(request)
+    ip = client_ip(request)
     if not login_limiter.check(f"ip:{ip}"):
         raise HTTPException(status_code=429, detail="尝试过于频繁，请5分钟后重试")
     if not login_limiter.check(f"acct:{data.phone}"):
@@ -77,7 +70,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
                      .filter(ChatSession.user_id == user.id).scalar() or 0)
     emotion_count = (db.query(func.count(EmotionRecord.id))
                      .filter(EmotionRecord.user_id == user.id).scalar() or 0)
-    days_active = (db.query(func.count(func.distinct(func.date(EmotionRecord.created_at))))
+    days_active = (db.query(func.count(func.distinct(tu.local_date(EmotionRecord.created_at))))
                    .filter(EmotionRecord.user_id == user.id).scalar() or 0)
 
     return {

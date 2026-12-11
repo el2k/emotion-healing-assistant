@@ -1,30 +1,36 @@
 # -*- coding: utf-8 -*-
-"""FastAPI 应用入口：注册路由、CORS、初始化管理员、托管前端静态文件。
-含请求指标中间件、断路器、深度健康检查与结构化错误响应。"""
-import os
-import sys
+"""FastAPI 应用入口：注册路由、CORS、初始化数据、托管前端静态文件。
+含请求指标中间件、API 限流、深度健康检查与结构化错误响应。"""
+import logging
+import re
 import time
 import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .database import SessionLocal, init_db
-from .models import User
+from .logging_setup import setup_logging
 from .routers import admin, auth, chat, emotion, fortune, forum, knowledge, payments, points, profile
 from .security import hash_password
-from .observability import metrics, llm_breaker
+from .observability import metrics
 from .security.rate_limit import api_limiter
 
+setup_logging()
+logger = logging.getLogger(__name__)
+
 FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+UPLOAD_DIR = Path(settings.UPLOAD_DIR)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _seed_admin() -> None:
+    from .models import User
     db = SessionLocal()
     try:
         if not db.query(User).filter(User.phone == settings.ADMIN_PHONE).first():
@@ -35,6 +41,7 @@ def _seed_admin() -> None:
                 role="admin",
             ))
             db.commit()
+            logger.info("已创建初始管理员账号 %s", settings.ADMIN_PHONE)
     finally:
         db.close()
 
@@ -45,6 +52,8 @@ async def lifespan(app: FastAPI):
     init_db()
     _seed_admin()
     yield
+    from .services import llm_client
+    await llm_client.aclose()
 
 
 # 生产环境关闭自动文档（/docs、/redoc、/openapi.json），
@@ -57,10 +66,13 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
+# CORS：默认 * 便于本地开发/内网使用；显式配置 CORS_ORIGINS 时按列表放开。
+# 携带凭据（Authorization 头）与通配来源不能同时成立，此处按配置自动选择。
+_allow_credentials = "*" not in settings.CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -70,17 +82,19 @@ app.add_middleware(
 # API 限流中间件：单 IP 60秒/200次（防接口批量扫描 DoS）
 # 登录/注册有更严的专属限流（auth.py 内），不在本层重复限制
 # ============================================================
+_SKIP_PREFIXES = ("/api/health", "/uploads", "/assets", "/models")
+_SKIP_PATHS = ("/api/auth/login", "/api/auth/register")
+
+
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     path = request.url.path
-    _skip = path.startswith(("/assets", "/uploads", "/models", "/api/health")
-                            or path in ("/api/auth/login", "/api/auth/register")
-                            or not path.startswith(("/api",)))
-    if not _skip:
-        fwd = request.headers.get("x-forwarded-for")
-        ip = fwd.split(",")[0].strip() if fwd else (
-            request.client.host if request.client else "unknown")
-        if not api_limiter.check(ip):
+    # 只对 /api 下的业务接口限流；静态资源与健康检查豁免，登录/注册有专属限流
+    if (path.startswith("/api")
+            and not path.startswith(_SKIP_PREFIXES)
+            and path not in _SKIP_PATHS):
+        from .security import client_ip
+        if not api_limiter.check(client_ip(request)):
             return JSONResponse(
                 status_code=429,
                 content={"detail": "请求过于频繁，请稍后重试"},
@@ -89,27 +103,39 @@ async def rate_limit_middleware(request: Request, call_next):
     return await call_next(request)
 
 
+# 归一化 URL 用于指标聚合：/api/chat/sessions/123/messages → /api/chat/sessions/{id}/messages
+_NUMERIC_SEG = re.compile(r"/\d+(?=/|$)")
+_LONG_TOKEN_SEG = re.compile(r"/[0-9a-f]{16,}(?=/|$)")
+
+
+def _metric_path(path: str) -> str:
+    path = _LONG_TOKEN_SEG.sub("/{token}", path)
+    path = _NUMERIC_SEG.sub("/{id}", path)
+    return path
+
+
 # ============================================================
 # 请求指标中间件：记录每个请求的延迟与状态码
 # ============================================================
 @app.middleware("http")
 async def metrics_middleware(request: Request, call_next):
     start = time.time()
-    error_detail = ""
     try:
         response = await call_next(request)
         latency_ms = (time.time() - start) * 1000
-        # 记录非静态资源的请求（静态文件性能不重要）
+        # 记录 API 请求（静态资源性能不重要，不记）
         path = request.url.path
-        if not path.startswith(("/assets", "/uploads", "/models")):
-            metrics.record_request(path, request.method, response.status_code, latency_ms)
+        if path.startswith("/api") and not path.startswith("/api/health"):
+            metrics.record_request(_metric_path(path), request.method,
+                                   response.status_code, latency_ms)
         return response
     except Exception as exc:
         latency_ms = (time.time() - start) * 1000
         error_detail = f"{type(exc).__name__}: {str(exc)[:200]}"
-        metrics.record_request(request.url.path, request.method, 500, latency_ms, error_detail)
+        metrics.record_request(_metric_path(request.url.path), request.method,
+                               500, latency_ms, error_detail)
         # 未处理异常的完整堆栈打到 stderr（docker compose logs 可见），便于定位 500
-        print(f"[ERROR] {request.method} {request.url.path} -> {error_detail}", file=sys.stderr)
+        logger.exception("未处理异常 %s %s", request.method, request.url.path)
         traceback.print_exc()
         # 结构化错误：绝不把失败包装成 200
         return JSONResponse(
@@ -120,14 +146,6 @@ async def metrics_middleware(request: Request, call_next):
                 "request_id": f"req_{int(time.time() * 1000)}",
             },
         )
-
-
-# ============================================================
-# LLM 断路器： OPEN 时跳过调用直接走降级（不阻塞请求）
-# ============================================================
-def llm_available() -> bool:
-    """检查 LLM 是否可调用（配置启用 + 断路器未 OPEN）。"""
-    return bool(settings.LLM_ENABLED and settings.LLM_API_KEY) and llm_breaker.can_call()
 
 
 app.include_router(auth.router)
@@ -141,9 +159,7 @@ app.include_router(points.router)
 app.include_router(profile.router)
 app.include_router(admin.router)
 
-# 图片上传目录（与 routers/chat.py 保持一致：backend/uploads）
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+# 头像 / 聊天图片 / 社区媒体 / 角色立绘
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
@@ -157,17 +173,14 @@ def health():
             "llm": settings.LLM_ENABLED, "timestamp": int(time.time())}
 
 
-@app.get("/api/health/deep")
-def health_deep():
-    """深度健康检查：检查依赖可用性。部署就绪探针 / 监控告警用。"""
+def _health_deep_checks(db) -> dict:
+    from .observability import llm_breaker
     checks = {}
 
     # 1. 数据库连接
     try:
         from sqlalchemy import text as _text
-        db = SessionLocal()
         db.execute(_text("SELECT 1"))
-        db.close()
         checks["database"] = {"status": "ok", "message": "连接正常"}
     except Exception as e:
         checks["database"] = {"status": "fail", "message": str(e)[:100]}
@@ -206,7 +219,18 @@ def health_deep():
     except Exception:
         checks["recent_errors"] = {"status": "unknown", "message": "无法检测"}
 
-    # 综合状态
+    return checks
+
+
+@app.get("/api/health/deep")
+def health_deep():
+    """深度健康检查：检查依赖可用性。部署就绪探针 / 监控告警用。"""
+    db = SessionLocal()
+    try:
+        checks = _health_deep_checks(db)
+    finally:
+        db.close()
+
     all_ok = all(c["status"] == "ok" for c in checks.values())
     any_fail = any(c["status"] == "fail" for c in checks.values())
     overall = "ok" if all_ok else "degraded" if not any_fail else "fail"
@@ -225,8 +249,11 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}")
     def spa(full_path: str):
-        target = FRONTEND_DIST / full_path
-        if full_path and target.is_file():
+        # full_path 来自通配路由；拼接前确认不会跳出 dist 目录（防路径遍历读到任意文件）
+        target = (FRONTEND_DIST / full_path).resolve()
+        if (full_path
+                and target.is_relative_to(FRONTEND_DIST)
+                and target.is_file()):
             return FileResponse(target)
         index = FRONTEND_DIST / "index.html"
         if index.exists():

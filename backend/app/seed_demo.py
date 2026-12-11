@@ -171,6 +171,7 @@ def seed():
                     user_id=u.id, session_id=None, emotion_type=et,
                     score=_heal(et), polarity=_polarity(et), source="rule",
                     intent=_intent(et), trigger=trig,
+                    high_risk=et in NEGATIVE and random.random() < 0.05,
                     detail=json.dumps({"mock": True}, ensure_ascii=False),
                     created_at=ts,
                 ))

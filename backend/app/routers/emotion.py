@@ -64,7 +64,11 @@ def calibrate(data: CalibrateIn, user: User = Depends(get_current_user),
     if not msg:
         raise HTTPException(404, "消息不存在")
 
-    original = msg.emotion_type or "中性"
+    # 同一条消息反复校准：更新原记录而不是累加（否则偏好统计会被反复点击灌水）
+    existing = (db.query(EmotionCalibration)
+                .filter(EmotionCalibration.user_id == user.id,
+                        EmotionCalibration.message_id == msg.id).first())
+    original = (existing.original_emotion if existing else msg.emotion_type) or "中性"
     msg.emotion_type = data.emotion_type
     msg.emotion_source = "user_calibrated"
 
@@ -75,13 +79,18 @@ def calibrate(data: CalibrateIn, user: User = Depends(get_current_user),
         rec.polarity = emotion_service.polarity_of(data.emotion_type)
         rec.source = "user_calibrated"
 
-    db.add(EmotionCalibration(
-        user_id=user.id, message_id=msg.id,
-        record_id=rec.id if rec else None,
-        original_emotion=original,
-        corrected_emotion=data.emotion_type,
-        text=(msg.content or "")[:200],
-    ))
+    if existing:
+        existing.corrected_emotion = data.emotion_type
+        if rec:
+            existing.record_id = rec.id
+    else:
+        db.add(EmotionCalibration(
+            user_id=user.id, message_id=msg.id,
+            record_id=rec.id if rec else None,
+            original_emotion=original,
+            corrected_emotion=data.emotion_type,
+            text=(msg.content or "")[:200],
+        ))
     db.commit()
 
     return {

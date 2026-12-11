@@ -11,14 +11,22 @@
 from __future__ import annotations
 
 import math
+import threading
+import time
 from datetime import datetime, timezone
 from statistics import mean, pstdev
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from .. import timeutil as tu
 from ..models import ChatSession, EmotionCalibration, EmotionRecord, Message, User
 from . import emotion_service
+
+# 画像卡 TTL 缓存：每条聊天消息都要注入画像卡，全量统计不能每次重算
+_CARD_TTL_S = 60
+_CARD_CACHE: dict[tuple[int, int], tuple[float, str]] = {}
+_CARD_LOCK = threading.Lock()
 
 # 话题词典：命中即计数（用于画像的「最近反复提到」）
 TOPIC_WORDS = {
@@ -54,7 +62,7 @@ def _topics(db: Session, user_id: int, limit: int = 5) -> list[dict]:
     rows = (db.query(Message.content)
             .join(ChatSession, ChatSession.id == Message.session_id)
             .filter(ChatSession.user_id == user_id, Message.role == "user")
-            .order_by(Message.created_at.desc()).limit(200).all())
+            .order_by(Message.created_at.desc(), Message.id.desc()).limit(200).all())
     texts.extend([r[0] or "" for r in rows])
     trig = (db.query(EmotionRecord.trigger)
             .filter(EmotionRecord.user_id == user_id)
@@ -95,7 +103,7 @@ def build_portrait(db: Session, user_id: int, days: int = 90) -> dict:
     lp = emotion_service.long_term_profile(db, user_id, days)
     total = lp.get("total_records", 0)
 
-    active_days = (db.query(func.count(func.distinct(func.date(EmotionRecord.created_at))))
+    active_days = (db.query(func.count(func.distinct(tu.local_date(EmotionRecord.created_at))))
                    .filter(EmotionRecord.user_id == user_id).scalar() or 0)
     risk_count = (db.query(func.count(EmotionRecord.id))
                   .filter(EmotionRecord.user_id == user_id,
@@ -205,7 +213,30 @@ def build_portrait(db: Session, user_id: int, days: int = 90) -> dict:
 
 
 def build_prompt_card(db: Session, user_id: int, days: int = 90) -> str:
-    """生成注入角色提示词的「用户画像卡」；无数据时返回空串。"""
+    """生成注入角色提示词的「用户画像卡」；无数据时返回空串。
+
+    画像卡统计量较大（近 90 天情绪记录 + 最近 200 条消息话题统计），而每条聊天消息
+    都要构造一次，因此加 60 秒 TTL 缓存——同一用户的连续对话不会重复全量统计。
+    """
+    now = time.monotonic()
+    key = (user_id, days)
+    with _CARD_LOCK:
+        cached = _CARD_CACHE.get(key)
+        if cached and now - cached[0] < _CARD_TTL_S:
+            return cached[1]
+    text = _build_prompt_card_uncached(db, user_id, days)
+    with _CARD_LOCK:
+        if len(_CARD_CACHE) > 256:          # 防止长期运行内存无限增长
+            expired = [k for k, (ts, _t) in _CARD_CACHE.items() if now - ts > _CARD_TTL_S]
+            for k in expired:
+                _CARD_CACHE.pop(k, None)
+            if len(_CARD_CACHE) > 256:
+                _CARD_CACHE.clear()
+        _CARD_CACHE[key] = (now, text)
+    return text
+
+
+def _build_prompt_card_uncached(db: Session, user_id: int, days: int) -> str:
     p = build_portrait(db, user_id, days)
     if not p or not p.get("basic"):
         return ""

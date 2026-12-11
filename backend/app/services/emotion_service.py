@@ -1,15 +1,18 @@
 # -*- coding: utf-8 -*-
-"""情绪档案服务：长周期画像、情绪波动、每日小结、AI 洞察、对话记忆上下文。"""
+"""情绪档案服务：长周期画像、情绪波动、每日小结、AI 洞察、对话记忆上下文。
+
+「今天 / 哪一天 / 几点」一律按展示时区（DISPLAY_TIMEZONE，默认 Asia/Shanghai）切分，
+见 timeutil.py；此前直接用 UTC 日界，凌晨 0~8 点的记录会算到前一天。
+"""
 import json
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from difflib import SequenceMatcher
 
-import httpx
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..config import settings
+from .. import timeutil as tu
 from ..models import ChatSession, EmotionCalibration, EmotionRecord, Message
 from .. import personas
 
@@ -36,6 +39,9 @@ def apply_personal_calibration(db: Session, user_id: int, text: str,
       2) 纠正偏好：用户多次把「A」纠正成「B」→ 系统再判为 A 时，倾向采纳 B。
     返回 (调整后的情绪, 校准信息或None)。
     """
+    # 危机信号不接受校准覆盖：安全底线高于个性化偏好
+    if emotion.get("high_risk"):
+        return emotion, None
     cals = (db.query(EmotionCalibration)
             .filter(EmotionCalibration.user_id == user_id)
             .order_by(EmotionCalibration.created_at.desc())
@@ -96,18 +102,20 @@ def persona_breakdown(db: Session, user_id: int) -> dict:
             .filter(ChatSession.user_id == user_id)
             .group_by(ChatSession.persona_id).all())
     total = sum(c for _, c in rows) or 0
+    # 各角色的情绪数一次 group-by 取齐（此前每个角色各查一次）
+    emo_map = dict(
+        db.query(ChatSession.persona_id, func.count(EmotionRecord.id))
+        .join(EmotionRecord, EmotionRecord.session_id == ChatSession.id)
+        .filter(ChatSession.user_id == user_id, EmotionRecord.user_id == user_id)
+        .group_by(ChatSession.persona_id).all())
     items = []
     for pid, cnt in sorted(rows, key=lambda x: -x[1]):
         p = personas.get(pid)
         if not p:
             continue
-        emo = (db.query(func.count(EmotionRecord.id))
-               .join(ChatSession, ChatSession.id == EmotionRecord.session_id)
-               .filter(EmotionRecord.user_id == user_id, ChatSession.persona_id == pid)
-               .scalar() or 0)
         items.append({
             "persona_id": pid, "name": p["name"], "emoji": p["emoji"],
-            "sessions": cnt, "emotions": emo,
+            "sessions": cnt, "emotions": emo_map.get(pid, 0),
         })
     return {"total_sessions": total, "items": items[:10]}
 
@@ -126,7 +134,7 @@ def calibration_stats(db: Session, user_id: int) -> dict:
     ]
     recent = [
         {
-            "time": _aware(c.created_at).strftime("%m-%d %H:%M"),
+            "time": tu.local_time_str(c.created_at),
             "original": c.original_emotion,
             "corrected": c.corrected_emotion,
             "text": c.text,
@@ -148,17 +156,9 @@ def calibration_stats(db: Session, user_id: int) -> dict:
     }
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
 def _aware(dt):
-    """SQLite 取出的 datetime 可能是 naive，统一补成 UTC aware。"""
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt
+    """统一成 aware UTC（兼容 SQLite 取出的 naive 值）。"""
+    return tu.as_utc(dt)
 
 
 def _empty_profile(days: int) -> dict:
@@ -183,7 +183,7 @@ def long_term_profile(db: Session, user_id: int, days: int = 90) -> dict:
     """长周期情绪画像（默认回溯 90 天，可传更长）。"""
     records = (db.query(EmotionRecord)
                .filter(EmotionRecord.user_id == user_id)
-               .filter(EmotionRecord.created_at >= _now() - timedelta(days=days))
+               .filter(EmotionRecord.created_at >= tu.utcnow() - timedelta(days=days))
                .order_by(EmotionRecord.created_at.asc())
                .all())
     if not records:
@@ -208,7 +208,7 @@ def long_term_profile(db: Session, user_id: int, days: int = 90) -> dict:
     # 按天聚合：timeline（趋势）与 heatmap（日历热力）
     by_day = defaultdict(list)
     for r in records:
-        d = _aware(r.created_at).strftime("%Y-%m-%d")
+        d = tu.local_date_str(r.created_at)
         by_day[d].append(r)
     timeline, heatmap = [], []
     for d in sorted(by_day):
@@ -234,7 +234,7 @@ def long_term_profile(db: Session, user_id: int, days: int = 90) -> dict:
     for r in neg_events[:30]:
         if r.trigger or r.score >= 0.5:
             events.append({
-                "time": _aware(r.created_at).strftime("%m-%d %H:%M"),
+                "time": tu.local_time_str(r.created_at),
                 "emotion": r.emotion_type,
                 "score": round(r.score, 2),
                 "intent": r.intent or "",
@@ -244,7 +244,7 @@ def long_term_profile(db: Session, user_id: int, days: int = 90) -> dict:
     # 情绪波动的时段分布（一天中的哪个时段最易低落/开心）
     tod = Counter()
     for r in records:
-        h = _aware(r.created_at).hour
+        h = tu.local_hour(r.created_at)
         label = ("凌晨" if h < 6 else "早上" if h < 9 else "上午" if h < 12
                  else "中午" if h < 14 else "下午" if h < 18 else "傍晚" if h < 21 else "深夜")
         tod[label] += 1
@@ -277,7 +277,7 @@ def long_term_profile(db: Session, user_id: int, days: int = 90) -> dict:
 def _calc_streak(by_day: dict) -> int:
     """从今天往前，连续有记录的天数。"""
     streak = 0
-    day = _now().date()
+    day = tu.today_local()
     keys = set(by_day.keys())
     for _ in range(366):
         if day.strftime("%Y-%m-%d") in keys:
@@ -300,9 +300,9 @@ def _compose_summary(total, dominant, pos, neg, avg_mood, time_of_day) -> str:
 
 
 def daily_summary(db: Session, user_id: int) -> dict:
-    """今日情绪小结 + 每日推送文案。"""
-    today = _now().date()
-    start = datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
+    """今日情绪小结 + 每日推送文案（「今日」按展示时区切分）。"""
+    today = tu.today_local()
+    start = tu.day_start_utc(today)
     records = (db.query(EmotionRecord)
                .filter(EmotionRecord.user_id == user_id,
                        EmotionRecord.created_at >= start)
@@ -358,8 +358,10 @@ async def insight(db: Session, user_id: int, days: int = 30) -> dict:
         return {"text": "还没有足够的记录来生成洞察，我们多聊聊吧。", "source": "rule",
                 "highlights": []}
 
-    if settings.LLM_ENABLED and settings.LLM_API_KEY:
-        text = await _llm_insight(profile)
+    from . import llm_client, llm_models
+    if llm_client.configured():
+        model = llm_models.default_model(db)
+        text = await _llm_insight(profile, model.model_id if model else None)
         if text:
             return {"text": text, "source": "llm", "highlights": _highlights(profile)}
 
@@ -402,7 +404,8 @@ def _rule_insight(profile: dict) -> str:
     return "".join(parts)
 
 
-async def _llm_insight(profile: dict) -> str | None:
+async def _llm_insight(profile: dict, model: str | None = None) -> str | None:
+    from . import llm_client
     prompt = (
         "你是一位温柔的情绪分析师。请根据用户近期的情绪数据，写一段 120~200 字的个性化"
         "情绪洞察（口语化、有温度、给具体可执行的小建议，不说教）。数据如下：\n"
@@ -411,18 +414,10 @@ async def _llm_insight(profile: dict) -> str | None:
         f"负向占比：{profile['negative_ratio']}；平均心情指数(0-1)：{profile['avg_mood']}；"
         f"时段分布：{profile['time_of_day']}；近期低落事件：{profile['events'][:3]}。"
     )
-    url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
-    headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
-    payload = {"model": settings.LLM_MODEL,
-               "messages": [{"role": "user", "content": prompt}],
-               "temperature": 0.6}
-    try:
-        async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"].strip()
-    except Exception:
-        return None
+    content, _usage = await llm_client.chat(
+        [{"role": "user", "content": prompt}], scene="insight", model=model,
+        temperature=0.6)
+    return content
 
 
 def build_memory_context(db: Session, user_id: int, session_id: int,
@@ -430,7 +425,7 @@ def build_memory_context(db: Session, user_id: int, session_id: int,
     """构建多轮对话记忆：返回(最近消息历史, 用户长期画像摘要文本)。"""
     msgs = (db.query(Message)
             .filter(Message.session_id == session_id)
-            .order_by(Message.created_at.desc())
+            .order_by(Message.created_at.desc(), Message.id.desc())
             .limit(limit)
             .all())
     msgs.reverse()

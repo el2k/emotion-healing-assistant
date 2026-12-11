@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 
 os.environ["DB_PATH"] = os.path.join(
     tempfile.gettempdir(), f"test_feat_{int(time.time() * 1000)}.db")
+os.environ["UPLOAD_DIR"] = os.path.join(
+    tempfile.gettempdir(), f"test_feat_uploads_{int(time.time() * 1000)}")
 # 测试隔离：禁用真实 LLM 调用（不消耗额度；LLM 链路用打桩单独测）
 os.environ["LLM_ENABLED"] = "false"
 
@@ -841,8 +843,8 @@ def test_llm_model_pool(client):
     assert r.status_code == 200, r.text
     data = r.json()
     ids = [m["id"] for m in data["models"]]
-    assert len(ids) >= 4, ids
-    assert {"qwen-plus", "qwen-flash", "qwen3.5-plus", "qwen3.5-flash"} <= set(ids), ids
+    assert len(ids) >= 5, ids
+    assert {"qwen-plus", "qwen-flash", "qwen-max", "qwen-long", "deepseek-v3"} <= set(ids), ids
     assert data["current"] in ids, (data["current"], ids)
     assert any(m["is_default"] for m in data["models"])
     assert all(m["name"] for m in data["models"])
@@ -911,7 +913,7 @@ def test_llm_model_pool(client):
 def test_llm_usage_recorded(client):
     """LLM 调用成功后 token 用量落库（打桩 LLM，不触真实 API）。"""
     from app.config import settings
-    from app.services import llm_reply
+    from app.services import llm_client
     from app.emotion import llm as emotion_llm
     from app.models import LLMUsageLog
     from app.database import SessionLocal
@@ -929,19 +931,17 @@ def test_llm_usage_recorded(client):
                 "usage": {"prompt_tokens": 80, "completion_tokens": 20,
                           "total_tokens": 100}}
 
-    async def fake_call_llm(emotion, user_message, history, profile_text, intent,
-                            persona_id, strategy_text="", length_text="", model=None,
-                            knowledge_text=""):
+    async def fake_chat(messages, **kwargs):
         return "打桩回复", {"prompt_tokens": 200, "completion_tokens": 50,
                             "total_tokens": 250}
 
     orig_enabled = settings.LLM_ENABLED
     orig_analyze = emotion_llm.analyze
-    orig_call = llm_reply._call_llm
+    orig_chat = llm_client.chat
     try:
         settings.LLM_ENABLED = True
         emotion_llm.analyze = fake_analyze
-        llm_reply._call_llm = fake_call_llm
+        llm_client.chat = fake_chat
         r = client.post(f"/api/chat/sessions/{sid}/messages",
                         json={"content": "压力大睡不着", "model": "qwen-flash"},
                         headers=h)
@@ -952,7 +952,7 @@ def test_llm_usage_recorded(client):
     finally:
         settings.LLM_ENABLED = orig_enabled
         emotion_llm.analyze = orig_analyze
-        llm_reply._call_llm = orig_call
+        llm_client.chat = orig_chat
 
     # 两条用量：analyze(100) + reply(250)，模型为请求指定的 qwen-flash
     db = SessionLocal()

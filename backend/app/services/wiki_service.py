@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """用户记忆维基服务（LLM Wiki 范式，参考 Karpathy 2026 提出的「知识编译器」思路）。
 
 职责：把对话原始材料「编译」为结构化、可积累、用户可纠错的事实条目，
@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
 
-import httpx
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -60,7 +60,6 @@ _RULE_PATTERNS = [
 
 def _rule_extract(text: str) -> list[dict]:
     """用自述句式抽取候选事实（离线兜底通道）。"""
-    import re
     found = []
     for category, key, pattern, tpl in _RULE_PATTERNS:
         m = re.search(pattern, text)
@@ -105,47 +104,41 @@ def _llm_configured() -> bool:
     return bool(settings.LLM_ENABLED and settings.LLM_API_KEY)
 
 
-async def _llm_extract(dialog: str, existing: str) -> dict | None:
+async def _llm_extract(dialog: str, existing: str, model: str | None = None) -> dict | None:
     """调用 LLM 编译；失败返回 None（由规则通道兜底）。"""
     if not _llm_configured():
         return None
-    url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
-    headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
-    payload = {
-        "model": settings.LLM_MODEL,
-        "messages": [
-            {"role": "system", "content": "你是严谨的信息抽取器，只输出 JSON。"},
-            {"role": "user",
-             "content": _LLM_PROMPT.format(existing=existing or "（空）", dialog=dialog)},
-        ],
-        "temperature": 0.2,
-    }
+    from . import llm_client
+    content, _usage = await llm_client.chat(
+        [{"role": "system", "content": "你是严谨的信息抽取器，只输出 JSON。"},
+         {"role": "user",
+          "content": _LLM_PROMPT.format(existing=existing or "（空）", dialog=dialog)}],
+        scene="wiki_compile", model=model, temperature=0.2)
+    if content is None:
+        return None
+    cleaned = content.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned.startswith("json"):
+            cleaned = cleaned[4:]
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end <= start:
+        return None
     try:
-        async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
-        cleaned = content.strip()
-        if cleaned.startswith("```"):
-            cleaned = cleaned.strip("`")
-            if cleaned.startswith("json"):
-                cleaned = cleaned[4:]
-        start, end = cleaned.find("{"), cleaned.rfind("}")
-        if start < 0 or end <= start:
-            return None
         data = json.loads(cleaned[start:end + 1])
-        return data if isinstance(data, dict) else None
     except Exception:
         return None
+    return data if isinstance(data, dict) else None
 
 
 # ---------------- 写入合并 ----------------
-def _merge_entry(db: Session, user_id: int, item: dict, source: str) -> None:
-    """合并单条事实：已存在且一致则增强（hits+1 / confidence 上升），冲突则修订。"""
+def _merge_entry(db: Session, user_id: int, item: dict, source: str) -> bool:
+    """合并单条事实：已存在且一致则增强（hits+1 / confidence 上升），冲突则修订。
+    返回是否有变化（字段缺失的空条目返回 False，不计入编译成果）。"""
     key = (item.get("key") or "").strip()[:120]
     value = (item.get("value") or "").strip()
     if not key or not value:
-        return
+        return False
     category = item.get("category") if item.get("category") in CATEGORIES else "情绪背景"
     evidence = (item.get("evidence") or "").strip()[:200]
 
@@ -158,7 +151,7 @@ def _merge_entry(db: Session, user_id: int, item: dict, source: str) -> None:
             evidence=evidence, source=source,
             confidence=min(0.95, float(item.get("confidence", 0.6))),
         ))
-        return
+        return True
     # 同 key：新值不同 → 修订（保留新依据）；相同 → 增强置信度
     if old.value != value:
         old.value = value
@@ -168,9 +161,12 @@ def _merge_entry(db: Session, user_id: int, item: dict, source: str) -> None:
     else:
         old.hits = (old.hits or 1) + 1
         old.confidence = min(0.95, (old.confidence or 0.6) + 0.06 * (old.hits / 10))
+    return True
 
 
-def apply_updates(db: Session, user_id: int, updates: list[dict]) -> None:
+def apply_updates(db: Session, user_id: int, updates: list[dict]) -> int:
+    """按 key 修订已有条目，返回实际修订的条数。"""
+    changed = 0
     for u in updates or []:
         key = (u.get("existing_key") or u.get("key") or "").strip()
         value = (u.get("value") or "").strip()
@@ -183,14 +179,16 @@ def apply_updates(db: Session, user_id: int, updates: list[dict]) -> None:
             old.value = value
             old.evidence = (u.get("evidence") or old.evidence)[:200]
             old.updated_at = datetime.now(timezone.utc)
+            changed += 1
+    return changed
 
 
-async def compile_wiki(db: Session, user_id: int) -> int:
+async def compile_wiki(db: Session, user_id: int, model: str | None = None) -> int:
     """编译一轮：取该用户最近对话窗口 → LLM/规则抽取 → 合并入库。返回新增/更新条数。"""
     messages = (db.query(Message)
                 .join(ChatSession, ChatSession.id == Message.session_id)
                 .filter(Message.role == "user", ChatSession.user_id == user_id)
-                .order_by(Message.created_at.desc())
+                .order_by(Message.created_at.desc(), Message.id.desc())
                 .limit(24).all())
     messages.reverse()
     if not messages:
@@ -205,21 +203,24 @@ async def compile_wiki(db: Session, user_id: int) -> int:
                .limit(40).all())
     existing = "\n".join(f"- [{e.category}] {e.key}：{e.value}" for e in entries)
 
+    if model is None:
+        from . import llm_models
+        default = llm_models.default_model(db)      # 与对话使用同一个模型池默认模型
+        model = default.model_id if default else None
+
     changed = 0
-    data = await _llm_extract(dialog, existing)
+    data = await _llm_extract(dialog, existing, model)
     if data is not None:
         for item in data.get("new", []):
-            _merge_entry(db, user_id, item, "llm")
-            changed += 1
-        apply_updates(db, user_id, data.get("update", []))
-        changed += len(data.get("update", []) or [])
+            if _merge_entry(db, user_id, item, "llm"):
+                changed += 1
+        changed += apply_updates(db, user_id, data.get("update", []))
     else:
         # 规则兜底：只看最近几条，避免把已沉淀的旧句式反复抽取
         for m in messages[-4:]:
             for item in _rule_extract(m.content or ""):
-                db_copy_ok = True  # 合并逻辑内部已防重复
-                _merge_entry(db, user_id, item, "rule")
-                changed += 1
+                if _merge_entry(db, user_id, item, "rule"):
+                    changed += 1
     if changed:
         db.commit()
     return changed

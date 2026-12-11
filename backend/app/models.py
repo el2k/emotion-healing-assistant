@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -33,6 +34,8 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     points = Column(Integer, default=999999)            # 积分（聊天消耗，每日可领）
     llm_model = Column(String(64), default="")          # 用户偏好的模型（空=用默认）
+    # 最近一次每日签到日期（展示时区的 YYYY-MM-DD）；用条件更新保证并发下只能领一次
+    claimed_on = Column(String(10), default="", server_default="")
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
     sessions = relationship("ChatSession", back_populates="user",
@@ -90,6 +93,9 @@ class EmotionRecord(Base):
     source = Column(String(16), default="rule")
     intent = Column(String(16), default="")             # 倾诉/求助/分享/闲聊/危机
     trigger = Column(String(120), default="")           # 触发情绪的原话片段（事件）
+    # 是否命中危机信号（规则或 LLM 任一命中即 True）；后台「高风险关注」以此为准，
+    # 不再靠「负向且强度 ≥ 0.7」间接推断
+    high_risk = Column(Boolean, default=False, server_default="0")
     detail = Column(Text, default="")
     created_at = Column(DateTime(timezone=True), default=_utcnow, index=True)
 
@@ -124,6 +130,8 @@ class ForumPost(Base):
 
 class ForumLike(Base):
     __tablename__ = "forum_likes"
+    # 一个用户对一篇帖子最多一条：防止连点/并发产生重复点赞（旧库补索引时会先去重）
+    __table_args__ = (Index("ux_forum_likes_post_user", "post_id", "user_id", unique=True),)
 
     id = Column(Integer, primary_key=True, index=True)
     post_id = Column(Integer, ForeignKey("forum_posts.id", ondelete="CASCADE"), index=True)

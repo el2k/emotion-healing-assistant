@@ -66,3 +66,17 @@ def decode_token(token: str) -> dict | None:
         return payload
     except Exception:
         return None
+
+
+def client_ip(request) -> str:
+    """取真实客户端 IP。
+
+    TRUST_PROXY_HEADERS=true（默认，适用于 Docker 端口映射 / 反向代理部署）时信任
+    X-Forwarded-For 的第一个跳；直连部署时该头可被客户端伪造，但后果只是限流桶被分散，
+    不影响鉴权。置 false 则始终使用 socket 对端地址。
+    """
+    if settings.TRUST_PROXY_HEADERS:
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"

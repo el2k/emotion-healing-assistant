@@ -1,7 +1,18 @@
 # -*- coding: utf-8 -*-
-"""对话服务：创建会话、收发消息、记录情绪档案与多轮记忆。"""
-import json
+"""对话服务：会话管理与消息处理主流程。
 
+send_user_message / stream_user_message 共用同一条管线 run_pipeline：
+情绪分析（规则+LLM）→ 个人校准 → 意图识别 → 记忆与画像 → 会话轨迹策略 →
+知识库检索 → 回复生成（LLM/模板）→ 落库 → 维基编译触发 → 链路追踪落库。
+
+安全底线（不依赖 LLM 行为）：
+- 命中危机信号时回复固定走 12356 危机干预模板（healing_templates），不经角色扮演；
+- 消息未生成/管线异常时，路由层负责把预扣的积分退还给用户。
+"""
+import json
+import logging
+
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..emotion import analyzer
@@ -10,9 +21,14 @@ from ..models import ChatSession, EmotionRecord, Message
 from .. import personas
 from . import dialog_flow, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
 from . import knowledge_retrieval
+from .healing_templates import get_reply as crisis_reply
 from .tracer import (NODE_FALLBACK, NODE_FLOW, NODE_INTENT, NODE_KNOWLEDGE,
                      NODE_LLM_EMOTION, NODE_LLM_REPLY, NODE_MEMORY, NODE_PERSIST,
                      NODE_RULE_EMOTION, TraceRecorder)
+
+logger = logging.getLogger(__name__)
+
+IMAGE_ONLY_REPLY = "我看到你分享的图片啦，谢谢你愿意和我分享这一刻～如果它让你想到什么、或有什么感受，都可以说给我听。"
 
 
 def create_session(db: Session, user_id: int, title: str = "新的对话",
@@ -26,27 +42,44 @@ def create_session(db: Session, user_id: int, title: str = "新的对话",
 
 
 def list_sessions(db: Session, user_id: int) -> list[dict]:
+    """会话列表（含消息数；消息数一次 group-by 聚合，不逐会话 COUNT）。"""
     rows = (db.query(ChatSession)
             .filter(ChatSession.user_id == user_id)
             .order_by(ChatSession.updated_at.desc())
             .all())
+    if not rows:
+        return []
+    counts = dict(
+        db.query(Message.session_id, func.count(Message.id))
+        .filter(Message.session_id.in_([s.id for s in rows]))
+        .group_by(Message.session_id)
+        .all())
     result = []
     for s in rows:
-        msg_count = db.query(Message).filter(Message.session_id == s.id).count()
         result.append({
             "id": s.id, "title": s.title,
             "persona_id": s.persona_id or "nuan",
             "created_at": s.created_at.isoformat() if s.created_at else None,
             "updated_at": s.updated_at.isoformat() if s.updated_at else None,
-            "message_count": msg_count,
+            "message_count": counts.get(s.id, 0),
         })
     return result
+
+
+def _high_risk_of(m: Message) -> list:
+    """用户消息是否命中危机信号（存于 detail JSON；供前端在重开会话时恢复危机提示）。"""
+    if m.role != "user" or not m.detail:
+        return []
+    try:
+        return json.loads(m.detail).get("high_risk") or []
+    except (ValueError, AttributeError):
+        return []
 
 
 def list_messages(db: Session, session_id: int) -> list[dict]:
     msgs = (db.query(Message)
             .filter(Message.session_id == session_id)
-            .order_by(Message.created_at.asc())
+            .order_by(Message.created_at.asc(), Message.id.asc())
             .all())
     return [
         {
@@ -54,6 +87,7 @@ def list_messages(db: Session, session_id: int) -> list[dict]:
             "msg_type": m.msg_type or "text", "image_url": m.image_url or "",
             "emotion_type": m.emotion_type, "emotion_score": m.emotion_score,
             "emotion_source": m.emotion_source,
+            "high_risk": _high_risk_of(m),
             "trace_id": m.trace_id or "",   # assistant 消息的链路 ID（刷新后仍可查轨迹）
             "created_at": m.created_at.isoformat() if m.created_at else None,
         }
@@ -71,25 +105,86 @@ def delete_session(db: Session, session_id: int) -> bool:
     return True
 
 
-async def send_user_message(db: Session, user_id: int, session_id: int,
-                            content: str, msg_type: str = "text",
-                            image_url: str = "", model: str | None = None) -> dict:
-    """处理用户消息：情绪分析 -> 意图识别 -> 生成回复(带记忆) -> 入库 -> 写情绪档案。
+def _msg_detail(emotion: dict, intent: str) -> str:
+    return json.dumps(
+        {"hits": emotion.get("hits", []), "high_risk": emotion.get("high_risk", []),
+         "suggestion": emotion.get("suggestion", ""), "intent": intent},
+        ensure_ascii=False)
 
-    model：本次使用的 LLM 模型（已由路由层解析好）；None 时用全局默认。
-    全链路按节点记录 Agent Trace（异步落库；响应附 trace_id 供前端透明化查看）。
+
+def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str,
+             image_url: str, emotion: dict, intent: str, reply: str,
+             trace_id: str) -> tuple[Message, Message]:
+    """用户消息 + 助手回复 + 情绪档案一次性落库。"""
+    trigger = (content[:60] + "…") if len(content) > 60 else content
+    user_msg = Message(
+        session_id=session_id, role="user", content=content,
+        msg_type=msg_type, image_url=image_url,
+        emotion_type=emotion["emotion_type"], emotion_score=emotion["heal_score"],
+        emotion_source=emotion.get("source", "rule"),
+    )
+    user_msg.detail = _msg_detail(emotion, intent)
+    assistant_msg = Message(session_id=session_id, role="assistant", content=reply,
+                            trace_id=trace_id)
+    record = EmotionRecord(
+        user_id=uid, session_id=session_id,
+        emotion_type=emotion["emotion_type"],
+        score=emotion.get("heal_score", 0.0),
+        polarity=1 if emotion["polarity"] == "positive" else (
+            -1 if emotion["polarity"] == "negative" else 0),
+        source=emotion.get("source", "rule"), intent=intent, trigger=trigger,
+        high_risk=bool(emotion.get("high_risk")),
+        detail=json.dumps({"high_risk": emotion.get("high_risk", []),
+                           "hits": emotion.get("hits", [])}, ensure_ascii=False),
+    )
+    db.add_all([user_msg, assistant_msg, record])
+
+    session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+    if session and session.title == "新的对话":
+        base = content if content else ("[图片]" if msg_type == "image" else "新的对话")
+        session.title = (base[:20] + "…") if len(base) > 20 else base
+    db.commit()
+    db.refresh(user_msg)
+    db.refresh(assistant_msg)
+    return user_msg, assistant_msg
+
+
+def _trigger_wiki_compile(db: Session, uid: int) -> None:
+    try:
+        from ..database import SessionLocal
+        total = (db.query(Message)
+                 .join(ChatSession, ChatSession.id == Message.session_id)
+                 .filter(ChatSession.user_id == uid, Message.role == "user")
+                 .count())
+        wiki_service.maybe_compile_async(SessionLocal, uid, total)
+    except Exception:  # noqa: BLE001
+        logger.exception("触发记忆维基编译失败（不影响回复）")
+
+
+async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
+                       msg_type: str = "text", image_url: str = "",
+                       model: str | None = None, emit=None) -> dict:
+    """处理一条用户消息的完整管线。
+
+    emit：可选的异步回调，流式模式下用于向客户端实时下发 SSE 事件
+      （"meta" / "chunk"）；非流式传 None，事件静默跳过。
+    返回与历史版本一致的响应字典。
     """
-    tracer = TraceRecorder(user_id=user_id, session_id=session_id)
+    tracer = TraceRecorder(user_id=uid, session_id=session_id)
 
-    # 1) 情绪分析（model 使分析/回复使用同一模型，token 统计归属清晰）
+    async def _emit(event: dict) -> None:
+        if emit is not None:
+            await emit(event)
+
+    # 1) 情绪分析：本地规则必跑 + LLM 增强（共用一次规则结果，避免重复扫描）
     with tracer.span(NODE_RULE_EMOTION, input_data={"text": content}) as span:
         rule_only = await analyzer.analyze(content, use_llm=False)
         span.output = {"emotion": rule_only["emotion_type"],
                        "polarity": rule_only["polarity"],
                        "heal_score": rule_only["heal_score"]}
-    emotion = rule_only
     with tracer.span(NODE_LLM_EMOTION, input_data={"text": content, "model": model}) as span:
-        emotion = await analyzer.analyze(content, model=model)
+        emotion = await analyzer.analyze(content, model=model,
+                                         rule_result=rule_only)
         span.output = {"emotion": emotion["emotion_type"],
                        "polarity": emotion["polarity"],
                        "heal_score": emotion.get("heal_score"),
@@ -100,13 +195,13 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
     # 1.1) 记录情绪分析的 token 消耗（LLM 来源时）
     if emotion.get("source") == "llm" and emotion.get("llm_model"):
         try:
-            llm_usage.record(db, user_id, emotion["llm_model"], "analyze",
+            llm_usage.record(db, uid, emotion["llm_model"], "analyze",
                              emotion.get("llm_usage"), success=True, estimate_text=content)
         except Exception:
             db.rollback()
     # 1.2) 个人情绪校准（用用户历史纠正结果做个性化修正，不完全依赖模型）
-    emotion, calibration = emotion_service.apply_personal_calibration(
-        db, user_id, content, emotion)
+    emotion, _calibration = emotion_service.apply_personal_calibration(
+        db, uid, content, emotion)
     high_risk = bool(emotion.get("high_risk"))
 
     # 2) 意图识别（explain 附带判定过程：命中关键词与路径）
@@ -115,12 +210,11 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
         span.output = intent_mod.explain(content, high_risk)
 
     # 3) 多轮记忆上下文 + 长期画像（画像卡 + 记忆维基：让角色「记得你」）
-    #    透出实际注入的内容摘要：历史消息、画像卡、维基条目（黑盒打开）
     with tracer.span(NODE_MEMORY, input_data={"session": session_id,
-                                             "history_limit": 12}) as span:
-        history, emotion_summary = emotion_service.build_memory_context(db, user_id, session_id)
-        prompt_card = profile_service.build_prompt_card(db, user_id)
-        wiki_text = wiki_service.build_wiki_prompt(db, user_id)
+                                              "history_limit": 12}) as span:
+        history, emotion_summary = emotion_service.build_memory_context(db, uid, session_id)
+        prompt_card = profile_service.build_prompt_card(db, uid)
+        wiki_text = wiki_service.build_wiki_prompt(db, uid)
         profile_text = "\n".join(x for x in (prompt_card, wiki_text) if x)
         span.output = {
             "history": [{"role": m.get("role"),
@@ -150,10 +244,6 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
                 action["article_ref"] = article
         strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion)
         length_text = dialog_flow.length_hint(intent)
-        if action and action.get("article"):
-            article = dialog_flow.find_article(db, action["article"])
-            if article:
-                action["article_ref"] = article
         span.output = {"level": trajectory["level"], "label": trajectory["label"],
                        "consecutive_neg": trajectory["consecutive_neg"],
                        "dominant_emotion": trajectory["dominant_emotion"],
@@ -183,26 +273,75 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
                        "reason": kb.get("reason", "")}
     knowledge_prompt = kb["prompt"]
 
-    # 3.2) 会话所属角色
+    # 3.3) 会话所属角色
     session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
     persona_id = session.persona_id if session else "nuan"
 
-    # 4) 生成回复
+    # 4) 下发 meta 事件（流式模式：让前端先展示情绪标签与行动卡片）
+    await _emit({"type": "meta",
+                 "emotion": {
+                     "emotion_type": emotion["emotion_type"],
+                     "polarity": emotion["polarity"],
+                     "heal_score": emotion["heal_score"],
+                     "high_risk": emotion.get("high_risk", []),
+                     "source": emotion.get("source", "rule"),
+                     "intent": intent,
+                 },
+                 "user_message": {
+                     "role": "user", "content": content,
+                     "msg_type": msg_type, "image_url": image_url or "",
+                     "emotion_type": emotion["emotion_type"],
+                     "emotion_score": emotion["heal_score"],
+                 },
+                 "flow": {"level": trajectory["level"], "label": trajectory["label"],
+                          "consecutive_neg": trajectory["consecutive_neg"]},
+                 "action": action})
+
+    # 5) 生成回复（危机 → 固定 12356 模板；纯图片 → 固定文案；其余 LLM/角色模板）
     reply_usage: dict = {}
     with tracer.span(NODE_LLM_REPLY,
                      input_data={"user_message": content, "persona": persona_id,
                                  "model": model}) as span:
-        if msg_type == "image" and not content.strip():
-            reply = "我看到你分享的图片啦，谢谢你愿意和我分享这一刻～如果它让你想到什么、或有什么感受，都可以说给我听。"
+        if high_risk:
+            # 安全底线：危机回复不交给角色扮演/LLM，固定使用危机干预模板
+            reply = crisis_reply(emotion)
             reply_source = "template"
+            span.input = {"user_message": content, "model": model,
+                          "persona": persona_id, "crisis": True}
+        elif msg_type == "image" and not content.strip():
+            reply = IMAGE_ONLY_REPLY
+            reply_source = "template"
+            span.input = {"user_message": "", "model": model,
+                          "persona": persona_id, "image_only": True}
         else:
-            reply, reply_source, reply_usage = await llm_reply.generate(
-                emotion, content, history=history, profile_text=profile_text,
-                intent=intent, persona_id=persona_id,
-                recent_replies=trajectory["recent_replies"],
-                strategy_text=strategy_text, length_text=length_text,
-                model=model, include_messages=True,
-                knowledge_text=knowledge_prompt)
+            if emit is not None:
+                # 流式：逐字下发 chunk；产物与参数在 done 事件里取
+                full_reply, reply_source, reply_usage = "", "template", {}
+                async for event in llm_reply.generate_stream(
+                        emotion, content, history=history, profile_text=profile_text,
+                        intent=intent, persona_id=persona_id,
+                        recent_replies=trajectory["recent_replies"],
+                        strategy_text=strategy_text, length_text=length_text,
+                        model=model, include_messages=True,
+                        knowledge_text=knowledge_prompt):
+                    if event["type"] == "chunk":
+                        full_reply += event["content"]
+                        await _emit({"type": "chunk", "content": event["content"]})
+                    else:
+                        full_reply = event["content"]
+                        reply_source = event["source"]
+                        reply_usage = {"model": event.get("model", ""),
+                                       "usage": event.get("usage") or {},
+                                       "messages": event.get("messages")}
+                reply = full_reply
+            else:
+                reply, reply_source, reply_usage = await llm_reply.generate(
+                    emotion, content, history=history, profile_text=profile_text,
+                    intent=intent, persona_id=persona_id,
+                    recent_replies=trajectory["recent_replies"],
+                    strategy_text=strategy_text, length_text=length_text,
+                    model=model, include_messages=True,
+                    knowledge_text=knowledge_prompt)
         span.output = {"reply": (reply or "")[:300], "source": reply_source}
         # 透出发给 LLM 的完整消息数组（含系统提示词/画像/历史）——打开黑盒
         if reply_usage.get("messages"):
@@ -210,69 +349,38 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
                           "persona": persona_id,
                           "messages": reply_usage["messages"]}
         elif reply_source == "template":
-            span.input = {"user_message": content, "model": model,
-                          "persona": persona_id, "fallback": True}
+            span.input = span.input if span.input else {
+                "user_message": content, "model": model,
+                "persona": persona_id, "fallback": True}
         usage = reply_usage.get("usage") or {}
         span.detail = {"model": reply_usage.get("model", ""),
                        "tokens": usage.get("total_tokens"),
                        "source": reply_source}
-    # 记录回复生成的 token 消耗
+    if high_risk and reply_source == "template":
+        # 危机路径补一条降级节点，便于链路里看出回复来自安全模板而非 LLM
+        with tracer.span(NODE_FALLBACK, input_data={"reason": "crisis_bottom_line"}) as sp:
+            sp.output = {"reply": reply[:120]}
+
+    # 5.1) 记录回复生成的 token 消耗
     if reply_usage.get("model"):
         try:
-            llm_usage.record(db, user_id, reply_usage["model"], "reply",
+            scene = "reply_stream" if emit is not None else "reply"
+            llm_usage.record(db, uid, reply_usage["model"], scene,
                              reply_usage.get("usage"), success=True, estimate_text=reply)
         except Exception:
             db.rollback()
 
-    trigger = (content[:60] + "…") if len(content) > 60 else content
-
-    # 5) 落库：用户消息 + 助手回复 + 情绪档案
+    # 6) 落库：用户消息 + 助手回复 + 情绪档案
     with tracer.span(NODE_PERSIST, input_data={"session": session_id}) as persist_span:
-        user_msg = Message(
-            session_id=session_id, role="user", content=content,
-            msg_type=msg_type, image_url=image_url,
-            emotion_type=emotion["emotion_type"], emotion_score=emotion["heal_score"],
-            emotion_source=emotion.get("source", "rule"),
-        )
-        user_msg.detail = json.dumps(
-            {"hits": emotion.get("hits", []), "high_risk": emotion.get("high_risk", []),
-             "suggestion": emotion.get("suggestion", ""), "intent": intent}, ensure_ascii=False)
-        assistant_msg = Message(session_id=session_id, role="assistant", content=reply)
-        record = EmotionRecord(
-            user_id=user_id, session_id=session_id,
-            emotion_type=emotion["emotion_type"],
-            score=emotion.get("heal_score", 0.0),
-            polarity=1 if emotion["polarity"] == "positive" else (
-                -1 if emotion["polarity"] == "negative" else 0),
-            source=emotion.get("source", "rule"),
-            intent=intent, trigger=trigger,
-            detail=json.dumps({"high_risk": emotion.get("high_risk", []),
-                               "hits": emotion.get("hits", [])}, ensure_ascii=False),
-        )
-        db.add_all([user_msg, assistant_msg, record])
-        # assistant 消息关联链路 ID（持久化：刷新/重开后仍可查轨迹）
-        assistant_msg.trace_id = tracer.trace_id
-
-        # 8) 更新会话标题与时间
-        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
-        if session and session.title == "新的对话":
-            base = content if content else ("[图片]" if msg_type == "image" else "新的对话")
-            session.title = (base[:20] + "…") if len(base) > 20 else base
-        db.commit()
-        db.refresh(user_msg)
-        db.refresh(assistant_msg)
+        user_msg, assistant_msg = _persist(db, uid, session_id, content, msg_type,
+                                           image_url, emotion, intent, reply,
+                                           tracer.trace_id)
         persist_span.output = {"user_msg_id": user_msg.id, "reply_msg_id": assistant_msg.id}
 
-    # 9) 记忆维基编译（每 EXTRACT_EVERY 条用户消息触发一次，后台执行，不阻塞回复）
-    try:
-        total = db.query(Message).join(ChatSession, ChatSession.id == Message.session_id) \
-            .filter(ChatSession.user_id == user_id, Message.role == "user").count()
-        from ..database import SessionLocal
-        wiki_service.maybe_compile_async(SessionLocal, user_id, total)
-    except Exception:
-        pass
+    # 7) 记忆维基编译（每 EXTRACT_EVERY 条用户消息触发一次，后台执行，不阻塞回复）
+    _trigger_wiki_compile(db, uid)
 
-    # 10) 链路追踪异步落库（关联本次回复消息，不阻塞响应）
+    # 8) 链路追踪异步落库（关联本次回复消息，不阻塞响应）
     tracer.flush(message_id=assistant_msg.id)
 
     return {
@@ -309,3 +417,11 @@ async def send_user_message(db: Session, user_id: int, session_id: int,
         "action": action,
         "trace_id": tracer.trace_id,
     }
+
+
+async def send_user_message(db: Session, user_id: int, session_id: int,
+                            content: str, msg_type: str = "text",
+                            image_url: str = "", model: str | None = None) -> dict:
+    """非流式入口：处理用户消息并返回完整响应（含 trace_id 供前端透明化查看）。"""
+    return await run_pipeline(db, user_id, session_id, content, msg_type,
+                              image_url, model, emit=None)

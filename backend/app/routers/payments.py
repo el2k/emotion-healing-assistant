@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import PaymentOrder, User
@@ -48,8 +49,10 @@ PLANS = [
 @router.get("/plans")
 def get_plans(user: User = Depends(get_current_user)):
     """可用的充值套餐列表。"""
-    return {"plans": PLANS, "demo_mode": True,
-            "note": "当前为演示模式，点击「模拟支付」即可到账（无需真实付款）"}
+    return {"plans": PLANS, "demo_mode": settings.PAYMENT_DEMO,
+            "note": "当前为演示模式，点击「模拟支付」即可到账（无需真实付款）"
+                    if settings.PAYMENT_DEMO else
+                    "支付网关未接入，暂不可充值"}
 
 
 # ============================================================
@@ -95,7 +98,7 @@ def create_order(data: CreateOrderIn, db: Session = Depends(get_db),
         "status": "pending",
         "pay_url": pay_url,
         "qr_text": qr_text,
-        "demo_mode": True,
+        "demo_mode": settings.PAYMENT_DEMO,
     }
 
 
@@ -125,8 +128,9 @@ def confirm_payment(order_id: int, data: ConfirmIn | None = None,
     if order.status == "cancelled":
         raise HTTPException(400, "订单已取消")
 
-    # 生产模式：此处应验签 + 金额校验后再执行
-    # Demo 模式：直接标记支付成功
+    if not settings.PAYMENT_DEMO:
+        # 生产模式应在此验签（微信/支付宝回调）后再入账；未接入网关前一律拒绝
+        raise HTTPException(501, "支付网关未接入，请保持演示模式或对接微信/支付宝回调")
     order.status = "paid"
     order.trade_no = (data.trade_no if data and data.trade_no else
                       f"demo_{order.id}_{int(datetime.now(timezone.utc).timestamp())}")

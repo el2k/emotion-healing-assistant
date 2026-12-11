@@ -122,7 +122,7 @@ def detect_highrisk_drift(db: Session, window_hours: int = 24) -> dict:
         records = q.all()
         if not records:
             return 0, 0
-        high = sum(1 for r in records if r.polarity < 0 and (r.score or 0) >= 0.7)
+        high = sum(1 for r in records if r.high_risk)
         return high / len(records), len(records)
 
     recent_rate, recent_n = _rate(recent_cutoff)

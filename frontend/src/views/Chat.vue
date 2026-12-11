@@ -106,6 +106,13 @@
       </header>
 
       <div ref="msgBox" class="messages">
+        <!-- 危机提示横幅（后端识别到高危信号时出现） -->
+        <div v-if="crisisBanner" class="crisis-banner">
+          <b>⚠️ 我们很担心你</b>
+          <p>{{ crisisBanner }}</p>
+          <a href="tel:12356">拨打 12356（24 小时心理援助热线）</a>
+          <button class="cb-close" @click="crisisBanner = ''">知道了</button>
+        </div>
         <!-- 每日情绪推送卡片 -->
         <div v-if="daily && !dailyDismissed" class="daily-card">
           <div class="daily-head">
@@ -270,6 +277,9 @@ const msgBox = ref(null)
 const daily = ref(null)
 const dailyDismissed = ref(false)
 const preview = ref('')
+const crisisBanner = ref('')
+
+const CRISIS_TEXT = '如果你此刻有伤害自己的念头，请一定告诉身边可信的人。全国心理援助热线 12356 全年 24 小时免费匿名，专业人员会认真听你说完。你不需要独自扛。'
 
 /* ========== Agent 处理链路（LLM 透明化） ========== */
 const traceShow = ref(false)
@@ -395,6 +405,8 @@ async function openSession(id) {
     polarity: ({ 喜悦: 'positive', 平静: 'positive', 感恩: 'positive', 期待: 'positive' }[
       lastUser.emotion_type] || (['中性'].includes(lastUser.emotion_type) ? 'neutral' : 'negative')),
   } : null
+  // 重开会话：最近一条用户消息是危机信号时，恢复危机提示横幅
+  crisisBanner.value = lastUser && (lastUser.high_risk || []).length ? CRISIS_TEXT : ''
   scrollDown()
 }
 
@@ -404,6 +416,7 @@ async function newSession() {
   currentSession.value = data
   messages.value = []
   lastEmotion.value = null
+  crisisBanner.value = ''
   await loadSessions()
 }
 
@@ -423,6 +436,7 @@ async function send() {
   const content = draft.value.trim()
   if (!content || typing.value || !currentId.value) return
   draft.value = ''
+  crisisBanner.value = ''
   typing.value = true
   const tmpId = Date.now()
   messages.value.push({ id: tmpId, role: 'user', content, msg_type: 'text', emotion_type: null })
@@ -441,6 +455,7 @@ async function send() {
         type: data.emotion.emotion_type,
         polarity: data.emotion.polarity,
       }
+      if ((data.emotion.high_risk || []).length) crisisBanner.value = CRISIS_TEXT
       await loadSessions()
       scrollDown()
     }
@@ -504,10 +519,11 @@ async function sendStream(content, tmpId) {
           // 情绪/意图/meta 先行到达
           meta = evt
           messages.value = messages.value.filter((m) => m.id !== tmpId)
-          messages.value.push({ ...evt.user_message, emotion_type: evt.user_message.emotion_type })
+          messages.value.push({ ...evt.user_message, id: tmpId, emotion_type: evt.user_message.emotion_type })
           // 占位回复气泡（逐步填充）
           messages.value.push({ id: streamReplyId, role: 'assistant', content: '', streaming: true })
           lastEmotion.value = { type: evt.emotion.emotion_type, polarity: evt.emotion.polarity }
+          if ((evt.emotion.high_risk || []).length) crisisBanner.value = CRISIS_TEXT
           scrollDown()
         } else if (evt.type === 'chunk') {
           // 逐字追加
@@ -519,12 +535,22 @@ async function sendStream(content, tmpId) {
           }
           scrollDown()
         } else if (evt.type === 'done') {
-          // 完结：替换为正式回复（附 trace_id 供链路回看）
+          // 完结：补上用户消息的真实 id（否则当场点情绪校准会失败）、替换正式回复
+          if (evt.user_message_id) {
+            const mine = messages.value.find((m) => m.id === tmpId)
+            if (mine) mine.id = evt.user_message_id
+          }
           messages.value = messages.value.filter((m) => m.id !== streamReplyId)
           messages.value.push({ ...evt.reply, action: meta?.action || null, flow: meta?.flow || null, trace_id: evt.trace_id || '' })
           typing.value = false
           await loadSessions()
           scrollDown()
+        } else if (evt.type === 'error') {
+          // 管线异常：后端已退还积分，前端清掉占位气泡、还原草稿并提示
+          messages.value = messages.value.filter((m) => m.id !== tmpId && m.id !== streamReplyId)
+          draft.value = content
+          toast(evt.message || '回复生成失败，请重试')
+          return
         }
       } catch (e) { /* 忽略解析错误 */ }
     }
@@ -727,6 +753,20 @@ onBeforeUnmount(() => { recognition?.stop() })
   background: linear-gradient(135deg, #f3eeff, #fff2f5);
   border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
   margin-bottom: 20px;
+}
+.crisis-banner {
+  background: #fdeef0; border: 1px solid #f3c2cb; border-radius: 14px;
+  padding: 14px 18px; margin-bottom: 20px; color: #a83b52; font-size: 13.5px;
+}
+.crisis-banner b { font-size: 14px; }
+.crisis-banner p { margin: 6px 0; line-height: 1.8; color: #8f4a5c; }
+.crisis-banner a {
+  display: inline-block; background: #d9536b; color: #fff !important;
+  padding: 7px 16px; border-radius: 18px; font-size: 13px; font-weight: 600;
+}
+.cb-close {
+  float: right; border: none; background: rgba(255,255,255,.7); color: #a85464;
+  padding: 3px 12px; border-radius: 12px; font-size: 12px; cursor: pointer;
 }
 .daily-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .daily-title { font-size: 14px; font-weight: 600; color: var(--primary); }

@@ -1,65 +1,56 @@
 # -*- coding: utf-8 -*-
 """意图识别：判断用户这句是在倾诉、求助、分享、闲聊还是危机求助。
 
-借鉴 emotional_chat 等项目的"混合式意图识别"思路，这里用关键词规则实现，
-轻量、离线可用；接入大模型后可由 LLM 结果覆盖。
+关键词规则实现，轻量、离线可用。危机词表复用情绪引擎的 HIGH_RISK_WORDS（单一来源），
+不会出现「意图层认得、情绪层不认得」的漏洞。
 """
 
-# 意图 -> 关键词
+from .lexicon import HIGH_RISK_WORDS
+
+# 意图 -> 关键词（按优先级列出；同句命中多个意图时取优先级最高的）
 INTENT_KEYWORDS = {
-    "危机": ["不想活", "想死", "轻生", "活不下去", "自杀", "结束生命", "绝望",
-             "想消失", "想解脱", "伤害自己", "自残", "没有我会更好"],
     "求助": ["怎么办", "帮我", "我该", "如何", "怎么才能", "有没有办法",
              "建议", "教我", "求助", "能不能帮"],
-    "分享": ["今天", "刚刚", "你知道吗", "告诉你", "跟你分享", "发生",
-             "哈哈", "太好了", "居然"],
+    "分享": ["告诉你", "跟你分享", "跟你讲", "说给你听", "太好了", "居然", "哈哈", "嘻嘻"],
     "倾诉": ["难过", "累", "委屈", "孤独", "压力", "烦", "好难受", "撑不住",
-             "想哭", "睡不着", "焦虑", "害怕", "好累"],
-    "闲聊": ["你好", "在吗", "你是谁", "随便聊聊", "聊聊", "嗯", "在不在"],
+             "想哭", "睡不着", "焦虑", "害怕", "好累", "不开心", "低落", "emo"],
+    "闲聊": ["你好", "在吗", "你是谁", "随便聊聊", "在不在"],
 }
+
+# 检测顺序：危机 > 求助 > 倾诉 > 分享 > 闲聊（分享排在倾诉后：分享里带情绪词的按倾诉处理）
+_PRIORITY = ["求助", "倾诉", "分享", "闲聊"]
+_DEFAULT_INTENT = "倾诉"
 
 
 def detect(text: str, high_risk: bool = False) -> str:
-    """返回意图标签。优先级：危机 > 求助 > 倾诉 > 分享 > 闲聊。"""
-    if high_risk:
+    """返回意图标签。危机（高风险词命中）最优先，默认按倾诉处理（治愈场景兜底）。"""
+    if high_risk or any(w in (text or "") for w in HIGH_RISK_WORDS):
         return "危机"
     text = text or ""
-    # 危机优先
-    for kw in INTENT_KEYWORDS["危机"]:
-        if kw in text:
-            return "危机"
-    order = ["求助", "倾诉", "分享", "闲聊"]
-    for intent in order:
+    for intent in _PRIORITY:
         for kw in INTENT_KEYWORDS[intent]:
             if kw in text:
                 return intent
-    return "倾诉"  # 默认按倾诉处理（治愈助手场景）
-
-
-# 意图优先级（供解释输出）
-_PRIORITY = ["危机", "求助", "倾诉", "分享", "闲聊"]
+    return _DEFAULT_INTENT
 
 
 def explain(text: str, high_risk: bool = False) -> dict:
-    """意图判定过程解释（供 Agent 链路追踪展示，不影响 detect 主逻辑）。
-
-    返回：{intent, path, hits} — path 为判定路径，hits 为命中的关键词及所属意图。
-    """
-    if high_risk:
-        return {"intent": "危机", "path": "情绪引擎高风险 → 直接判定危机",
-                "hits": [{"keyword": "(high_risk)", "intent": "危机"}]}
+    """意图判定过程解释（供 Agent 链路追踪展示，不影响 detect 主逻辑）。"""
     text = text or ""
-    all_hits = [{"keyword": kw, "intent": label}
-                for label in _PRIORITY for kw in INTENT_KEYWORDS.get(label, [])
+    if high_risk:
+        hits = [{"keyword": "(情绪引擎高风险)", "intent": "危机"}]
+    else:
+        risk_hits = [w for w in HIGH_RISK_WORDS if w in text]
+        if risk_hits:
+            return {"intent": "危机", "path": f"高风险词「{risk_hits[0]}」→ 危机",
+                    "hits": [{"keyword": w, "intent": "危机"} for w in risk_hits[:8]]}
+        hits = [{"keyword": kw, "intent": label}
+                for label in _PRIORITY for kw in INTENT_KEYWORDS[label]
                 if kw in text]
-    # 全部命中按优先级排序展示
-    order_idx = {label: i for i, label in enumerate(_PRIORITY)}
-    all_hits.sort(key=lambda h: order_idx.get(h["intent"], 99))
-    if all_hits:
-        # 与 detect 一致：最高优先级意图的第一个命中关键词触发判定
-        top = all_hits[0]
+    if hits:
+        top = hits[0]
         return {"intent": top["intent"],
                 "path": f"关键词命中「{top['keyword']}」→ {top['intent']}",
-                "hits": all_hits[:8]}
-    return {"intent": "倾诉", "path": "无关键词命中 → 默认倾诉（治愈场景兜底）",
+                "hits": hits[:8]}
+    return {"intent": _DEFAULT_INTENT, "path": "无关键词命中 → 默认倾诉（治愈场景兜底）",
             "hits": []}

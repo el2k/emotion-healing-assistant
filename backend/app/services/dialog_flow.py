@@ -50,7 +50,7 @@ def compute_trajectory(db: Session, session_id: int, window: int = 6,
     """
     msgs = (db.query(Message)
             .filter(Message.session_id == session_id)
-            .order_by(Message.created_at.desc())
+            .order_by(Message.created_at.desc(), Message.id.desc())
             .limit(window * 2 + 4).all())
     msgs.reverse()
 
@@ -152,7 +152,7 @@ def strategy_prompt_text(trajectory: dict, emotion: dict) -> str:
 def length_hint(intent: str) -> str:
     """按意图控制回复长度，避免倾诉时说教。"""
     return {
-        "倾诉": "回复不超过 40 字：以接住情绪为主，本伦不给建议、不说教。",
+        "倾诉": "回复不超过 40 字：以接住情绪为主，本轮不给建议、不说教。",
         "求助": "回复 60~90 字：先一句共情，再给 1~2 个具体可执行的小步骤。",
         "分享": "回复轻快简短（30 字内），真诚地为 TA 高兴。",
         "闲聊": "回复简短自然，像朋友聊天。",

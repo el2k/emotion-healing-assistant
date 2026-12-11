@@ -242,19 +242,21 @@ function spawnHearts(n) {
 
 let idleTimer = null
 const onGlobMove = (e) => { if (!dragging.value) trackLook(e) }
+const onWinResize = () => {
+  pos.x = clamp(pos.x, 0, window.innerWidth - 96)
+  pos.y = clamp(pos.y, 0, window.innerHeight - 96)
+}
 onMounted(() => {
   idleTimer = setInterval(() => {
     if (!bubble.value && !sleeping.value && Math.random() < 0.4) say(rand(LINES), 3500)
   }, 28000)
   window.addEventListener('mousemove', onGlobMove)
-  window.addEventListener('resize', () => {
-    pos.x = clamp(pos.x, 0, window.innerWidth - 96)
-    pos.y = clamp(pos.y, 0, window.innerHeight - 96)
-  })
+  window.addEventListener('resize', onWinResize)
 })
 onBeforeUnmount(() => {
   clearTimeout(bubbleTimer); clearInterval(idleTimer)
   window.removeEventListener('mousemove', onGlobMove)
+  window.removeEventListener('resize', onWinResize)
   window.removeEventListener('pointermove', onWinMove)
   window.removeEventListener('pointerup', onWinUp)
 })

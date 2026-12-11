@@ -164,6 +164,10 @@ class ChatCLI:
                     meta = evt
                 elif evt.get("type") == "chunk":
                     print(evt.get("content", ""), end="", flush=True)
+                elif evt.get("type") == "error":
+                    print()
+                    print(red(f"× {evt.get('message') or '回复生成失败'}"))
+                    return
                 elif evt.get("type") == "done":
                     break
         print()
@@ -197,7 +201,7 @@ class ChatCLI:
             heart.append(red("⚠ 高风险：已触发危机引导（12356）"))
         action = (meta or {}).get("action") or {}
         if action.get("kind"):
-            heart.append(dim(f"建议行动：{action.get('title') or action.get('kind')}"))
+            heart.append(dim(f"建议行动：{action.get('label') or action.get('kind')}"))
         print(dim("   · " + " · ".join(parts)))
         for h in heart:
             print("   " + h)

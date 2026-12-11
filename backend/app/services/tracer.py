@@ -20,6 +20,7 @@
 """
 import json
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -59,7 +60,7 @@ def _utcnow():
 
 class _Span:
     __slots__ = ("node", "input", "output", "detail", "error", "result",
-                 "enter_ns", "leave_ns")
+                 "enter_ns", "leave_ns", "enter_wall", "leave_wall")
 
     def __init__(self, node):
         self.node = node
@@ -70,6 +71,8 @@ class _Span:
         self.result = 1
         self.enter_ns = 0.0
         self.leave_ns = 0.0
+        self.enter_wall = 0.0
+        self.leave_wall = 0.0
 
 
 class TraceRecorder:
@@ -93,7 +96,8 @@ class TraceRecorder:
         with self._lock:
             self._order += 1
             order = self._order
-        sp.enter_ns = _perf_ms()
+        sp.enter_ns = time.perf_counter() * 1000.0
+        sp.enter_wall = time.time()
         try:
             yield sp
         except Exception as e:                       # noqa: BLE001
@@ -101,7 +105,8 @@ class TraceRecorder:
             sp.error = f"{type(e).__name__}: {e}"[:1000]
             raise
         finally:
-            sp.leave_ns = _perf_ms()
+            sp.leave_ns = time.perf_counter() * 1000.0
+            sp.leave_wall = time.time()
             with self._lock:
                 self._spans.append((order, sp))
 
@@ -136,8 +141,8 @@ class TraceRecorder:
                         message_id=message_id,
                         node_key=key, node_name=name, node_type=ntype,
                         execution_order=order,
-                        enter_time=datetime.fromtimestamp(sp.enter_ns / 1000.0, tz=timezone.utc),
-                        leave_time=datetime.fromtimestamp(sp.leave_ns / 1000.0, tz=timezone.utc),
+                        enter_time=datetime.fromtimestamp(sp.enter_wall, tz=timezone.utc),
+                        leave_time=datetime.fromtimestamp(sp.leave_wall, tz=timezone.utc),
                         duration_ms=max(0, int(round(sp.leave_ns - sp.enter_ns))),
                         result=sp.result,
                         input_str=_json_compact(sp.input),
@@ -152,11 +157,6 @@ class TraceRecorder:
                 db.close()
         except Exception as e:                       # noqa: BLE001
             print(f"[trace] 写入链路追踪失败（不影响业务）: {e}")
-
-
-def _perf_ms() -> float:
-    import time
-    return time.perf_counter() * 1000.0
 
 
 def get_trace(trace_id: str):

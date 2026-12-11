@@ -10,8 +10,8 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    phone: str
-    password: str
+    phone: str = Field(min_length=1, max_length=20)
+    password: str = Field(min_length=1, max_length=64)
 
 
 class TokenOut(BaseModel):
@@ -29,9 +29,9 @@ class SessionCreateIn(BaseModel):
 
 class MessageIn(BaseModel):
     content: str = Field(default="", max_length=2000)
-    msg_type: str = "text"      # text / image / voice
-    image_url: str = ""
-    model: str | None = None     # 本次使用的 LLM 模型（空=用户偏好/全局默认）
+    msg_type: str = Field(default="text", pattern="^(text|image|voice)$")
+    image_url: str = Field(default="", max_length=255)
+    model: str | None = Field(default=None, max_length=64)  # 本次使用的 LLM 模型（空=用户偏好/全局默认）
 
 
 class UserUpdateIn(BaseModel):
@@ -60,9 +60,9 @@ class CalibrateIn(BaseModel):
 class PostIn(BaseModel):
     title: str = Field(default="", max_length=120)
     content: str = Field(default="", max_length=5000)
-    tags: list[str] = []
-    image_urls: list[str] = []
-    blocks: list[dict] = []
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    image_urls: list[str] = Field(default_factory=list, max_length=9)
+    blocks: list[dict] = Field(default_factory=list, max_length=30)
 
 
 class CommentIn(BaseModel):

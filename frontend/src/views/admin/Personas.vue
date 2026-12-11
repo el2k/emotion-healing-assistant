@@ -70,7 +70,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '../../lib/echarts'
 import { api } from '../../api'
 
 const list = ref([])

@@ -45,6 +45,7 @@ BOOL_COLUMNS = {
     "user_wiki_entries": {"pinned"},
     "llm_models": {"enabled", "is_default"},
     "llm_usage_logs": {"success"},
+    "emotion_records": {"high_risk"},
 }
 
 

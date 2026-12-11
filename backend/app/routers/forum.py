@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from .. import timeutil as tu
+from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import ForumComment, ForumLike, ForumPost, User
@@ -17,7 +19,7 @@ from ..schemas import CommentIn, PostIn
 
 router = APIRouter(prefix="/api/forum", tags=["forum"])
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+UPLOAD_DIR = Path(settings.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 _IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 _VID_EXT = {".mp4", ".webm", ".mov"}
@@ -34,11 +36,36 @@ async def upload_media(file: UploadFile = File(...),
         media_type, limit = "video", 50 * 1024 * 1024
     else:
         raise HTTPException(400, "仅支持 png/jpg/jpeg/webp/gif 图片或 mp4/webm/mov 视频")
-    data = await file.read()
-    if len(data) > limit:
-        raise HTTPException(400, f"文件过大（{'图片上限8MB' if media_type == 'image' else '视频上限50MB'}）")
     name = f"{uuid.uuid4().hex}{ext}"
-    (UPLOAD_DIR / name).write_bytes(data)
+    target = UPLOAD_DIR / name
+    size = 0
+    try:
+        with target.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 512)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(
+                        400, f"文件过大（{'图片上限8MB' if media_type == 'image' else '视频上限50MB'}）")
+                out.write(chunk)
+        if media_type == "image" and size:
+            with target.open("rb") as fh:
+                head = fh.read(12)
+            ok = (head.startswith(b"\x89PNG\r\n\x1a\n") or head.startswith(b"\xff\xd8\xff")
+                  or (head[:4] == b"RIFF" and head[8:12] == b"WEBP") or head.startswith(b"GIF8"))
+            if not ok:
+                raise HTTPException(400, "文件内容不是有效的图片")
+    except HTTPException:
+        target.unlink(missing_ok=True)
+        raise
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise HTTPException(500, "上传失败，请重试")
+    if size == 0:
+        target.unlink(missing_ok=True)
+        raise HTTPException(400, "文件为空")
     return {"url": f"/uploads/{name}", "type": media_type}
 
 
@@ -143,9 +170,12 @@ def create_post(data: PostIn, user: User = Depends(get_current_user),
     for b in blocks:
         t = b.get("type")
         if t == "text" and str(b.get("text", "")).strip():
-            clean.append({"type": "text", "text": str(b["text"]).strip()})
+            clean.append({"type": "text", "text": str(b["text"]).strip()[:5000]})
         elif t in ("image", "video") and b.get("url"):
-            clean.append({"type": t, "url": str(b["url"])})
+            url = str(b["url"])
+            if not url.startswith("/uploads/"):
+                raise HTTPException(400, "媒体地址必须通过本站上传接口获取")
+            clean.append({"type": t, "url": url})
     if not clean:
         raise HTTPException(400, "帖子内容不能为空")
 

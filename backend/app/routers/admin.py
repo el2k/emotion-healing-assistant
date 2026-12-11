@@ -10,12 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from .. import timeutil as tu
 from ..config import BASE_DIR, settings
 from ..database import get_db
 from ..deps import get_current_user, require_admin
-from ..models import (ChatSession, EmotionCalibration, EmotionRecord,
+from ..models import (AgentTraceLog, ChatSession, EmotionCalibration, EmotionRecord,
                       ForumComment, ForumLike, ForumPost, LLMModel, LLMUsageLog,
-                      Message, User)
+                      Message, PaymentOrder, PointsLedger, User, UserWikiEntry)
 from .. import personas
 from ..schemas import UserUpdateIn
 from ..security import hash_password
@@ -158,7 +159,7 @@ def heal_overview(days: int = Query(90, ge=1, le=3650),
     """疗愈室运营数据：总量、疾病方向分布、专家使用、高风险用户与最近会话。"""
     hp = _heal_personas()
     heal_ids = list(hp.keys())
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = tu.days_window_start_utc(days)
 
     if not heal_ids:
         return {"totals": {}, "by_target": [], "experts": [],
@@ -195,8 +196,7 @@ def heal_overview(days: int = Query(90, ge=1, le=3650),
     risk_base = (db.query(EmotionRecord, ChatSession.persona_id)
                  .join(ChatSession, ChatSession.id == EmotionRecord.session_id)
                  .filter(ChatSession.persona_id.in_(heal_ids),
-                         EmotionRecord.polarity < 0,
-                         EmotionRecord.score >= 0.7))
+                         EmotionRecord.high_risk.is_(True)))
     risk_rows = (risk_base.filter(EmotionRecord.created_at >= since)
                  .order_by(EmotionRecord.created_at.desc()).limit(30).all())
     risk_by_user = (risk_base.filter(EmotionRecord.created_at >= since)
@@ -381,6 +381,17 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
         synchronize_session=False)
     db.query(ForumComment).filter(ForumComment.user_id == user_id).delete(
         synchronize_session=False)
+    # 维基 / 积分 / 订单 / 用量 / 链路追踪（此前遗漏，残留数据会挂到复用的用户 id 上）
+    db.query(UserWikiEntry).filter(UserWikiEntry.user_id == user_id).delete(
+        synchronize_session=False)
+    db.query(PointsLedger).filter(PointsLedger.user_id == user_id).delete(
+        synchronize_session=False)
+    db.query(PaymentOrder).filter(PaymentOrder.user_id == user_id).delete(
+        synchronize_session=False)
+    db.query(LLMUsageLog).filter(LLMUsageLog.user_id == user_id).delete(
+        synchronize_session=False)
+    db.query(AgentTraceLog).filter(AgentTraceLog.user_id == user_id).delete(
+        synchronize_session=False)
     db.delete(user)
     db.commit()
     return {"ok": True}
@@ -419,7 +430,7 @@ def list_emotions(
     days: int = Query(7, ge=1, le=365),
     db: Session = Depends(get_db),
 ):
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = tu.days_window_start_utc(days)
     q = db.query(EmotionRecord).filter(EmotionRecord.created_at >= since)
     if user_id:
         q = q.filter(EmotionRecord.user_id == user_id)
@@ -441,15 +452,14 @@ def stats(
     days: int = Query(7, ge=1, le=365),
     db: Session = Depends(get_db),
 ):
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = tu.days_window_start_utc(days)
 
     total_users = db.query(func.count(User.id)).scalar()
     active_sessions = db.query(func.count(ChatSession.id)).scalar()
     total_messages = db.query(func.count(Message.id)).scalar()
     risk_count = (db.query(func.count(EmotionRecord.id))
                   .filter(EmotionRecord.created_at >= since,
-                          EmotionRecord.polarity < 0,
-                          EmotionRecord.score >= 0.7).scalar())
+                          EmotionRecord.high_risk.is_(True)).scalar())
 
     # 情绪分布（统计周期内）
     dist_rows = (db.query(EmotionRecord.emotion_type, func.count(EmotionRecord.id))
@@ -460,11 +470,11 @@ def stats(
 
     # 情绪随时间变化（按天汇总平均 score）
     trend_rows = (db.query(
-                     func.date(EmotionRecord.created_at),
+                     tu.local_date(EmotionRecord.created_at),
                      func.avg(EmotionRecord.score))
                   .filter(EmotionRecord.created_at >= since)
-                  .group_by(func.date(EmotionRecord.created_at))
-                  .order_by(func.date(EmotionRecord.created_at))
+                  .group_by(tu.local_date(EmotionRecord.created_at))
+                  .order_by(tu.local_date(EmotionRecord.created_at))
                   .all())
     trend = [{"date": str(d), "avg_score": round(float(a), 3)} for d, a in trend_rows]
 
@@ -473,7 +483,7 @@ def stats(
         db.query(User.id, User.nickname, User.phone, func.count(EmotionRecord.id))
         .join(EmotionRecord, EmotionRecord.user_id == User.id)
         .filter(EmotionRecord.created_at >= since,
-                EmotionRecord.polarity < 0, EmotionRecord.score >= 0.7)
+                EmotionRecord.high_risk.is_(True))
         .group_by(User.id)
         .order_by(func.count(EmotionRecord.id).desc())
         .limit(10)
@@ -605,28 +615,28 @@ def all_sessions(q: str = "", page: int = Query(1, ge=1),
 # ---------- 概览看板 ----------
 @router.get("/overview")
 def overview(days: int = Query(7, ge=1, le=90), db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
-    since = now - timedelta(days=days - 1)
-    today = now.date().isoformat()
+    now = tu.utcnow()
+    since = tu.days_window_start_utc(days)
+    today = tu.today_local().isoformat()
 
     def _by_day(rows):
         return {str(d): int(v) for d, v in rows if d}
 
-    msg_rows = _by_day(db.query(func.date(Message.created_at), func.count(Message.id))
+    msg_rows = _by_day(db.query(tu.local_date(Message.created_at), func.count(Message.id))
                        .filter(Message.created_at >= since)
-                       .group_by(func.date(Message.created_at)).all())
-    user_rows = _by_day(db.query(func.date(Message.created_at),
+                       .group_by(tu.local_date(Message.created_at)).all())
+    user_rows = _by_day(db.query(tu.local_date(Message.created_at),
                                  func.count(func.distinct(ChatSession.user_id)))
                         .join(ChatSession, ChatSession.id == Message.session_id)
                         .filter(Message.created_at >= since)
-                        .group_by(func.date(Message.created_at)).all())
-    new_user_rows = _by_day(db.query(func.date(User.created_at), func.count(User.id))
+                        .group_by(tu.local_date(Message.created_at)).all())
+    new_user_rows = _by_day(db.query(tu.local_date(User.created_at), func.count(User.id))
                             .filter(User.created_at >= since)
-                            .group_by(func.date(User.created_at)).all())
-    emotion_rows = _by_day(db.query(func.date(EmotionRecord.created_at),
+                            .group_by(tu.local_date(User.created_at)).all())
+    emotion_rows = _by_day(db.query(tu.local_date(EmotionRecord.created_at),
                                     func.count(EmotionRecord.id))
                            .filter(EmotionRecord.created_at >= since)
-                           .group_by(func.date(EmotionRecord.created_at)).all())
+                           .group_by(tu.local_date(EmotionRecord.created_at)).all())
 
     series = []
     for i in range(days):
@@ -649,7 +659,7 @@ def overview(days: int = Query(7, ge=1, le=90), db: Session = Depends(get_db)):
         db.query(User.id, User.nickname, User.phone, func.count(EmotionRecord.id))
         .join(EmotionRecord, EmotionRecord.user_id == User.id)
         .filter(EmotionRecord.created_at >= since,
-                EmotionRecord.polarity < 0, EmotionRecord.score >= 0.7)
+                EmotionRecord.high_risk.is_(True))
         .group_by(User.id)
         .order_by(func.count(EmotionRecord.id).desc())
         .limit(8).all())
@@ -677,8 +687,8 @@ def overview(days: int = Query(7, ge=1, le=90), db: Session = Depends(get_db)):
             "comments": db.query(func.count(ForumComment.id)).scalar() or 0,
             "calibrations": db.query(func.count(EmotionCalibration.id)).scalar() or 0,
             "high_risk": db.query(func.count(EmotionRecord.id))
-            .filter(EmotionRecord.created_at >= since, EmotionRecord.polarity < 0,
-                    EmotionRecord.score >= 0.7).scalar() or 0,
+            .filter(EmotionRecord.created_at >= since,
+                    EmotionRecord.high_risk.is_(True)).scalar() or 0,
         },
         "today": {
             "new_users": new_user_rows.get(today, 0),
@@ -861,8 +871,8 @@ class LLMModelUpdateIn(BaseModel):
 
 
 def _today_start_utc():
-    """UTC 今日零点（与 created_at 的 utcnow 对齐）。"""
-    return datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    """今日零点（展示时区）对应的 UTC 时刻。"""
+    return tu.day_start_utc(tu.today_local())
 
 
 def _model_stats(db: Session, model_id: str) -> dict:
@@ -884,8 +894,7 @@ def _model_stats(db: Session, model_id: str) -> dict:
         "used_today": int(used_today),
         "calls_today": int(calls_today),
         "calls_total": int(calls_total),
-        "last_used_at": (last_used.replace(tzinfo=timezone.utc).isoformat()
-                         if last_used else None),
+        "last_used_at": (tu.as_utc(last_used).isoformat() if last_used else None),
     }
 
 
@@ -995,7 +1004,7 @@ def llm_usage_stats(days: int = Query(7, ge=1, le=90),
                     db: Session = Depends(get_db)):
     """token 用量：按天趋势 + 按模型汇总 + 最近记录。"""
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    day_rows = (db.query(func.date(LLMUsageLog.created_at).label("d"),
+    day_rows = (db.query(tu.local_date(LLMUsageLog.created_at).label("d"),
                          func.coalesce(func.sum(LLMUsageLog.total_tokens), 0),
                          func.count(LLMUsageLog.id))
                 .filter(LLMUsageLog.created_at >= since)
@@ -1015,7 +1024,7 @@ def llm_usage_stats(days: int = Query(7, ge=1, le=90),
     recent = [{
         "id": r.id, "user_id": r.user_id, "model": r.model, "scene": r.scene,
         "total_tokens": r.total_tokens, "success": bool(r.success),
-        "created_at": (r.created_at.replace(tzinfo=timezone.utc).isoformat()
+        "created_at": (tu.as_utc(r.created_at).isoformat()
                        if r.created_at else None),
     } for r in recent_rows]
     return {"days": days, "by_day": by_day, "by_model": by_model, "recent": recent}

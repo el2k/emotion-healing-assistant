@@ -53,13 +53,20 @@ def add_wiki_entry(data: WikiEntryIn, db: Session = Depends(get_db),
     """用户自行补充事实（source=user，最高置信、置顶）。"""
     if not data.key.strip() or not data.value.strip():
         raise HTTPException(400, "标签和内容都不能为空")
-    entry = UserWikiEntry(
-        user_id=user.id,
-        category=data.category if data.category in wiki_service.CATEGORIES else "基本情况",
-        key=data.key.strip()[:120], value=data.value.strip()[:300],
-        evidence="用户自行补充", source="user", confidence=0.95, pinned=True,
-    )
-    db.add(entry)
+    key = data.key.strip()[:120]
+    category = data.category if data.category in wiki_service.CATEGORIES else "基本情况"
+    # 同标签已存在（含 AI 自动沉淀的）→ 直接修订，避免同一事实出现两条
+    entry = (db.query(UserWikiEntry)
+             .filter(UserWikiEntry.user_id == user.id, UserWikiEntry.key == key).first())
+    if entry is None:
+        entry = UserWikiEntry(user_id=user.id, key=key)
+        db.add(entry)
+    entry.category = category
+    entry.value = data.value.strip()[:300]
+    entry.evidence = "用户自行补充"
+    entry.source = "user"
+    entry.confidence = 0.95
+    entry.pinned = True
     db.commit()
     db.refresh(entry)
     return {"ok": True, "id": entry.id}

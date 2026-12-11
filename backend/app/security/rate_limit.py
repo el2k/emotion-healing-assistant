@@ -21,11 +21,13 @@ class RateLimiter:
         self._hits: dict[str, deque] = defaultdict(deque)
         self._blocked: dict[str, float] = {}  # key -> 解封时间戳
         self._lock = threading.Lock()
+        self._last_sweep = 0.0
 
     def check(self, key: str) -> bool:
         """True=放行，False=限流（已进入封禁期）。"""
         now = time.time()
         with self._lock:
+            self._sweep(now)
             # 封禁检查
             if key in self._blocked:
                 if now < self._blocked[key]:
@@ -42,6 +44,19 @@ class RateLimiter:
                 return False
             q.append(now)
             return True
+
+    def _sweep(self, now: float) -> None:
+        """定期清理早已过期的窗口与封禁记录（约每 10 分钟一次），防止内存缓慢增长。"""
+        if now - self._last_sweep < 600:
+            return
+        self._last_sweep = now
+        expired = [k for k, t in self._blocked.items() if t <= now]
+        for k in expired:
+            self._blocked.pop(k, None)
+        stale = [k for k, q in self._hits.items()
+                 if not q or now - q[-1] > self.window_s]
+        for k in stale:
+            self._hits.pop(k, None)
 
     def reset(self, key: str) -> None:
         """登录成功后重置计数（不误伤正常用户自己的账号）。"""

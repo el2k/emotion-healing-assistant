@@ -12,8 +12,8 @@ from ..knowledge_data import ARTICLES
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
-def _seed_if_empty(db: Session) -> None:
-    """首次启动时把内置文章入库（幂等）。"""
+def seed_articles(db: Session) -> None:
+    """把内置文章入库（表为空时才插入；由 init_db 启动时调用，请求内不再重复检查）。"""
     if db.query(func.count(KnowledgeArticle.id)).scalar():
         return
     for a in ARTICLES:
@@ -27,7 +27,6 @@ def _seed_if_empty(db: Session) -> None:
 
 @router.get("/categories")
 def categories(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _seed_if_empty(db)
     rows = (db.query(KnowledgeArticle.category, func.count(KnowledgeArticle.id))
             .group_by(KnowledgeArticle.category).all())
     order = [c for c in ["情绪认知", "减压练习", "焦虑应对", "抑郁陪伴", "睡眠作息", "危机求助"]]
@@ -40,7 +39,6 @@ def categories(db: Session = Depends(get_db), user: User = Depends(get_current_u
 def articles(category: str = "", q: str = "",
              page: int = Query(1, ge=1), page_size: int = Query(12, ge=1, le=50),
              db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _seed_if_empty(db)
     query = db.query(KnowledgeArticle)
     if category:
         query = query.filter(KnowledgeArticle.category == category)
@@ -66,7 +64,6 @@ def articles(category: str = "", q: str = "",
 @router.get("/articles/{article_id}")
 def article_detail(article_id: int, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
-    _seed_if_empty(db)
     r = db.query(KnowledgeArticle).filter(KnowledgeArticle.id == article_id).first()
     if not r:
         raise HTTPException(404, "文章不存在")

@@ -73,6 +73,7 @@ class Message(Base):
     emotion_type = Column(String(32), default="中性")   # 见 emotion/analyzer.py 类别
     emotion_score = Column(Float, default=0.0)          # 0~1，负向强度（越大越需安抚）
     emotion_source = Column(String(16), default="rule") # rule / llm
+    emotion_record_id = Column(Integer, nullable=True)
     detail = Column(Text, default="")                   # JSON 明细
 
     created_at = Column(DateTime(timezone=True), default=_utcnow)

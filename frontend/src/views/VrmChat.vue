@@ -16,16 +16,23 @@
       <!-- 左：3D 舞台 -->
       <section class="stage card">
         <div class="stage-canvas">
-          <VrmGirl ref="girlEl" @poke="onPoke" />
+          <VrmGirl ref="girlEl" :close-up="closeUp" @poke="onPoke" @model-ready="modelFile = $event" />
           <transition name="fade">
             <div v-if="caption" class="caption">{{ caption }}</div>
           </transition>
+          <div v-if="modelFile" class="camera-controls" role="group" aria-label="3D 镜头">
+            <button type="button" :aria-pressed="closeUp" @click="closeUp = true">近景</button>
+            <button type="button" :aria-pressed="!closeUp" @click="closeUp = false">全身</button>
+          </div>
         </div>
         <div class="stage-actions">
           <button v-for="a in actions" :key="a.anim" class="act-btn"
                   @click="play(a.anim, a.text)">🫳 {{ a.label }}</button>
         </div>
-        <div class="stage-tip">柚子是 Three.js 程序化建模的 JK 水手服少女：会眨眼、摆马尾、跟着鼠标看人，聊天时按情绪做动作。</div>
+        <div v-if="modelFile === 'alice-chan-uniform.vrm'" class="model-credit">
+          <a href="https://github.com/yuna0x0/AliceChan/releases/tag/v1.0.4" target="_blank" rel="noopener noreferrer">Alice Chan 制服版 · edisonlee55</a>
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+        </div>
       </section>
 
       <!-- 右：聊天 -->
@@ -45,6 +52,7 @@
             <img v-if="yui.avatar" :src="yui.avatar" class="m-ava" alt="" />
             <div class="bubble typing"><span></span><span></span><span></span></div>
           </div>
+          <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="crisis" class="crisis">⚠️ {{ crisis }}</div>
           <div v-if="!messages.length && !typing" class="hello">
             <div class="h-ava">{{ yui.emoji || '🎀' }}</div>
@@ -53,13 +61,13 @@
         </div>
 
         <div class="chips">
-          <button v-for="c in quick" :key="c" :disabled="typing" @click="send(c)">{{ c }}</button>
+          <button v-for="c in quick" :key="c" :disabled="typing || !sessionId" @click="send(c)">{{ c }}</button>
         </div>
 
         <div class="input-row">
           <input v-model="draft" placeholder="跟柚子说点什么…（回车发送）"
-                 :disabled="typing" @keydown.enter.prevent="send()" />
-          <button class="send" :disabled="typing || !draft.trim()" @click="send()">
+                 :disabled="typing || !sessionId" @keydown.enter="sendOnEnter" />
+          <button class="send" :disabled="typing || !sessionId || !draft.trim()" @click="send()">
             {{ typing ? '回复中…' : '发送' }}
           </button>
         </div>
@@ -69,21 +77,26 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import VrmGirl from '../components/VrmGirl.vue'
 import { api } from '../api'
+import { sendMessage } from '../api/chat'
 
 const girlEl = ref(null)
+const closeUp = ref(true)
+const modelFile = ref('')
 const yui = reactive({ name: '柚子', emoji: '🎀', avatar: '' })
 const messages = ref([])
 const draft = ref('')
 const typing = ref(false)
+const sessionId = ref(null)
+const error = ref('')
+let sendController
 const caption = ref('')
 const crisis = ref('')
 const ttsOn = ref(true)
 const msgBox = ref(null)
-let sessionId = null
 let capTimer = null
 
 const actions = [
@@ -157,46 +170,55 @@ async function loadYui() {
 
 async function loadSession() {
   const { data } = await api.get('/chat/sessions')
-  const mine = data.filter((s) => s.persona_id === 'yui')
-  if (mine.length) {
-    sessionId = mine[0].id
-  } else {
+  let id = data.find((s) => s.persona_id === 'yui')?.id
+  if (!id) {
     const { data: created } = await api.post('/chat/sessions',
       { title: '和柚子的3D时光', persona_id: 'yui' })
-    sessionId = created.id
+    id = created.id
   }
-  const { data: msgs } = await api.get(`/chat/sessions/${sessionId}/messages`)
+  const { data: msgs } = await api.get(`/chat/sessions/${id}/messages`)
   messages.value = msgs.map((m, i) => ({
     key: `${m.id}-${i}`, role: m.role, content: m.content,
-    emotion: m.role === 'user' ? m.emotion_type : '',
+    emotion: m.role === 'user' ? m.emotion_type : '', action: m.action,
   }))
+  sessionId.value = id
   scrollToBottom()
 }
 
 async function send(preset) {
   const text = (preset || draft.value).trim()
-  if (!text || typing.value) return
-  draft.value = ''
-  crisis.value = ''
-  messages.value.push({ key: `u-${Date.now()}`, role: 'user', content: text })
+  if (!text || typing.value || !sessionId.value) return
+  const controller = new AbortController()
+  sendController = controller
+  if (!preset) draft.value = ''
+  error.value = ''
+  const pending = { key: 'pending', role: 'user', content: text }
+  messages.value.push(pending)
   typing.value = true
   scrollToBottom()
   try {
-    const { data } = await api.post(`/chat/sessions/${sessionId}/messages`, { content: text })
+    const data = await sendMessage(sessionId.value, { content: text }, controller.signal)
+    if (controller.signal.aborted) return
+    messages.value = messages.value.filter((m) => m.key !== pending.key)
     messages.value.push({
+      key: `u-${data.user_message.id}`, role: 'user', content: text,
+      emotion: data.emotion.emotion_type,
+    }, {
       key: `a-${data.reply.id}`, role: 'assistant', content: data.reply.content,
-      action: data.action || null,
+      action: data.action,
     })
-    const lastUser = [...messages.value].reverse().find((m) => m.role === 'user')
-    if (lastUser) lastUser.emotion = data.emotion.emotion_type
-    typing.value = false
-    const risky = (data.emotion.high_risk || []).length > 0
+    const risky = Boolean(data.emotion.high_risk?.length)
     react(data.emotion.emotion_type, risky)
-    if (risky) crisis.value = '如果你现在很难受，请记得：全国心理援助热线 12356（24小时）。你不需要独自扛。'
+    crisis.value = risky ? '如果你现在很难受，请记得：全国心理援助热线 12356（24小时）。你不需要独自扛。' : ''
     girlEl.value?.speak(data.reply.content, ttsOn.value)
-  } catch (e) {
+  } catch (err) {
+    if (controller.signal.aborted) return
+    messages.value = messages.value.filter((m) => m.key !== pending.key)
+    if (!draft.value.trim()) draft.value = text
+    const detail = err.response?.data?.detail
+    error.value = typeof detail === 'string' ? detail : '发送失败，请重试'
+  } finally {
     typing.value = false
-    messages.value.push({ key: `e-${Date.now()}`, role: 'assistant', content: '唔…柚子刚才走神了，再说一遍好不好？' })
   }
   scrollToBottom()
 }
@@ -205,11 +227,27 @@ function scrollToBottom() {
   nextTick(() => { msgBox.value?.scrollTo({ top: msgBox.value.scrollHeight, behavior: 'smooth' }) })
 }
 
+function sendOnEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void send()
+}
+
 onMounted(async () => {
-  await loadYui()
-  await loadSession()
+  void loadYui()
+  try {
+    await loadSession()
+  } catch {
+    sessionId.value = null
+    error.value = '加载聊天失败，请刷新重试'
+    return
+  }
   girlEl.value?.playAnim('wave')
   showCaption('柚子朝你挥挥手：呀呼～你来啦！')
+})
+onBeforeUnmount(() => {
+  sendController?.abort()
+  clearTimeout(capTimer)
 })
 </script>
 
@@ -234,7 +272,7 @@ onMounted(async () => {
 
 .stage { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .stage-canvas {
-  position: relative; height: 430px;
+  position: relative; height: clamp(370px, 55vh, 520px);
   background: linear-gradient(180deg, #eef4ff 0%, #fdf0f5 70%, #fff 100%);
 }
 .caption {
@@ -250,7 +288,17 @@ onMounted(async () => {
   border-radius: 10px; padding: 8px 10px; font-size: 13px; transition: all .15s;
 }
 .act-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
-.stage-tip { font-size: 12px; color: var(--text-soft); padding: 6px 16px 14px; line-height: 1.6; }
+.camera-controls {
+  position: absolute; right: 12px; bottom: 10px; display: flex; gap: 2px;
+  padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: #fffffff0;
+}
+.camera-controls button {
+  border: 0; background: transparent; color: var(--text-soft); padding: 5px 9px;
+  border-radius: 8px; font-size: 12px; cursor: pointer;
+}
+.camera-controls button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary); }
+.model-credit { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 16px 12px; font-size: 12px; }
+.model-credit a { color: var(--text-soft); text-decoration: underline; text-underline-offset: 2px; }
 
 .chat { display: flex; flex-direction: column; min-height: 560px; }
 .msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }

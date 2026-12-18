@@ -29,7 +29,9 @@
     </div>
 
     <!-- 文章卡片 -->
-    <div v-if="items.length" class="grid">
+    <div v-if="loading" class="empty" role="status">加载中…</div>
+    <div v-else-if="error" class="empty" role="alert">{{ error }} <button @click="load">重试</button></div>
+    <div v-else-if="items.length" class="grid">
       <article v-for="a in items" :key="a.id" class="k-card" @click="open(a.id)">
         <div class="k-head">
           <span class="k-cat" :style="{ background: catColor(a.category) + '22', color: catColor(a.category) }">
@@ -52,10 +54,10 @@
       {{ q ? '没有找到相关内容，换个关键词试试？' : '知识库整理中…' }}
     </div>
 
-    <div class="pager">
-      <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
-      <span>第 {{ page }} 页</span>
-      <button :disabled="items.length < pageSize" @click="go(page + 1)">下一页</button>
+    <div v-if="pageCount > 1 && !error" class="pager">
+      <button :disabled="loading || page <= 1" @click="go(page - 1)">上一页</button>
+      <span>{{ page }} / {{ pageCount }}</span>
+      <button :disabled="loading || page >= pageCount" @click="go(page + 1)">下一页</button>
     </div>
 
     <div class="note">
@@ -69,14 +71,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { usePaginatedResults } from '../lib/usePaginatedResults'
 
 const router = useRouter()
 const cats = ref([])
-const items = ref([])
+const { items, page, pageCount, loading, error, load: loadPage } = usePaginatedResults(
+  async (params, signal) => (await api.get('/knowledge/articles', { params, signal })).data,
+)
 const activeCat = ref('')
 const q = ref('')
-const page = ref(1)
-const pageSize = 12
+const appliedSearch = ref('')
 const totalCount = computed(() => cats.value.reduce((s, c) => s + c.count, 0))
 
 const CAT_COLORS = {
@@ -86,17 +90,16 @@ const CAT_COLORS = {
 const catColor = (c) => CAT_COLORS[c] || '#7c6fd0'
 
 async function loadCats() {
-  const { data } = await api.get('/knowledge/categories')
-  cats.value = data
+  try {
+    const { data } = await api.get('/knowledge/categories')
+    cats.value = data
+  } catch {
+    // 文章列表和搜索在分类请求失败时仍可用。
+  }
 }
-async function load() {
-  const { data } = await api.get('/knowledge/articles', {
-    params: { category: activeCat.value, q: q.value, page: page.value, page_size: pageSize },
-  })
-  items.value = data.items
-}
-function setCat(c) { activeCat.value = c; page.value = 1; load() }
-function go(p) { page.value = p; load() }
+function load() { appliedSearch.value = q.value.trim(); return go(1) }
+function setCat(c) { activeCat.value = c; load() }
+function go(page) { return loadPage({ category: activeCat.value, q: appliedSearch.value }, page) }
 function open(id) { router.push(`/knowledge/${id}`) }
 
 onMounted(() => { loadCats(); load() })

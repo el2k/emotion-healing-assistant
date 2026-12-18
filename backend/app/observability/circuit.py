@@ -39,15 +39,21 @@ class CircuitBreaker:
     def state(self) -> BreakerState:
         return self._state
 
-    def can_call(self) -> bool:
-        """判断是否允许调用。OPEN 时返回 False，冷却期过自动进入 HALF_OPEN。"""
+    def acquire(self) -> BreakerState | None:
+        """允许正常请求，或在冷却后放行一个探测请求。"""
         with self._lock:
-            if self._state == BreakerState.OPEN:
-                if time.time() - self._last_failure_at >= self.recovery_timeout_s:
-                    self._state = BreakerState.HALF_OPEN
-                    return True  # 放一个探测请求
-                return False
-            return True
+            if self._state == BreakerState.CLOSED:
+                return self._state
+            if (self._state == BreakerState.OPEN and
+                    time.monotonic() - self._last_failure_at >= self.recovery_timeout_s):
+                self._state = BreakerState.HALF_OPEN
+                return self._state
+            return None
+
+    def abandon(self, permit: BreakerState) -> None:
+        with self._lock:
+            if permit == self._state == BreakerState.HALF_OPEN:
+                self._state = BreakerState.OPEN
 
     def record_success(self):
         with self._lock:
@@ -60,7 +66,7 @@ class CircuitBreaker:
     def record_failure(self, error: str = ""):
         with self._lock:
             self._failure_count += 1
-            self._last_failure_at = time.time()
+            self._last_failure_at = time.monotonic()
             self._last_error = error
             if self._failure_count >= self.failure_threshold:
                 self._state = BreakerState.OPEN

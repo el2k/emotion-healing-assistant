@@ -4,7 +4,6 @@
 import logging
 import re
 import time
-import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -48,12 +47,13 @@ def _seed_admin() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from .database import init_db
     init_db()
     _seed_admin()
-    yield
-    from .services import llm_client
-    await llm_client.aclose()
+    try:
+        yield
+    finally:
+        from .services import llm_client
+        await llm_client.aclose()
 
 
 # 生产环境关闭自动文档（/docs、/redoc、/openapi.json），
@@ -136,7 +136,6 @@ async def metrics_middleware(request: Request, call_next):
                                500, latency_ms, error_detail)
         # 未处理异常的完整堆栈打到 stderr（docker compose logs 可见），便于定位 500
         logger.exception("未处理异常 %s %s", request.method, request.url.path)
-        traceback.print_exc()
         # 结构化错误：绝不把失败包装成 200
         return JSONResponse(
             status_code=500,
@@ -246,9 +245,13 @@ def health_deep():
 if FRONTEND_DIST.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"),
               name="assets")
+    if (FRONTEND_DIST / "models").is_dir():
+        app.mount("/models", StaticFiles(directory=FRONTEND_DIST / "models"), name="models")
 
     @app.get("/{full_path:path}")
     def spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "接口不存在"})
         # full_path 来自通配路由；拼接前确认不会跳出 dist 目录（防路径遍历读到任意文件）
         target = (FRONTEND_DIST / full_path).resolve()
         if (full_path

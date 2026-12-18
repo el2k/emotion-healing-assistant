@@ -23,7 +23,9 @@
       </div>
     </div>
 
-    <div v-if="posts.length" class="masonry">
+    <div v-if="loading" class="empty" role="status">加载中…</div>
+    <div v-else-if="error" class="empty" role="alert">{{ error }} <button @click="load">重试</button></div>
+    <div v-else-if="posts.length" class="masonry">
       <div v-for="p in posts" :key="p.id" class="post-card" @click="openPost(p.id)">
         <div v-if="p.images && p.images.length" class="pc-cover">
           <video v-if="isVideo(p.images[0])" :src="p.images[0]" muted preload="metadata"></video>
@@ -51,17 +53,26 @@
     </div>
     <div v-else class="empty">还没有文章，来发布第一篇正能量吧～</div>
 
+    <nav v-if="pageCount > 1 && !error" class="pager" aria-label="社区文章分页">
+      <button :disabled="loading || page <= 1" @click="go(page - 1)">上一页</button>
+      <span>{{ page }} / {{ pageCount }}</span>
+      <button :disabled="loading || page >= pageCount" @click="go(page + 1)">下一页</button>
+    </nav>
+
     <transition name="fade"><div v-if="toastMsg" class="toast">{{ toastMsg }}</div></transition>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { usePaginatedResults } from '../lib/usePaginatedResults'
 
 const router = useRouter()
-const posts = ref([])
+const { items: posts, page, pageCount, loading, error, load: loadPage } = usePaginatedResults(
+  async (params, signal) => (await api.get('/forum/posts', { params, signal })).data,
+)
 const tags = ref([])
 const q = ref('')
 const activeTag = ref('')
@@ -71,27 +82,36 @@ let toastTimer = null
 function toast(m) { toastMsg.value = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastMsg.value = '', 2400) }
 function isVideo(url) { return /\.(mp4|webm|mov)(\?|$)/i.test(url || '') }
 
-async function load() {
-  const params = new URLSearchParams()
-  if (q.value) params.set('q', q.value)
-  if (activeTag.value) params.set('tag', activeTag.value)
-  const { data } = await api.get(`/forum/posts?${params.toString()}`)
-  posts.value = data.items
-  tags.value = (await api.get('/forum/tags')).data
-}
+const appliedSearch = ref('')
+function load() { appliedSearch.value = q.value.trim(); return go(1) }
+function go(page) { return loadPage({ q: appliedSearch.value, tag: activeTag.value }, page) }
 function setTag(t) { activeTag.value = t; load() }
 function openPost(id) { router.push(`/forum/${id}`) }
 
+const pendingLikes = new Set()
 async function toggleLike(p) {
-  const { data } = await api.post(`/forum/posts/${p.id}/like`)
-  p.liked = data.liked
-  p.like_count = data.like_count
+  if (pendingLikes.has(p.id)) return
+  pendingLikes.add(p.id)
+  try {
+    const { data } = await api.post(`/forum/posts/${p.id}/like`)
+    const visible = posts.value.find(({ id }) => id === p.id)
+    if (visible) Object.assign(visible, data)
+  } catch {
+    toast('点赞操作失败，请重试')
+  } finally {
+    pendingLikes.delete(p.id)
+  }
 }
 
-onMounted(() => { load() })
+onMounted(() => {
+  load()
+  api.get('/forum/tags').then(({ data }) => { tags.value = data }).catch(() => toast('加载标签失败'))
+})
+onBeforeUnmount(() => clearTimeout(toastTimer))
 </script>
 
 <style scoped>
+.pager { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 20px; }
 .forum-page { min-height: 100vh; background: var(--bg); }
 .topbar { display: flex; justify-content: space-between; align-items: center;
   padding: 14px 28px; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }

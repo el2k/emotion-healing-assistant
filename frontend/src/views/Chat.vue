@@ -16,7 +16,7 @@
         <router-link to="/fortune">🔮 测测</router-link>
       </div>
 
-      <button class="new-btn" @click="newSession">＋ 新的倾诉</button>
+      <button class="new-btn" :disabled="typing || sessionBusy || loadingHistory" @click="newSession">＋ 新的倾诉</button>
 
       <div class="session-list">
         <div
@@ -34,7 +34,7 @@
             </div>
             <div class="s-time">{{ timeText(s.updated_at) }}</div>
           </div>
-          <button class="s-del" title="删除对话" @click.stop="removeSession(s)">✕</button>
+          <button class="s-del" title="删除对话" :disabled="typing || sessionBusy || loadingHistory" @click.stop="removeSession(s)">✕</button>
         </div>
         <div v-if="!sessions.length" class="empty">还没有对话，开始第一段吧</div>
       </div>
@@ -139,7 +139,7 @@
                 {{ emotionIcon(m.emotion_type) }} {{ m.emotion_type }}
                 <span class="calib-edit">✎</span>
               </span>
-              <span v-if="m.calibrated" class="calib-done">已校准</span>
+              <span v-if="m.emotion_source === 'user_calibrated'" class="calib-done">已校准</span>
             </div>
             <div v-if="m.action" class="action-card" @click="doAction(m.action)">
               <div class="ac-main">
@@ -154,22 +154,22 @@
           </div>
         </div>
 
-        <div v-if="typing" class="msg-row assistant">
+        <div v-if="typing && !messages.some((m) => m.streaming)" class="msg-row assistant">
           <div class="bubble typing"><span></span><span></span><span></span></div>
         </div>
       </div>
 
       <footer class="composer">
-        <button class="icon-btn" title="发送图片" @click="pickImage" :disabled="typing">🖼</button>
+        <button class="icon-btn" title="发送图片" @click="pickImage" :disabled="!canSend">🖼</button>
         <button class="icon-btn" :class="{ recording }" title="语音输入"
                 @click="toggleVoice" :disabled="typing">{{ recording ? '🔴' : '🎤' }}</button>
         <textarea
           v-model="draft"
           rows="2"
           :placeholder="recording ? '正在聆听…请说话' : '把心里话放在这里…（回车发送）'"
-          @keydown.enter.exact.prevent="send"
+          @keydown.enter.exact="sendOnEnter"
         ></textarea>
-        <button class="send-btn" @click="send" :disabled="typing || !draft.trim()">
+        <button class="send-btn" @click="send" :disabled="!canSend || !draft.trim()">
           {{ typing ? '…' : '发送' }}
         </button>
         <input ref="fileInput" type="file" accept="image/*" hidden @change="onFileChange" />
@@ -215,6 +215,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api'
+import { sendMessage, streamMessage } from '../api/chat'
 import TraceDrawer from '../components/TraceDrawer.vue'
 
 const router = useRouter()
@@ -267,10 +268,18 @@ async function quickClaim() {
   loadPoints()
 }
 const currentId = ref(null)
-const currentSession = ref(null)
+const currentSession = computed(() =>
+  sessions.value.find((session) => session.id === currentId.value) || null)
+const sessionBusy = ref(false)
+const loadingHistory = ref(false)
+let historyRequest = 0
+let sessionListRequest = 0
+let sendController
 const messages = ref([])
 const draft = ref('')
 const typing = ref(false)
+const canSend = computed(() =>
+  !!currentId.value && !typing.value && !sessionBusy.value && !loadingHistory.value)
 const lastEmotion = ref(null)
 const userMenu = ref(false)
 const msgBox = ref(null)
@@ -333,9 +342,9 @@ async function saveTitle() {
   if (!t || !currentId.value) return
   if (t === currentSession.value?.title) return
   try {
-    const { data } = await api.put(`/chat/sessions/${currentId.value}`, { title: t })
-    if (currentSession.value) currentSession.value.title = data.title
-    const s = sessions.value.find((x) => x.id === currentId.value)
+    const id = currentId.value
+    const { data } = await api.put(`/chat/sessions/${id}`, { title: t })
+    const s = sessions.value.find((x) => x.id === id)
     if (s) s.title = data.title
     toast('会话名称已更新')
   } catch (e) {
@@ -351,7 +360,7 @@ function polarityOf(t) {
 }
 
 function openCalibrate(m) {
-  if (!m.id || m.id > 9000000000) return
+  if (m.id <= 0) return
   calibTarget.value = m
   calibOriginal.value = m.emotion_type || '中性'
   showCalib.value = true
@@ -359,14 +368,18 @@ function openCalibrate(m) {
 
 async function doCalibrate(type) {
   if (!calibTarget.value || calibSaving.value) return
+  const target = calibTarget.value
   calibSaving.value = true
   try {
     const { data } = await api.post('/emotion/calibrate', {
-      message_id: calibTarget.value.id, emotion_type: type,
+      message_id: target.id, emotion_type: type,
     })
-    const m = messages.value.find((x) => x.id === calibTarget.value.id)
-    if (m) { m.emotion_type = data.corrected; m.calibrated = true }
-    if (lastEmotion.value) lastEmotion.value = { type: data.corrected, polarity: polarityOf(data.corrected) }
+    const m = messages.value.find((x) => x.id === target.id)
+    if (m) {
+      m.emotion_type = data.corrected
+      m.emotion_source = 'user_calibrated'
+      if (m === latestUserMessage()) updateEmotion(m.emotion_type, polarityOf(m.emotion_type))
+    }
     toast(data.calibrated ? `已校准为「${data.corrected}」，谢谢你的反馈` : '情绪已确认')
     showCalib.value = false
   } catch (e) {
@@ -390,169 +403,164 @@ function emotionIcon(t) {
 function toggleUser() { userMenu.value = !userMenu.value }
 
 async function loadSessions() {
+  const request = ++sessionListRequest
   const { data } = await api.get('/chat/sessions')
-  sessions.value = data
+  if (request === sessionListRequest) sessions.value = data
 }
 
-async function openSession(id) {
+function latestUserMessage() {
+  return [...messages.value].reverse().find((m) => m.role === 'user' && m.emotion_type)
+}
+
+function updateEmotion(type, polarity) {
+  lastEmotion.value = type ? { type, polarity } : null
+}
+
+function showSession(id, history = []) {
   currentId.value = id
-  currentSession.value = sessions.value.find((s) => s.id === id) || null
-  const { data } = await api.get(`/chat/sessions/${id}/messages`)
-  messages.value = data
-  const lastUser = [...data].reverse().find((m) => m.role === 'user' && m.emotion_type)
-  lastEmotion.value = lastUser ? {
-    type: lastUser.emotion_type,
-    polarity: ({ 喜悦: 'positive', 平静: 'positive', 感恩: 'positive', 期待: 'positive' }[
-      lastUser.emotion_type] || (['中性'].includes(lastUser.emotion_type) ? 'neutral' : 'negative')),
-  } : null
-  // 重开会话：最近一条用户消息是危机信号时，恢复危机提示横幅
-  crisisBanner.value = lastUser && (lastUser.high_risk || []).length ? CRISIS_TEXT : ''
+  messages.value = history
+  editingTitle.value = false
+  showCalib.value = false
+  traceShow.value = false
+  const last = latestUserMessage()
+  updateEmotion(last?.emotion_type, polarityOf(last?.emotion_type))
+  crisisBanner.value = last?.high_risk?.length ? CRISIS_TEXT : ''
   scrollDown()
 }
 
+async function openSession(id, duringMutation = false) {
+  if (typing.value || (sessionBusy.value && !duringMutation) || (id === currentId.value && !loadingHistory.value)) return
+  const request = ++historyRequest
+  loadingHistory.value = true
+  try {
+    const { data } = await api.get(`/chat/sessions/${id}/messages`)
+    if (request === historyRequest) showSession(id, data)
+  } catch (error) {
+    if (request === historyRequest) toast(error.response?.data?.detail || '加载会话失败，请重试')
+  } finally {
+    if (request === historyRequest) loadingHistory.value = false
+  }
+}
+
 async function newSession() {
-  const { data } = await api.post('/chat/sessions', { title: '新的对话' })
-  currentId.value = data.id
-  currentSession.value = data
-  messages.value = []
-  lastEmotion.value = null
-  crisisBanner.value = ''
-  await loadSessions()
+  if (typing.value || sessionBusy.value || loadingHistory.value) return
+  sessionBusy.value = true
+  try {
+    const { data } = await api.post('/chat/sessions', { title: '新的对话' })
+    sessions.value = [data, ...sessions.value]
+    showSession(data.id)
+    void refreshSessions()
+  } catch (error) {
+    toast(error.response?.data?.detail || '创建会话失败，请重试')
+  } finally {
+    sessionBusy.value = false
+  }
 }
 
 async function removeSession(s) {
+  if (typing.value || sessionBusy.value || loadingHistory.value) return
   if (!confirm(`确定删除对话「${s.title}」吗？删除后不可恢复。`)) return
-  await api.delete(`/chat/sessions/${s.id}`)
-  if (currentId.value === s.id) {
-    currentId.value = null
-    currentSession.value = null
-    messages.value = []
+  sessionBusy.value = true
+  try {
+    await api.delete(`/chat/sessions/${s.id}`)
+    sessionListRequest++
+    sessions.value = sessions.value.filter(({ id }) => id !== s.id)
+    if (currentId.value === s.id) {
+      showSession(null)
+      if (sessions.value.length) await openSession(sessions.value[0].id, true)
+    }
+  } catch (error) {
+    toast(error.response?.data?.detail || '删除会话失败，请重试')
+  } finally {
+    sessionBusy.value = false
   }
-  await loadSessions()
-  if (!currentId.value && sessions.value.length) await openSession(sessions.value[0].id)
+}
+
+async function refreshSessions() {
+  try {
+    await loadSessions()
+  } catch {
+    // 会话列表更新失败时保留当前消息。
+  }
+}
+
+const pendingUserId = -1
+const pendingReplyId = -2
+const streaming = ref(localStorage.getItem('eh_streaming') !== '0')
+
+function toggleStreaming() {
+  streaming.value = !streaming.value
+  localStorage.setItem('eh_streaming', streaming.value ? '1' : '0')
+  toast(streaming.value ? '已切换为流式回复（逐字显示）' : '已切换为整段回复')
 }
 
 async function send() {
   const content = draft.value.trim()
-  if (!content || typing.value || !currentId.value) return
+  if (!content || !canSend.value) return
   draft.value = ''
-  crisisBanner.value = ''
+  await submitMessage(async () => ({ content, model: selectedModel.value || undefined }), content)
+}
+
+function sendOnEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  void send()
+}
+
+async function submitMessage(prepare, content = '') {
+  const id = currentId.value
+  const controller = new AbortController()
+  sendController = controller
   typing.value = true
-  const tmpId = Date.now()
-  messages.value.push({ id: tmpId, role: 'user', content, msg_type: 'text', emotion_type: null })
-  scrollDown()
+  const previousEmotion = lastEmotion.value
+  let meta
   try {
-    if (streaming.value) {
-      // ============ 流式模式（SSE）：逐字渲染，首字更快 ============
-      await sendStream(content, tmpId)
-    } else {
-      // ============ 非流式：一次性返回 ============
-      const { data } = await api.post(`/chat/sessions/${currentId.value}/messages`, { content, model: selectedModel.value || undefined })
-      messages.value = messages.value.filter((m) => m.id !== tmpId)
-      messages.value.push({ ...data.user_message })
-      messages.value.push({ ...data.reply, action: data.action || null, flow: data.flow || null, trace_id: data.trace_id || data.reply?.trace_id || '' })
-      lastEmotion.value = {
-        type: data.emotion.emotion_type,
-        polarity: data.emotion.polarity,
-      }
-      if ((data.emotion.high_risk || []).length) crisisBanner.value = CRISIS_TEXT
-      await loadSessions()
-      scrollDown()
+    const payload = await prepare(controller.signal)
+    const pending = { ...payload, id: pendingUserId, role: 'user' }
+    messages.value.push(pending)
+    scrollDown()
+    const result = streaming.value && payload.msg_type !== 'image'
+      ? await streamMessage(id, payload, (event) => {
+          if (event.type === 'meta') {
+            meta = event
+            Object.assign(messages.value.find((m) => m.id === pendingUserId), event.user_message)
+            updateEmotion(event.emotion.emotion_type, event.emotion.polarity)
+            if (event.emotion.high_risk?.length) crisisBanner.value = CRISIS_TEXT
+          } else if (event.type === 'chunk' || event.type === 'replace') {
+            const reply = messages.value.find((m) => m.id === pendingReplyId)
+            if (reply) reply.content = event.type === 'replace' ? event.content : reply.content + event.content
+            else messages.value.push({
+              id: pendingReplyId, role: 'assistant', content: event.content, streaming: true,
+            })
+          }
+          scrollDown()
+        }, controller.signal)
+      : await sendMessage(id, payload, controller.signal)
+    const emotion = result.emotion || meta?.emotion
+    const userMessage = result.user_message || {
+      ...meta?.user_message, id: result.user_message_id,
     }
-  } catch (e) {
-    messages.value = messages.value.filter((m) => m.id !== tmpId)
-    draft.value = content
-    if (e.response?.status === 402) {
-      toast(e.response?.data?.detail || '积分不足，请在「个人信息」页领取每日积分')
-    } else {
-      toast('发送失败，请重试')
-    }
+    if (controller.signal.aborted) return
+    messages.value = messages.value.filter((m) => m.id > 0)
+    messages.value.push({ ...userMessage, high_risk: emotion?.high_risk || [] }, {
+      ...result.reply, action: result.action ?? meta?.action, flow: result.flow ?? meta?.flow,
+    })
+    updateEmotion(emotion?.emotion_type, emotion?.polarity)
+    crisisBanner.value = emotion?.high_risk?.length ? CRISIS_TEXT : ''
+    void loadDaily()
+    await refreshSessions()
+  } catch (error) {
+    if (controller.signal.aborted) return
+    messages.value = messages.value.filter((m) => m.id > 0)
+    lastEmotion.value = previousEmotion
+    if (content && !draft.value.trim()) draft.value = content
+    const detail = error.response?.data?.detail
+    toast(typeof detail === 'string' ? detail : (content ? '发送失败，请重试' : '图片发送失败，请重试'))
   } finally {
-    typing.value = false
-  }
-  loadPoints()
-}
-
-/* ========== 流式发送（SSE fetch + ReadableStream 解析） ========== */
-const streaming = ref(
-  (() => { try { return localStorage.getItem('eh_streaming') !== '0' } catch (e) { return true } })()
-)
-
-function toggleStreaming() {
-  streaming.value = !streaming.value
-  try { localStorage.setItem('eh_streaming', streaming.value ? '1' : '0') } catch (e) { /* 忽略 */ }
-  toast(streaming.value ? '已切换为流式回复（逐字显示）' : '已切换为整段回复')
-}
-
-async function sendStream(content, tmpId) {
-  const streamReplyId = Date.now() + 1
-  let meta = null
-  let fullText = ''
-
-  // 用 fetch 手动处理 SSE（axios 不支持流式）
-  const token = localStorage.getItem('eh_token') || ''
-  const resp = await fetch(`/api/chat/sessions/${currentId.value}/messages/stream`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ content, model: selectedModel.value || undefined }),
-  })
-  if (!resp.ok) { throw Object.assign(new Error('stream failed'), { response: { status: resp.status, data: await resp.json().catch(() => ({})) } }) }
-
-  const reader = resp.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    // SSE 事件以 \n\n 分隔
-    const parts = buffer.split('\n\n')
-    buffer = parts.pop() || ''
-    for (const part of parts) {
-      const line = part.trim()
-      if (!line.startsWith('data: ')) continue
-      try {
-        const evt = JSON.parse(line.slice(6))
-
-        if (evt.type === 'meta') {
-          // 情绪/意图/meta 先行到达
-          meta = evt
-          messages.value = messages.value.filter((m) => m.id !== tmpId)
-          messages.value.push({ ...evt.user_message, id: tmpId, emotion_type: evt.user_message.emotion_type })
-          // 占位回复气泡（逐步填充）
-          messages.value.push({ id: streamReplyId, role: 'assistant', content: '', streaming: true })
-          lastEmotion.value = { type: evt.emotion.emotion_type, polarity: evt.emotion.polarity }
-          if ((evt.emotion.high_risk || []).length) crisisBanner.value = CRISIS_TEXT
-          scrollDown()
-        } else if (evt.type === 'chunk') {
-          // 逐字追加
-          fullText += evt.content
-          const m = messages.value.find((x) => x.id === streamReplyId)
-          if (m) {
-            m.content = fullText
-            m.streaming = true
-          }
-          scrollDown()
-        } else if (evt.type === 'done') {
-          // 完结：补上用户消息的真实 id（否则当场点情绪校准会失败）、替换正式回复
-          if (evt.user_message_id) {
-            const mine = messages.value.find((m) => m.id === tmpId)
-            if (mine) mine.id = evt.user_message_id
-          }
-          messages.value = messages.value.filter((m) => m.id !== streamReplyId)
-          messages.value.push({ ...evt.reply, action: meta?.action || null, flow: meta?.flow || null, trace_id: evt.trace_id || '' })
-          typing.value = false
-          await loadSessions()
-          scrollDown()
-        } else if (evt.type === 'error') {
-          // 管线异常：后端已退还积分，前端清掉占位气泡、还原草稿并提示
-          messages.value = messages.value.filter((m) => m.id !== tmpId && m.id !== streamReplyId)
-          draft.value = content
-          toast(evt.message || '回复生成失败，请重试')
-          return
-        }
-      } catch (e) { /* 忽略解析错误 */ }
+    if (!controller.signal.aborted) {
+      typing.value = false
+      void loadPoints()
+      scrollDown()
     }
   }
 }
@@ -562,27 +570,13 @@ function pickImage() { fileInput.value?.click() }
 async function onFileChange(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
-  if (!file || !currentId.value) return
-  typing.value = true
-  try {
-    const fd = new FormData()
-    fd.append('file', file)
-    const { data } = await api.post('/chat/upload', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-    const resp = await api.post(`/chat/sessions/${currentId.value}/messages`, {
-      content: '', msg_type: 'image', image_url: data.url,
-    })
-    messages.value.push({ ...resp.data.user_message })
-    messages.value.push({ ...resp.data.reply })
-    lastEmotion.value = { type: resp.data.emotion.emotion_type, polarity: resp.data.emotion.polarity }
-    await loadSessions()
-    scrollDown()
-  } catch (err) {
-    toast('图片发送失败，请重试')
-  } finally {
-    typing.value = false
-  }
+  if (!file || !canSend.value) return
+  await submitMessage(async (signal) => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await api.post('/chat/upload', form, { signal })
+    return { content: '', msg_type: 'image', image_url: data.url }
+  })
 }
 
 function toggleVoice() {
@@ -641,10 +635,18 @@ onMounted(async () => {
   } catch (e) { /* 忽略 */ }
   try {
     await loadSessions()
-    if (sessions.value.length) await openSession(sessions.value[0].id)
-  } catch (e) { /* 忽略 */ }
+    if (!currentId.value && sessions.value.length) await openSession(sessions.value[0].id)
+  } catch {
+    toast('加载会话列表失败，请刷新重试')
+  }
 })
-onBeforeUnmount(() => { recognition?.stop() })
+onBeforeUnmount(() => {
+  historyRequest++
+  sessionListRequest++
+  sendController?.abort()
+  recognition?.stop()
+  clearTimeout(toastTimer)
+})
 </script>
 
 <style scoped>

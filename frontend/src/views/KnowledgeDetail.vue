@@ -31,17 +31,16 @@
         请联系全国心理援助热线 <b>12356</b>（24 小时）或前往医院心理科。
       </div>
     </article>
-    <div v-else class="loading">加载中…</div>
+    <div v-else-if="error" class="loading" role="alert">{{ error }}</div>
+    <div v-else class="loading" role="status">加载中…</div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { api } from '../api'
+import { computed } from 'vue'
+import { useRouteRecord } from '../lib/useRouteRecord'
 
-const route = useRoute()
-const a = ref(null)
+const { record: a, error } = useRouteRecord('/knowledge/articles')
 
 /* markdown-lite 渲染：## 标题 / - 列表 / 普通段落 */
 const blocks = computed(() => {
@@ -56,10 +55,6 @@ const blocks = computed(() => {
   return out
 })
 
-onMounted(async () => {
-  const { data } = await api.get(`/knowledge/articles/${route.params.id}`)
-  a.value = data
-})
 </script>
 
 <style scoped>

@@ -4,14 +4,10 @@
 
 底层调用统一走 services/llm_client（共享连接池、断路器、日志、指标）。
 """
-import logging
-import time
+from contextlib import aclosing
 
 from .. import personas
 from . import llm_client
-
-logger = logging.getLogger(__name__)
-
 
 def _build_messages(emotion: dict, user_message: str, history: list[dict],
                     profile_text: str, intent: str, persona_id: str,
@@ -54,7 +50,7 @@ async def generate(emotion: dict, user_message: str = "",
     非 LLM 来源时为空 dict。include_messages=True 时附 "messages"（发给 LLM 的
     完整消息数组，仅供链路追踪展示；llm_usage.record 只读 token 字段，不会落库）。
     """
-    if llm_client.available():
+    if llm_client.configured():
         used_model = model or llm_client.settings.LLM_MODEL
         messages = _build_messages(emotion, user_message, history, profile_text,
                                    intent, persona_id, strategy_text, length_text,
@@ -69,16 +65,9 @@ async def generate(emotion: dict, user_message: str = "",
                                         recent_replies=recent_replies or []),
                 "template_degraded", {})
 
-    if llm_client.configured():
-        llm_breaker_reject()
     return (personas.fallback_reply(persona_id, emotion,
                                     recent_replies=recent_replies or []),
             "template", {})
-
-
-def llm_breaker_reject() -> None:
-    from ..observability import llm_breaker
-    llm_breaker.record_reject()
 
 
 async def generate_stream(emotion: dict, user_message: str = "",
@@ -98,9 +87,7 @@ async def generate_stream(emotion: dict, user_message: str = "",
 
     断路器 OPEN 或 LLM 未配置时直接 yield 模板回复（一次性）。
     """
-    if not llm_client.available():
-        if llm_client.configured():
-            llm_breaker_reject()
+    if not llm_client.configured():
         reply = personas.fallback_reply(persona_id, emotion,
                                         recent_replies=recent_replies or [])
         yield {"type": "chunk", "content": reply}
@@ -115,18 +102,21 @@ async def generate_stream(emotion: dict, user_message: str = "",
     full_content = ""
     usage: dict = {}
     try:
-        async for event in llm_client.chat_stream(messages, scene="reply_stream",
-                                                  model=used_model, temperature=0.75):
-            if event["type"] == "delta":
-                full_content += event["text"]
-                yield {"type": "chunk", "content": event["text"]}
-            else:
-                usage = event.get("usage") or {}
+        events = llm_client.chat_stream(messages, scene="reply_stream",
+                                        model=used_model, temperature=0.75)
+        async with aclosing(events):
+            async for event in events:
+                if event["type"] == "delta":
+                    full_content += event["text"]
+                    yield {"type": "chunk", "content": event["text"]}
+                else:
+                    full_content = event["content"]
+                    usage = event.get("usage") or {}
     except llm_client.LLMError:
         # 流式调用失败：降级到角色模板（断路器/日志/指标已在 llm_client 内处理）
         reply = personas.fallback_reply(persona_id, emotion,
                                         recent_replies=recent_replies or [])
-        yield {"type": "chunk", "content": reply}
+        yield {"type": "replace" if full_content else "chunk", "content": reply}
         yield {"type": "done", "content": reply, "source": "template_degraded"}
         return
 

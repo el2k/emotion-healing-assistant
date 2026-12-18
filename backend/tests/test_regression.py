@@ -5,9 +5,13 @@
 """
 import asyncio
 import io
+import json
 import os
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = ""
 os.environ["LLM_ENABLED"] = "false"
@@ -71,7 +75,7 @@ def test_intent_uses_shared_risk_lexicon():
 
 
 # ============================================================
-# 2. 积分：原子消耗 / 失败退还 / 签到幂等（按展示时区）
+# 2. 积分：原子消耗 / 失败不扣分 / 签到幂等（按展示时区）
 # ============================================================
 def _token(client, phone):
     r = client.post("/api/auth/register", json={"phone": phone, "password": "pass123",
@@ -121,12 +125,12 @@ def test_points_consume_atomic(client):
         db.close()
 
 
-def test_refund_on_pipeline_failure(client):
-    """管线异常时预扣积分被退还。"""
+def test_failed_pipeline_leaves_balance_and_history_unchanged(client):
+    """管线异常时余额与流水保持原状。"""
     token = _token(client, "13910000003")
     h = {"Authorization": f"Bearer {token}"}
     sid = client.post("/api/chat/sessions", json={"title": "refund"}, headers=h).json()["id"]
-    before = client.get("/api/points/me", headers=h).json()["balance"]
+    before = client.get("/api/points/me", headers=h).json()
 
     from app.services import chat_service
     orig = chat_service.run_pipeline
@@ -134,7 +138,6 @@ def test_refund_on_pipeline_failure(client):
     async def boom(*a, **kw):
         raise RuntimeError("模拟管线崩溃")
 
-    import app.routers.chat as chat_router
     chat_service.run_pipeline = boom
     try:
         r = client.post(f"/api/chat/sessions/{sid}/messages",
@@ -143,8 +146,7 @@ def test_refund_on_pipeline_failure(client):
         chat_service.run_pipeline = orig
     assert r.status_code == 500
     after = client.get("/api/points/me", headers=h).json()
-    assert after["balance"] == before, "失败的发送不应扣积分"
-    assert any(x["reason"] == "refund" for x in after["history"])
+    assert after == before
 
 
 # ============================================================
@@ -221,7 +223,7 @@ def test_stream_endpoint_events(client):
         for line in resp.iter_lines():
             if not line.startswith("data: "):
                 continue
-            evt = __import__("json").loads(line[6:])
+            evt = json.loads(line[6:])
             types.append(evt["type"])
             if evt["type"] == "chunk":
                 full += evt["content"]
@@ -229,6 +231,145 @@ def test_stream_endpoint_events(client):
                 break
         assert "meta" in types and "done" in types
         assert full, "流式应至少有一个 chunk"
+
+
+def test_stream_disconnect_before_commit(client):
+    from app.routers.chat import send_stream
+    from app.database import SessionLocal
+    from app.models import User
+    from app.schemas import MessageIn
+    from app.services import llm_reply
+
+    h = {"Authorization": f"Bearer {_token(client, '13910000009')}"}
+    sid = client.post("/api/chat/sessions", headers=h, json={}).json()["id"]
+    uid = client.get("/api/auth/me", headers=h).json()["id"]
+    before = client.get("/api/points/me", headers=h).json()
+    finalized = False
+
+    async def slow_reply(*args, **kwargs):
+        nonlocal finalized
+        try:
+            yield {"type": "chunk", "content": "临时片段"}
+            await asyncio.Event().wait()
+        finally:
+            finalized = True
+
+    async def disconnect():
+        with SessionLocal() as db:
+            response = await send_stream(sid, MessageIn(content="今天很平静"), db.get(User, uid), db)
+            await anext(response.body_iterator)
+            chunk = await anext(response.body_iterator)
+            assert "临时片段" in chunk
+            await response.body_iterator.aclose()
+
+    with patch.object(llm_reply, "generate_stream", slow_reply):
+        asyncio.run(disconnect())
+    assert finalized
+    assert client.get("/api/points/me", headers=h).json() == before
+    assert client.get(f"/api/chat/sessions/{sid}/messages", headers=h).json() == []
+
+
+def test_concurrent_payment_confirm_credits_once(client):
+    h = {"Authorization": f"Bearer {_token(client, '13910000010')}"}
+    order = client.post("/api/payments/create", headers=h, json={"plan_id": "p100"}).json()
+    before = client.get("/api/points/me", headers=h).json()["balance"]
+    gate = Barrier(2, timeout=5)
+
+    def confirm():
+        gate.wait()
+        return client.post(f"/api/payments/{order['order_id']}/confirm", headers=h)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(confirm) for _ in range(2)]
+        responses = [request.result(timeout=10) for request in requests]
+    assert [response.status_code for response in responses] == [200, 200]
+    after = client.get("/api/points/me", headers=h).json()
+    assert after["balance"] == before + 100
+    assert sum(row["reason"] == "recharge" for row in after["history"]) == 1
+
+
+def test_competing_chat_turns_spend_last_points_once(client):
+    from app.database import SessionLocal
+    from app.models import User
+    from app.services import llm_reply
+
+    h = {"Authorization": f"Bearer {_token(client, '13910000012')}"}
+    sid = client.post("/api/chat/sessions", headers=h, json={}).json()["id"]
+    uid = client.get("/api/auth/me", headers=h).json()["id"]
+    with SessionLocal() as db:
+        db.get(User, uid).points = 2
+        db.commit()
+    gate = Barrier(2, timeout=5)
+
+    async def generate(*args, **kwargs):
+        await asyncio.to_thread(gate.wait)
+        return "测试回复", "template", {}
+
+    url = f"/api/chat/sessions/{sid}/messages"
+    with patch.object(llm_reply, "generate", generate), ThreadPoolExecutor(max_workers=2) as pool:
+        requests = [pool.submit(client.post, url, headers=h, json={"content": text})
+                    for text in ("第一条", "第二条")]
+        responses = [request.result(timeout=10) for request in requests]
+
+    assert sorted(response.status_code for response in responses) == [200, 402]
+    assert len(client.get(url, headers=h).json()) == 2
+    points = client.get("/api/points/me", headers=h).json()
+    assert points["balance"] == 0
+    assert sum(row["reason"] == "chat" for row in points["history"]) == 1
+
+
+def test_calibrating_old_message_updates_its_own_record(client):
+    from app.database import SessionLocal
+    from app.models import EmotionRecord, Message
+
+    h = {"Authorization": f"Bearer {_token(client, '13910000011')}"}
+    sid = client.post("/api/chat/sessions", headers=h, json={}).json()["id"]
+    url = f"/api/chat/sessions/{sid}/messages"
+    first, second = [client.post(url, headers=h, json={"content": "今天很难过"}).json()["user_message"]
+                     for _ in range(2)]
+    with SessionLocal() as db:
+        # 同原话、同时间，模拟旧库的时间精度不足；应使用新消息的直接关联。
+        first_record = db.get(EmotionRecord, db.get(Message, first["id"]).emotion_record_id)
+        second_record = db.get(EmotionRecord, db.get(Message, second["id"]).emotion_record_id)
+        first_record.created_at = second_record.created_at
+        first_id, second_id = first_record.id, second_record.id
+        db.commit()
+
+    response = client.post("/api/emotion/calibrate", headers=h,
+                           json={"message_id": first["id"], "emotion_type": "平静"})
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        assert db.get(EmotionRecord, first_id).emotion_type == "平静"
+        assert db.get(EmotionRecord, second_id).emotion_type == second["emotion_type"]
+
+
+def test_llm_breaker_allows_one_recovery_probe():
+    from app.observability.circuit import BreakerState, CircuitBreaker
+
+    breaker = CircuitBreaker("test", failure_threshold=1, recovery_timeout_s=0)
+    breaker.record_failure()
+    probe = breaker.acquire()
+    assert probe is BreakerState.HALF_OPEN
+    assert breaker.acquire() is None
+    breaker.abandon(probe)
+    assert breaker.acquire() is BreakerState.HALF_OPEN
+    breaker.record_success()
+    assert breaker.acquire() is BreakerState.CLOSED
+
+
+def test_llm_emotion_invalid_fields_keep_rule_values():
+    from app.emotion import analyzer, llm
+
+    async def completion(*args, **kwargs):
+        return '{"emotion_type":[],"score":"nan","high_risk":"false"}', {}
+
+    with patch.object(llm.llm_client, "configured", return_value=True), \
+         patch.object(llm.llm_client, "chat", completion):
+        model_result = asyncio.run(llm.analyze("今天很难过"))
+    rule = analyze("今天很难过")
+    merged = analyzer.merge(rule, model_result)
+    for key in ("emotion_type", "score", "heal_score", "high_risk"):
+        assert merged[key] == rule[key]
 
 
 # ============================================================

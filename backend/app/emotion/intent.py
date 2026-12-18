@@ -24,18 +24,11 @@ _DEFAULT_INTENT = "倾诉"
 
 def detect(text: str, high_risk: bool = False) -> str:
     """返回意图标签。危机（高风险词命中）最优先，默认按倾诉处理（治愈场景兜底）。"""
-    if high_risk or any(w in (text or "") for w in HIGH_RISK_WORDS):
-        return "危机"
-    text = text or ""
-    for intent in _PRIORITY:
-        for kw in INTENT_KEYWORDS[intent]:
-            if kw in text:
-                return intent
-    return _DEFAULT_INTENT
+    return explain(text, high_risk)["intent"]
 
 
 def explain(text: str, high_risk: bool = False) -> dict:
-    """意图判定过程解释（供 Agent 链路追踪展示，不影响 detect 主逻辑）。"""
+    """返回意图及其关键词命中依据。"""
     text = text or ""
     if high_risk:
         hits = [{"keyword": "(情绪引擎高风险)", "intent": "危机"}]

@@ -27,7 +27,7 @@
           <span v-for="t in post.tags" :key="t" class="art-tag">#{{ t }}</span>
         </div>
         <div class="art-actions">
-          <button class="like-btn" :class="{ liked: post.liked }" @click="toggleLike">
+          <button class="like-btn" :class="{ liked: post.liked }" :disabled="liking" @click="toggleLike">
             {{ post.liked ? '❤️ 已赞' : '🤍 点赞' }} · {{ post.like_count }}
           </button>
           <span class="c-count">💬 {{ post.comments.length }} 条评论</span>
@@ -39,7 +39,7 @@
         <div class="add-comment">
           <textarea v-model="commentText" rows="2" placeholder="说点温暖的话吧…"
                     @keydown.enter.exact.prevent="addComment"></textarea>
-          <button class="btn" :disabled="!commentText.trim()" @click="addComment">发送</button>
+          <button class="btn" :disabled="commenting || !commentText.trim()" @click="addComment">发送</button>
         </div>
         <div v-if="post.comments.length" class="comments">
           <div v-for="c in post.comments" :key="c.id" class="comment">
@@ -57,7 +57,8 @@
         <p v-else class="no-comment">还没有评论，来抢沙发～</p>
       </div>
     </div>
-    <div v-else class="loading">加载中…</div>
+    <div v-else-if="error" class="loading" role="alert">{{ error }}</div>
+    <div v-else class="loading" role="status">加载中…</div>
 
     <div v-if="preview" class="img-modal" @click="preview = ''"><img :src="preview" /></div>
     <transition name="fade"><div v-if="toastMsg" class="toast">{{ toastMsg }}</div></transition>
@@ -65,15 +66,17 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api'
+import { useRouteRecord } from '../lib/useRouteRecord'
 
-const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const post = ref(null)
+const { record: post, error } = useRouteRecord('/forum/posts')
+const liking = ref(false)
+const commenting = ref(false)
 const commentText = ref('')
 const preview = ref('')
 const toastMsg = ref('')
@@ -90,38 +93,64 @@ function toast(m) { toastMsg.value = m; clearTimeout(toastTimer); toastTimer = s
 function fmt(s) { return s ? new Date(s).toLocaleString('zh-CN') : '' }
 function isVideo(url) { return /\.(mp4|webm|mov)(\?|$)/i.test(url || '') }
 
-async function load() {
-  const { data } = await api.get(`/forum/posts/${route.params.id}`)
-  post.value = data
-}
-
 async function toggleLike() {
-  const { data } = await api.post(`/forum/posts/${post.value.id}/like`)
-  post.value.liked = data.liked
-  post.value.like_count = data.like_count
+  const target = post.value
+  if (!target || liking.value) return
+  liking.value = true
+  try {
+    const { data } = await api.post(`/forum/posts/${target.id}/like`)
+    Object.assign(target, data)
+  } catch {
+    if (target === post.value) toast('点赞操作失败，请重试')
+  } finally {
+    liking.value = false
+  }
 }
 
 async function addComment() {
   const content = commentText.value.trim()
-  if (!content) return
-  const { data } = await api.post(`/forum/posts/${post.value.id}/comments`, { content })
-  post.value.comments.push({ ...data, mine: true })
-  commentText.value = ''
+  const target = post.value
+  if (!content || !target || commenting.value) return
+  commenting.value = true
+  try {
+    const { data } = await api.post(`/forum/posts/${target.id}/comments`, { content })
+    target.comments.push({ ...data, mine: true })
+    if (target === post.value && commentText.value.trim() === content) commentText.value = ''
+  } catch {
+    if (target === post.value) toast('发布评论失败，请重试')
+  } finally {
+    commenting.value = false
+  }
 }
 
 async function removeComment(c) {
   if (!confirm('删除这条评论？')) return
-  await api.delete(`/forum/comments/${c.id}`)
-  post.value.comments = post.value.comments.filter(x => x.id !== c.id)
+  const target = post.value
+  try {
+    await api.delete(`/forum/comments/${c.id}`)
+    target.comments = target.comments.filter(x => x.id !== c.id)
+  } catch {
+    if (target === post.value) toast('删除评论失败，请重试')
+  }
 }
 
 async function removePost() {
   if (!confirm('删除这篇文章？')) return
-  await api.delete(`/forum/posts/${post.value.id}`)
-  router.push('/forum')
+  const target = post.value
+  try {
+    await api.delete(`/forum/posts/${target.id}`)
+    if (target === post.value) router.push('/forum')
+  } catch {
+    if (target === post.value) toast('删除文章失败，请重试')
+  }
 }
 
-onMounted(() => { load() })
+watch(post, (current) => {
+  if (current) return
+  commentText.value = ''
+  preview.value = ''
+})
+onBeforeUnmount(() => clearTimeout(toastTimer))
 </script>
 
 <style scoped>

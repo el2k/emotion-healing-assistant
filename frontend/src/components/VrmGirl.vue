@@ -1,7 +1,10 @@
 <template>
   <div ref="wrapEl" class="vrm-wrap">
     <canvas ref="cnvEl" class="vrm-canvas"></canvas>
-    <div class="vrm-hint">🖱 拖动旋转 · 点击她会有反应</div>
+    <div v-if="status" class="vrm-status" role="status">
+      {{ status }}<span v-if="progress" aria-hidden="true"> {{ progress }}%</span>
+    </div>
+    <div v-else class="vrm-hint">拖动旋转 · 点击互动</div>
   </div>
 </template>
 
@@ -10,23 +13,25 @@
  * VrmGirl —— 3D 聊天角色（JK 元气少女「柚子」）
  *
  * 方案（参考 pixiv/three-vrm、pixiv/ChatVRM、moeru-ai/airi 的开源实现）：
- *   1) 首选：three-vrm 加载 GitHub 开源 VRM 模型（three-vrm 官方示例模型），
+ *   1) 首选：three-vrm 加载自定义模型或内置的 Alice Chan，
  *      用 normalized humanoid 骨骼 + expression 表情做情绪驱动；
  *   2) 兜底：Three.js 程序化建模（几何体拼装），模型加载失败时自动启用，永不空白。
  *
  * 动画 = 每帧重置「待机姿态」再叠加「动作偏移」，情绪→动作映射由父组件调用 playAnim()。
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
 
-const emit = defineEmits(['poke'])
+const props = defineProps({ closeUp: Boolean })
+const emit = defineEmits(['poke', 'model-ready'])
 
 const wrapEl = ref(null)
 const cnvEl = ref(null)
+const status = ref('正在加载 3D 形象…')
+const progress = ref(0)
 
-const MODEL_URL = '/models/twist-sample.vrm'
 const COL = {
   skin: 0xffe3d0, hair: 0x7a4a2f, white: 0xf7f8fc, navy: 0x2b3a67,
   skirt: 0x31406f, red: 0xd94f5c, sock: 0xf2f3fa, shoe: 0x6b4a35,
@@ -49,12 +54,17 @@ let blinkAt = 2
 let blinkQueue = 0
 let speaking = false
 let speakTimer = null
+let modelTimer = null
+let utterance = null
 let gradientMap
 let lookTarget = null
 let fallbackDone = false
 let gesture = null
 let gestureNext = 9
-let cameraHome = null
+const cameraLook = new THREE.Vector3()
+let cameraFrame
+let modelBase = 0
+let modelHeight = 1.6
 let microExpr = null          // 待机微表情（偶尔浅笑/挑眉）
 let microExprNext = 6
 let breathPhase = 0           // 呼吸相位（受情绪唤醒度调制）
@@ -262,45 +272,44 @@ function buildGirl() {
 }
 
 /* ---------- 模型加载（支持自有模型插槽） ---------- */
-/**
- * 模型优先级：
- *   1) /models/avatar.vrm —— 用户自备模型插槽（放进 public/models/ 即自动生效）
- *   2) /models/twist-sample.vrm —— 内置开源示例模型
- * 两个都不存在/损坏时，自动降级为程序化兜底建模。
- * 说明：角色模型请使用你自己合法获得的 VRM 文件（如 VRoid 自制、或已获授权的模型）。
- */
-const MODEL_URLS = ['/models/avatar.vrm', '/models/twist-sample.vrm']
+const MODEL_FILES = ['avatar.vrm', 'alice-chan-uniform.vrm', 'twist-sample.vrm']
 
 function tryLoadVRM() {
   const loader = new GLTFLoader()
   loader.register((parser) => new VRMLoaderPlugin(parser))
-  const fallbackTimer = setTimeout(() => { if (mode === 'loading') enableProcedural() }, 15000)
+  modelTimer = setTimeout(() => { if (mode === 'loading') enableProcedural() }, 30000)
 
   const attempt = (idx) => {
-    if (mode !== 'loading') { clearTimeout(fallbackTimer); return }
-    if (idx >= MODEL_URLS.length) { clearTimeout(fallbackTimer); enableProcedural(); return }
-    const url = MODEL_URLS[idx]
+    if (mode !== 'loading') return
+    if (idx >= MODEL_FILES.length) { clearTimeout(modelTimer); enableProcedural(); return }
+    const file = MODEL_FILES[idx]
+    const url = `${import.meta.env.BASE_URL}models/${file}`
+    progress.value = 0
     loader.load(url, (gltf) => {
-      clearTimeout(fallbackTimer)
-      if (mode !== 'loading') return // 兜底已启用
+      if (mode !== 'loading') {
+        VRMUtils.deepDispose(gltf.scene)
+        return
+      }
       const vrm = gltf.userData.vrm
       if (!vrm) {
-        // 不是有效 VRM → 尝试下一个
+        VRMUtils.deepDispose(gltf.scene)
         attempt(idx + 1)
         return
       }
+      clearTimeout(modelTimer)
       try {
         // VRM0 模型朝向修正
         if (vrm.meta?.metaVersion === '0') VRMUtils.rotateVRM0(vrm)
         VRMUtils.removeUnnecessaryVertices(gltf.scene)
         VRMUtils.combineSkeletons?.(gltf.scene)
         vrm.scene.traverse((o) => { o.frustumCulled = false })
-        mode = 'vrm'
         model = vrm.scene
         J = {
           vrm,
           humanoid: vrm.humanoid,
           em: vrm.expressionManager,
+          facingYaw: model.rotation.y,
+          poseAxis: vrm.meta.metaVersion === '0' ? -1 : 1,
         }
         // 手部骨骼（腕 + 手指）：有则驱动，没有则自然跳过
         J.hands = {}
@@ -322,42 +331,33 @@ function tryLoadVRM() {
         }
         console.info('[VrmGirl] 手指骨骼:', J.fingers.left.length + J.fingers.right.length,
           '表情数:', J.exprNames.size)
-        // 自动取景：全身入镜
-        vrm.scene.updateMatrixWorld(true)
-        const box = new THREE.Box3().setFromObject(vrm.scene)
-        const h = Math.max(0.5, box.max.y)
-        camera.position.set(0.12, h * 0.78, h * 2.15)
-        camera.lookAt(0, h * 0.52, 0)
-        cameraHome = { x: 0.12, y: h * 0.78, look: new THREE.Vector3(0, h * 0.52, 0) }
         scene.add(vrm.scene)
+        frameModel()
         // 眼睛注视目标
         lookTarget = new THREE.Object3D()
-        lookTarget.position.set(0, h * 0.55, 1.2)
+        lookTarget.position.set(0, modelBase + modelHeight * 0.9, 1.6)
         scene.add(lookTarget)
         if (vrm.lookAt) vrm.lookAt.target = lookTarget
-        // 头发/裙摆等弹簧骨骼调参：降低刚度与阻尼，让动作带动更自然的次级物理
-        try {
-          const joints = vrm.springBoneManager?.joints
-          if (joints) {
-            let n = 0
-            for (const j of joints) {
-              if (j?.settings) {
-                j.settings.stiffness *= 0.82
-                j.settings.dragForce *= 0.92
-                n++
-              }
-            }
-            console.info('[VrmGirl] spring joints tuned:', n)
-          }
-        } catch (e) { /* 模型无弹簧骨骼时忽略 */ }
+        // 朝向修正后重新计算弹簧骨骼的初始位置，保留作者的物理参数。
+        model.updateMatrixWorld(true)
+        vrm.springBoneManager?.reset()
         const shadow = scene.getObjectByName('__shadow')
-        if (shadow) shadow.scale.setScalar(h * 0.42)
+        if (shadow) shadow.scale.setScalar(modelHeight * 0.42)
+        mode = 'vrm'
+        status.value = ''
+        emit('model-ready', file)
         console.info('[VrmGirl] VRM 模型加载成功：', url)
       } catch (e) {
         console.warn('[VrmGirl] VRM 初始化失败，尝试兜底', e)
+        gltf.scene.removeFromParent()
+        VRMUtils.deepDispose(gltf.scene)
         enableProcedural()
       }
-    }, undefined, () => {
+    }, (event) => {
+      if (mode === 'loading' && event.lengthComputable && event.total > 0) {
+        progress.value = Math.min(99, Math.floor(event.loaded * 100 / event.total))
+      }
+    }, () => {
       // 该路径不存在或损坏 → 尝试下一个模型
       attempt(idx + 1)
     })
@@ -373,11 +373,31 @@ function enableProcedural() {
   model = buildGirl()
   model.position.y = 0.02
   scene.add(model)
-  camera.position.set(0.1, 1.15, 2.9)
-  camera.lookAt(0, 1.02, 0)
-  cameraHome = { x: 0.1, y: 1.15, look: new THREE.Vector3(0, 1.02, 0) }
+  frameModel()
+  status.value = ''
+  emit('model-ready', 'procedural')
   console.info('[VrmGirl] 使用程序化兜底建模')
 }
+
+function updateFraming() {
+  if (!camera || !model) return
+  const y = modelBase + modelHeight * (props.closeUp ? 0.76 : 0.54)
+  const span = props.closeUp ? 0.66 : 1.28
+  const distance = modelHeight * span / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
+  cameraFrame = { y, z: distance / Math.min(1, camera.aspect) }
+}
+
+function frameModel() {
+  const bounds = new THREE.Box3().setFromObject(model)
+  modelBase = bounds.min.y
+  modelHeight = Math.max(0.5, bounds.max.y - modelBase)
+  updateFraming()
+  cameraLook.set(0, cameraFrame.y, 0)
+  camera.position.set(0, cameraFrame.y, cameraFrame.z)
+  camera.lookAt(cameraLook)
+}
+
+watch(() => props.closeUp, updateFraming)
 
 /* ---------- 场景 ---------- */
 function buildShadow() {
@@ -416,7 +436,8 @@ function init() {
   const rim = new THREE.DirectionalLight(0xffe6f0, 0.5)
   rim.position.set(-1.8, 1.6, -2.0)
   scene.add(rim)
-  clock = new THREE.Clock()
+  clock = new THREE.Timer()
+  clock.connect(document)
   resize()
   const ro = new ResizeObserver(resize)
   ro.observe(wrap)
@@ -669,10 +690,10 @@ function applyHands(name, p, t, dt) {
       else if (cfg.indexOnly && f.finger !== 'Thumb') c = 1.0
       else if (f.finger === 'Thumb') c = thumb * (f.seg === 0 ? 1 : 0.8)
       else c = curl * FINGER_CURL[f.finger][f.seg]
-      f.node.rotation.z = c * sign
+      f.node.rotation.z = c * sign * J.poseAxis
     }
     const hand = J.hands[side]
-    if (hand) hand.rotation.set(wx, wy, wz)
+    if (hand) hand.rotation.set(wx * J.poseAxis, wy, wz * J.poseAxis)
   }
 }
 
@@ -881,7 +902,10 @@ function applyPoseProcedural(p) {
 /* VRM 模式：写入 normalized 骨骼 */
 function applyPoseVRM(p) {
   const hb = (n) => J.humanoid?.getNormalizedBoneNode(n)
-  const set = (node, x, y, z) => { if (node) node.rotation.set(x, y, z) }
+  // VRM 0.x 的骨骼在转向前建立，需要将舞台的前后、左右旋转换回模型坐标。
+  const set = (node, x, y, z) => {
+    if (node) node.rotation.set(x * J.poseAxis, y, z * J.poseAxis)
+  }
   set(hb('spine'), p.torso.x * 0.6, 0, p.torso.z)
   set(hb('chest'), p.torso.x * 0.6, 0, 0)
   set(hb('neck'), p.head.x * 0.25, p.head.y * 0.3, p.head.z * 0.3)
@@ -914,11 +938,12 @@ function smoothExpr(name, target, dt, rate = 7) {
   setExpr(name, EXP[name])
 }
 
-function tick() {
+function tick(timestamp) {
   rafId = requestAnimationFrame(tick)
   if (!model) { renderer.render(scene, camera); return }
+  clock.update(timestamp)
   const dt = Math.min(0.05, clock.getDelta())
-  const t = clock.getElapsedTime()
+  const t = clock.getElapsed()
 
   // 呼吸：唤醒度高时加快加深，随后缓慢回落
   breathPhase += dt * (2.05 + arousal * 1.5)
@@ -951,7 +976,7 @@ function tick() {
   if (mode === 'vrm') {
     applyPoseVRM(pose)
     applyHands(animName, animP, t, dt)
-    model.rotation.y = userYaw + yaw
+    model.rotation.y = J.facingYaw + userYaw + yaw
     // 表情：根据动作与说话状态（带平滑过渡）
     const ex = { happy: 0, sad: 0, angry: 0, surprised: 0, relaxed: 0 }
     if (anim) {
@@ -1014,9 +1039,8 @@ function tick() {
       if (Math.random() < 0.5) blinkAt = t + 0.05 + Math.random() * 0.12
     }
     if (lookTarget && model) {
-      const h = camera.position.y / 0.78 || 1.4
-      lookTarget.position.set(mouse.x * 0.9 + gaze.x,
-        h * 0.55 - mouse.y * 0.35 + gaze.y, 1.3)
+      lookTarget.position.set(mouse.x * 0.65 + gaze.x * 0.5,
+        modelBase + modelHeight * 0.9 - mouse.y * 0.26 + gaze.y * 0.5, 1.6)
     }
     J.vrm.update(dt)
   } else {
@@ -1049,10 +1073,12 @@ function tick() {
   }
 
   // 镜头呼吸 + 轻微视差：让画面不是一张冻结的图
-  if (cameraHome) {
-    camera.position.y = cameraHome.y + Math.sin(t * 1.9) * 0.004
-    camera.position.x = cameraHome.x + mouse.x * 0.018
-    camera.lookAt(cameraHome.look)
+  if (cameraFrame) {
+    cameraLook.y = THREE.MathUtils.damp(cameraLook.y, cameraFrame.y, 8, dt)
+    camera.position.y = cameraLook.y + Math.sin(t * 1.9) * 0.004
+    camera.position.x = mouse.x * 0.018
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, cameraFrame.z, 8, dt)
+    camera.lookAt(cameraLook)
   }
 
   renderer.render(scene, camera)
@@ -1060,14 +1086,14 @@ function tick() {
 
 /* ---------- 对外 API ---------- */
 function playAnim(name) {
-  if (!ANIMS[name]) return
-  anim = { name, t0: clock.getElapsedTime(), dur: DUR[name] || 1.5 }
+  if (!ANIMS[name] || !clock) return
+  anim = { name, t0: clock.getElapsed(), dur: DUR[name] || 1.5 }
   // 剧烈动作后呼吸会加快一阵（情绪唤醒的余韵）
   if (['jump', 'clap', 'spin', 'wave', 'pat', 'stomp'].includes(name)) {
     arousal = Math.min(1, arousal + 0.75)
   }
   // 情绪反应常伴随一次眨眼，动作会更像「活人」
-  if (Math.random() < 0.65) blinkAt = clock.getElapsedTime() + 0.12 + Math.random() * 0.12
+  if (Math.random() < 0.65) blinkAt = clock.getElapsed() + 0.12 + Math.random() * 0.12
 }
 
 function speak(text, enabled = true) {
@@ -1088,7 +1114,12 @@ function speak(text, enabled = true) {
     const zh = voices.find((v) => v.lang && v.lang.startsWith('zh'))
     if (zh) u.voice = zh
     u.onstart = () => { speaking = true }
-    u.onend = u.onerror = stop
+    utterance = u
+    u.onend = u.onerror = () => {
+      if (utterance !== u) return
+      utterance = null
+      stop()
+    }
     window.speechSynthesis.speak(u)
     speaking = true
     speakTimer = setTimeout(() => { if (!window.speechSynthesis.speaking) stop() },
@@ -1153,10 +1184,17 @@ function resize() {
   renderer.setSize(w, h, false)
   camera.aspect = w / h
   camera.updateProjectionMatrix()
+  updateFraming()
 }
 
 onMounted(() => {
-  init()
+  try {
+    init()
+  } catch (error) {
+    console.warn('[VrmGirl] 无法初始化 3D 舞台', error)
+    status.value = '当前浏览器无法显示 3D 形象'
+    return
+  }
   wrap.addEventListener('pointermove', onPointerMove)
   wrap.addEventListener('pointerdown', onDown)
   wrap.addEventListener('pointerup', onUp)
@@ -1167,7 +1205,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  mode = 'disposed'
+  clearTimeout(modelTimer)
+  clearTimeout(speakTimer)
+  if (utterance) window.speechSynthesis.cancel()
   cancelAnimationFrame(rafId)
+  clock?.dispose()
   wrap.removeEventListener('pointermove', onPointerMove)
   wrap.removeEventListener('pointerdown', onDown)
   wrap.removeEventListener('pointerup', onUp)
@@ -1175,10 +1218,9 @@ onBeforeUnmount(() => {
   cnvEl.value?.removeEventListener('click', onClick)
   disposeFns.forEach((f) => f())
   renderer?.dispose()
-  scene?.traverse((o) => {
-    o.geometry?.dispose?.()
-    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose())
-  })
+  if (scene) VRMUtils.deepDispose(scene)
+  gradientMap?.dispose()
+  if (window.__vrmDebug === getDebug) delete window.__vrmDebug
 })
 </script>
 
@@ -1186,6 +1228,10 @@ onBeforeUnmount(() => {
 .vrm-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; cursor: grab; }
 .vrm-wrap:active { cursor: grabbing; }
 .vrm-canvas { width: 100%; height: 100%; display: block; }
+.vrm-status {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  gap: 6px; color: var(--text-soft); font-size: 14px; pointer-events: none;
+}
 .vrm-hint {
   position: absolute; left: 12px; bottom: 10px; font-size: 12px;
   color: var(--text-soft); background: rgba(255, 255, 255, .72);

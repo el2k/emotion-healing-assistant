@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """知识库路由：文章列表、分类统计、详情阅读。"""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -64,15 +64,19 @@ def articles(category: str = "", q: str = "",
 @router.get("/articles/{article_id}")
 def article_detail(article_id: int, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
-    r = db.query(KnowledgeArticle).filter(KnowledgeArticle.id == article_id).first()
+    r = db.execute(
+        update(KnowledgeArticle).where(KnowledgeArticle.id == article_id)
+        .values(views=func.coalesce(KnowledgeArticle.views, 0) + 1)
+        .returning(KnowledgeArticle)
+    ).scalar_one_or_none()
     if not r:
         raise HTTPException(404, "文章不存在")
-    r.views = (r.views or 0) + 1
-    db.commit()
-    return {
+    article = {
         "id": r.id, "title": r.title, "category": r.category,
         "tags": [t for t in (r.tags or "").split(",") if t],
         "summary": r.summary, "content": r.content, "source": r.source,
         "read_minutes": r.read_minutes, "views": r.views,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     }
+    db.commit()
+    return article

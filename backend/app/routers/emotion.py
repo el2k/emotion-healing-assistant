@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """情绪档案路由（用户端）：长周期画像、每日小结、AI 洞察、个人校准。"""
-from datetime import timezone
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -12,12 +12,6 @@ from ..schemas import CalibrateIn
 from ..services import emotion_service
 
 router = APIRouter(prefix="/api/emotion", tags=["emotion"])
-
-
-def _aware(dt):
-    if dt is None:
-        return None
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
 @router.get("/profile")
@@ -73,7 +67,7 @@ def calibrate(data: CalibrateIn, user: User = Depends(get_current_user),
     msg.emotion_source = "user_calibrated"
 
     # 回写最近的情绪档案记录
-    rec = _nearest_record(db, user.id, msg)
+    rec = _record_for_message(db, user.id, msg, existing)
     if rec:
         rec.emotion_type = data.emotion_type
         rec.polarity = emotion_service.polarity_of(data.emotion_type)
@@ -103,19 +97,24 @@ def calibrate(data: CalibrateIn, user: User = Depends(get_current_user),
     }
 
 
-def _nearest_record(db: Session, user_id: int, msg: Message):
-    """找到与该消息最接近的情绪档案记录（同会话、时间最相近）。"""
-    q = db.query(EmotionRecord).filter(EmotionRecord.user_id == user_id)
-    if msg.session_id:
-        q = q.filter(EmotionRecord.session_id == msg.session_id)
-    candidates = q.order_by(EmotionRecord.created_at.desc()).limit(20).all()
-    if not candidates:
+def _record_for_message(db: Session, user_id: int, msg: Message,
+                        calibration: EmotionCalibration | None) -> EmotionRecord | None:
+    query = db.query(EmotionRecord).filter(EmotionRecord.user_id == user_id,
+                                           EmotionRecord.session_id == msg.session_id)
+    record_id = msg.emotion_record_id or (calibration.record_id if calibration else None)
+    if record_id is not None:
+        return query.filter(EmotionRecord.id == record_id).first()
+
+    # 旧消息没有直接关联。仅在时间和原话同时匹配且记录唯一时补齐。
+    if msg.created_at is None:
         return None
-    mt = _aware(msg.created_at)
-    best, best_diff = None, None
-    for r in candidates:
-        rt = _aware(r.created_at)
-        diff = abs((rt - mt).total_seconds()) if (rt and mt) else 999
-        if best_diff is None or diff < best_diff:
-            best_diff, best = diff, r
-    return best if best_diff is not None and best_diff <= 120 else None
+    content = msg.content or ""
+    trigger = content[:60] + "…" if len(content) > 60 else content
+    window = timedelta(seconds=2)
+    matches = query.filter(EmotionRecord.trigger == trigger,
+                           EmotionRecord.created_at >= msg.created_at - window,
+                           EmotionRecord.created_at <= msg.created_at + window).limit(2).all()
+    if len(matches) == 1:
+        msg.emotion_record_id = matches[0].id
+        return matches[0]
+    return None

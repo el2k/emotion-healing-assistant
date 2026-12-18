@@ -123,7 +123,10 @@ class TraceRecorder:
         if self._flushed:
             return
         self._flushed = True
-        _EXECUTOR.submit(self._write, message_id)
+        try:
+            _EXECUTOR.submit(self._write, message_id)
+        except RuntimeError as exc:
+            print(f"[trace] 无法调度链路追踪: {exc}")
 
     # ---- 内部 ----
     def _write(self, message_id: int | None) -> None:
@@ -174,7 +177,10 @@ def get_trace(trace_id: str):
 
 def trace_to_dict(trace_id: str) -> dict | None:
     """链路 → 前端结构：总耗时 + 节点列表（入参/出参解析回对象）。"""
-    rows = get_trace(trace_id)
+    return serialize_trace(get_trace(trace_id))
+
+
+def serialize_trace(rows: list[AgentTraceLog]) -> dict | None:
     if not rows:
         return None
     nodes = []
@@ -194,7 +200,7 @@ def trace_to_dict(trace_id: str) -> dict | None:
             "detail": _try_json(r.detail),
         })
     return {
-        "trace_id": trace_id,
+        "trace_id": rows[0].trace_id,
         "session_id": rows[0].session_id,
         "message_id": rows[0].message_id,
         "node_count": len(nodes),

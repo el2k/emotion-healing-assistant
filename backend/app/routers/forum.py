@@ -1,72 +1,23 @@
 # -*- coding: utf-8 -*-
 """正能量社区论坛：发帖、列表/搜索、详情、点赞、评论、媒体上传。"""
 import json
-import os
-import uuid
 from collections import Counter
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import func
+from sqlalchemy import func, literal, or_
 from sqlalchemy.orm import Session
 
-from .. import timeutil as tu
-from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import ForumComment, ForumLike, ForumPost, User
 from ..schemas import CommentIn, PostIn
+from ..services.media_service import save_upload
 
 router = APIRouter(prefix="/api/forum", tags=["forum"])
 
-UPLOAD_DIR = Path(settings.UPLOAD_DIR)
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-_IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-_VID_EXT = {".mp4", ".webm", ".mov"}
-
-
 @router.post("/upload")
-async def upload_media(file: UploadFile = File(...),
-                       user: User = Depends(get_current_user)):
-    """上传论坛媒体：图片或短视频。"""
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext in _IMG_EXT:
-        media_type, limit = "image", 8 * 1024 * 1024
-    elif ext in _VID_EXT:
-        media_type, limit = "video", 50 * 1024 * 1024
-    else:
-        raise HTTPException(400, "仅支持 png/jpg/jpeg/webp/gif 图片或 mp4/webm/mov 视频")
-    name = f"{uuid.uuid4().hex}{ext}"
-    target = UPLOAD_DIR / name
-    size = 0
-    try:
-        with target.open("wb") as out:
-            while True:
-                chunk = await file.read(1024 * 512)
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > limit:
-                    raise HTTPException(
-                        400, f"文件过大（{'图片上限8MB' if media_type == 'image' else '视频上限50MB'}）")
-                out.write(chunk)
-        if media_type == "image" and size:
-            with target.open("rb") as fh:
-                head = fh.read(12)
-            ok = (head.startswith(b"\x89PNG\r\n\x1a\n") or head.startswith(b"\xff\xd8\xff")
-                  or (head[:4] == b"RIFF" and head[8:12] == b"WEBP") or head.startswith(b"GIF8"))
-            if not ok:
-                raise HTTPException(400, "文件内容不是有效的图片")
-    except HTTPException:
-        target.unlink(missing_ok=True)
-        raise
-    except Exception:
-        target.unlink(missing_ok=True)
-        raise HTTPException(500, "上传失败，请重试")
-    if size == 0:
-        target.unlink(missing_ok=True)
-        raise HTTPException(400, "文件为空")
-    return {"url": f"/uploads/{name}", "type": media_type}
+def upload_media(file: UploadFile = File(...), user: User = Depends(get_current_user)):
+    return save_upload(file, allow_video=True)
 
 
 def _tags_list(s: str) -> list[str]:
@@ -128,14 +79,14 @@ def list_posts(q: str = Query("", max_length=100),
                user: User = Depends(get_current_user),
                db: Session = Depends(get_db)):
     query = db.query(ForumPost, User.nickname).join(User, User.id == ForumPost.user_id)
-    if q:
-        like = f"%{q}%"
-        query = query.filter(ForumPost.title.like(like) | ForumPost.content.like(like)
-                             | ForumPost.tags.like(like))
-    if tag:
-        query = query.filter(ForumPost.tags.like(f"%{tag}%"))
+    if q.strip():
+        query = query.filter(or_(*(column.contains(q.strip(), autoescape=True)
+                                  for column in (ForumPost.title, ForumPost.content, ForumPost.tags))))
+    if tag.strip():
+        tags = literal(",") + ForumPost.tags + literal(",")
+        query = query.filter(tags.contains(f",{tag.strip()},", autoescape=True))
     total = query.count()
-    rows = (query.order_by(ForumPost.created_at.desc())
+    rows = (query.order_by(ForumPost.created_at.desc(), ForumPost.id.desc())
             .offset((page - 1) * page_size).limit(page_size).all())
     post_ids = [p.id for p, _ in rows]
 
@@ -261,7 +212,10 @@ def add_comment(post_id: int, data: CommentIn, user: User = Depends(get_current_
                 db: Session = Depends(get_db)):
     if not db.query(ForumPost).filter(ForumPost.id == post_id).first():
         raise HTTPException(404, "帖子不存在")
-    c = ForumComment(post_id=post_id, user_id=user.id, content=data.content.strip())
+    content = data.content.strip()
+    if not content:
+        raise HTTPException(400, "评论内容不能为空")
+    c = ForumComment(post_id=post_id, user_id=user.id, content=content)
     db.add(c)
     db.commit()
     db.refresh(c)

@@ -26,13 +26,13 @@ def _parse(text: str) -> dict | None:
             cleaned = cleaned[4:]
     try:
         data = json.loads(cleaned)
-    except Exception:
+    except json.JSONDecodeError:
         start, end = cleaned.find("{"), cleaned.rfind("}")
         if start < 0 or end < start:
             return None
         try:
             data = json.loads(cleaned[start:end + 1])
-        except Exception:
+        except json.JSONDecodeError:
             return None
     if not isinstance(data, dict) or "emotion_type" not in data:
         return None
@@ -53,20 +53,14 @@ async def analyze(user_message: str, model: str | None = None) -> dict | None:
     if not data:
         return None
 
-    def _f(v, default):
-        try:
-            return max(0.0, min(1.0, float(v)))
-        except (TypeError, ValueError):
-            return default
-
-    # 双引擎校验前的基本清洗：只接受合法值，非法/缺失回落到 None（由规则引擎接管）
+    risk = data.get("high_risk")
     return {
-        "emotion_type": data.get("emotion_type", "中性"),
-        "polarity": data.get("polarity", "neutral"),
-        "score": _f(data.get("score", data.get("confidence")), 0.5),
-        "heal_score": _f(data.get("heal_score"), 0.4),
-        "high_risk": [data.get("high_risk", "")] if data.get("high_risk") else [],
-        "suggestion": data.get("suggestion", ""),
+        "emotion_type": data["emotion_type"],
+        "score": data.get("score", data.get("confidence")),
+        "heal_score": data.get("heal_score"),
+        "high_risk": ["模型识别到高风险"] if risk is True or
+                     (isinstance(risk, str) and risk.strip().lower() == "true") else [],
+        "suggestion": data.get("suggestion"),
         "source": "llm",
         # 供上层记录 token 用量（管理后台按模型统计「花费」）
         "model": model or llm_client.settings.LLM_MODEL,

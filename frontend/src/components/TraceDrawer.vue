@@ -105,8 +105,7 @@ const data = ref(null)
 const error = ref('')
 const active = ref(null)
 
-async function load(traceId) {
-  if (!traceId) return
+async function load(traceId, signal) {
   loading.value = true
   error.value = ''
   data.value = null
@@ -114,26 +113,33 @@ async function load(traceId) {
   // 异步落库：最多重试 6 次（每次 ~0.7s）
   for (let i = 0; i < 6; i++) {
     try {
-      const { data: d } = await api.get(`/chat/trace/${traceId}`)
+      const { data: d } = await api.get(`/chat/trace/${traceId}`, { signal })
+      if (signal.aborted) return
       data.value = d
       active.value = d.nodes && d.nodes.length ? d.nodes[d.nodes.length - 2] || d.nodes[0] : null
       loading.value = false
       return
     } catch (e) {
+      if (signal.aborted) return
       if (e.response?.status !== 404) {
         error.value = e.response?.data?.detail || '轨迹查询失败'
         loading.value = false
         return
       }
-      await new Promise((r) => setTimeout(r, 700))
+      if (i < 5) await new Promise((resolve) => setTimeout(resolve, 700))
+      if (signal.aborted) return
     }
   }
   error.value = '轨迹尚未就绪（异步落库中），请稍后再试'
   loading.value = false
 }
 
-watch(() => props.show, (v) => { if (v && props.traceId) load(props.traceId) })
-watch(() => props.traceId, (v) => { if (props.show && v) load(v) })
+watch(() => props.show ? props.traceId : '', (traceId, _, onCleanup) => {
+  if (!traceId) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  load(traceId, controller.signal)
+}, { immediate: true })
 
 function typeClass(t) {
   return {

@@ -7,15 +7,18 @@
 - 极性：始终由最终类别推导，保证类别与极性自洽（LLM 单独给的极性不采信）；
 - 强度：约束到 [0,1]，LLM 没给就沿用规则打分；命中危机时安抚强度不低于规则值。
 """
+from math import isfinite
+
 from . import llm, rule_engine
-from .lexicon import EMOTION_TYPES, NEGATIVE, POLARITY_BY_TYPE
+from .lexicon import EMOTION_TYPES, POLARITY_BY_TYPE
 
 
 def _clamp(v, default):
     try:
-        return max(0.0, min(1.0, float(v)))
-    except (TypeError, ValueError):
+        value = float(v)
+    except (TypeError, ValueError, OverflowError):
         return default
+    return max(0.0, min(1.0, value)) if not isinstance(v, bool) and isfinite(value) else default
 
 
 def merge(rule_result: dict, llm_result: dict | None) -> dict:
@@ -26,8 +29,9 @@ def merge(rule_result: dict, llm_result: dict | None) -> dict:
     merged = rule_result.copy()
 
     # 情绪类别：LLM 值必须合法，否则保留规则结果
-    if llm_result.get("emotion_type") in EMOTION_TYPES:
-        merged["emotion_type"] = llm_result["emotion_type"]
+    emotion_type = llm_result.get("emotion_type")
+    if isinstance(emotion_type, str) and emotion_type in EMOTION_TYPES:
+        merged["emotion_type"] = emotion_type
     # 极性一律由最终类别推导（规则命中危机时类别固定为低落，已是负向）
     merged["polarity"] = POLARITY_BY_TYPE[merged["emotion_type"]]
 
@@ -43,7 +47,9 @@ def merge(rule_result: dict, llm_result: dict | None) -> dict:
         # 规则已判定危机时，LLM 不能把它「降级」成低强度
         merged["heal_score"] = max(merged.get("heal_score", 0.0), rule_result.get("heal_score", 0.0))
 
-    merged["suggestion"] = llm_result.get("suggestion", "") or ""
+    suggestion = llm_result.get("suggestion")
+    if isinstance(suggestion, str) and suggestion.strip():
+        merged["suggestion"] = suggestion
     merged["source"] = "llm"
     # 透传模型与用量信息（chat 服务层记录到 llm_usage_logs）
     merged["llm_model"] = llm_result.get("model", "")

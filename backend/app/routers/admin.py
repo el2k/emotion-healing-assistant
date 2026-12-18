@@ -418,8 +418,11 @@ def adjust_points(user_id: int, data: PointsAdjustIn,
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(404, "用户不存在")
-    from .points import add_points
-    balance = add_points(db, user, data.delta, "admin_adjust", data.reason)
+    from ..services.points_service import change_balance
+    balance = change_balance(db, user_id, data.delta, "admin_adjust", data.reason)
+    if balance is None:
+        raise HTTPException(409, "积分不足，无法扣减")
+    db.commit()
     return {"ok": True, "balance": balance}
 
 
@@ -870,41 +873,25 @@ class LLMModelUpdateIn(BaseModel):
     sort_order: int | None = None
 
 
-def _today_start_utc():
-    """今日零点（展示时区）对应的 UTC 时刻。"""
-    return tu.day_start_utc(tu.today_local())
-
-
-def _model_stats(db: Session, model_id: str) -> dict:
-    used_total = (db.query(func.coalesce(func.sum(LLMUsageLog.total_tokens), 0))
-                  .filter(LLMUsageLog.model == model_id).scalar() or 0)
-    today = _today_start_utc()
-    used_today = (db.query(func.coalesce(func.sum(LLMUsageLog.total_tokens), 0))
-                  .filter(LLMUsageLog.model == model_id,
-                          LLMUsageLog.created_at >= today).scalar() or 0)
-    calls_today = (db.query(func.count(LLMUsageLog.id))
-                   .filter(LLMUsageLog.model == model_id,
-                           LLMUsageLog.created_at >= today).scalar() or 0)
-    calls_total = (db.query(func.count(LLMUsageLog.id))
-                   .filter(LLMUsageLog.model == model_id).scalar() or 0)
-    last_used = (db.query(func.max(LLMUsageLog.created_at))
-                 .filter(LLMUsageLog.model == model_id).scalar())
-    return {
-        "used_total": int(used_total),
-        "used_today": int(used_today),
-        "calls_today": int(calls_today),
-        "calls_total": int(calls_total),
-        "last_used_at": (tu.as_utc(last_used).isoformat() if last_used else None),
-    }
-
-
 @router.get("/llm/models")
 def llm_models_overview(db: Session = Depends(get_db)):
-    """模型配置列表 + 每模型 token 额度/已用/剩余/今日消耗 + 全局汇总。"""
+    """模型配置列表、按模型汇总的用量及全局用量。"""
     rows = db.query(LLMModel).order_by(LLMModel.sort_order, LLMModel.id).all()
+    today = tu.day_start_utc(tu.today_local())
+    daily = LLMUsageLog.created_at >= today
+    usage_rows = (db.query(
+        LLMUsageLog.model,
+        func.coalesce(func.sum(LLMUsageLog.total_tokens), 0).label("used_total"),
+        func.coalesce(func.sum(LLMUsageLog.total_tokens).filter(daily), 0).label("used_today"),
+        func.count(LLMUsageLog.id).filter(daily).label("calls_today"),
+        func.count(LLMUsageLog.id).label("calls_total"),
+        func.max(LLMUsageLog.created_at).label("last_used"),
+    ).group_by(LLMUsageLog.model).all())
+    usage = {row.model: row for row in usage_rows}
     out = []
     for m in rows:
-        st = _model_stats(db, m.model_id)
+        stats = usage.get(m.model_id)
+        used_total = stats.used_total if stats else 0
         quota = int(m.free_quota_tokens or 0)
         out.append({
             "id": m.id, "model_id": m.model_id,
@@ -912,25 +899,23 @@ def llm_models_overview(db: Session = Depends(get_db)):
             "description": m.description or "",
             "enabled": bool(m.enabled), "is_default": bool(m.is_default),
             "free_quota_tokens": quota,
-            "remaining": max(0, quota - st["used_total"]) if quota > 0 else None,
+            "remaining": max(0, quota - used_total) if quota > 0 else None,
             "sort_order": m.sort_order or 0,
-            **st,
+            "used_total": used_total,
+            "used_today": stats.used_today if stats else 0,
+            "calls_today": stats.calls_today if stats else 0,
+            "calls_total": stats.calls_total if stats else 0,
+            "last_used_at": tu.as_utc(stats.last_used).isoformat()
+                            if stats and stats.last_used else None,
         })
-    today = _today_start_utc()
-    total_tokens_today = (db.query(func.coalesce(func.sum(LLMUsageLog.total_tokens), 0))
-                         .filter(LLMUsageLog.created_at >= today).scalar() or 0)
-    calls_today = (db.query(func.count(LLMUsageLog.id))
-                   .filter(LLMUsageLog.created_at >= today).scalar() or 0)
-    total_tokens = (db.query(func.coalesce(func.sum(LLMUsageLog.total_tokens), 0))
-                    .scalar() or 0)
     return {
         "models": out,
         "summary": {
             "enabled_models": sum(1 for m in out if m["enabled"]),
             "total_models": len(out),
-            "tokens_today": int(total_tokens_today),
-            "calls_today": int(calls_today),
-            "tokens_total": int(total_tokens),
+            "tokens_today": sum(row.used_today for row in usage_rows),
+            "calls_today": sum(row.calls_today for row in usage_rows),
+            "tokens_total": sum(row.used_total for row in usage_rows),
         },
     }
 

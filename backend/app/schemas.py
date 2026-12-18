@@ -23,8 +23,8 @@ class TokenOut(BaseModel):
 
 
 class SessionCreateIn(BaseModel):
-    title: str = "新的对话"
-    persona_id: str = "nuan"
+    title: str = Field(default="新的对话", max_length=100)
+    persona_id: str = Field(default="nuan", max_length=32)
 
 
 class MessageIn(BaseModel):

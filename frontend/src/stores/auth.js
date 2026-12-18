@@ -31,8 +31,10 @@ export const useAuthStore = defineStore('auth', {
     },
     async fetchProfile() {
       if (!this.token) return null
+      const token = this.token
       try {
         const { data } = await api.get('/auth/me')
+        if (this.token !== token) return null
         this.setProfile({ nickname: data.nickname, avatar: data.avatar, phone: data.phone })
         if (data.role) { this.role = data.role; localStorage.setItem('eh_role', data.role) }
         return data
@@ -56,8 +58,7 @@ export const useAuthStore = defineStore('auth', {
       return data
     },
     logout() {
-      this.token = ''
-      this.role = ''
+      this.$patch({ token: '', user_id: 0, nickname: '', role: '', avatar: '', phone: '' })
       ;['eh_token', 'eh_uid', 'eh_nick', 'eh_avatar', 'eh_phone', 'eh_role']
         .forEach((k) => localStorage.removeItem(k))
     },

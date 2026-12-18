@@ -120,9 +120,9 @@ emotion-healing-assistant/
          │
          ▼
     chat.py 路由层
-         │ 先扣 2 积分（不足 → 402）
+         │ 检查余额（不足 → 402）
          ▼
-    chat_service.send_user_message()
+    chat_service.run_pipeline()
          │
          ├── 1. analyzer.analyze(content)          ← 本地规则必跑
          │      ├── rule_engine.analyze()           词典打分 → 12类情绪+强度+风险
@@ -145,7 +145,7 @@ emotion-healing-assistant/
          │   ├── LLM 可用 → 组装系统提示（角色卡+画像卡+维基卡+轨迹策略+长度控制）→ 调 LLM
          │   └── LLM 不可用 → personas.fallback_reply()（角色专属语料 + 去重）
          │
-         ├── 7. 落库：Message(user_msg + assistant_msg) + EmotionRecord
+         ├── 7. 同一事务落库：消息、情绪档案、2 积分扣减及流水
          │   会话标题更新
          │
          ├── 8. wiki_service.maybe_compile_async()  每6条消息触发后台维基编译

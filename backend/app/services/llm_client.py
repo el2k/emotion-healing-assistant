@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -56,9 +57,13 @@ def configured() -> bool:
     return bool(settings.LLM_ENABLED and settings.LLM_API_KEY)
 
 
-def available() -> bool:
-    """LLM 是否可调用（已配置 + 断路器未 OPEN）。"""
-    return configured() and llm_breaker.can_call()
+def _acquire_request():
+    if not configured():
+        return None
+    permit = llm_breaker.acquire()
+    if permit is None:
+        llm_breaker.record_reject()
+    return permit
 
 
 def _payload(model: str | None, messages: list[dict], temperature: float,
@@ -80,9 +85,8 @@ def _log_failure(scene: str, exc: Exception, status: int | None = None,
 async def chat(messages: list[dict], *, scene: str, model: str | None = None,
                temperature: float = 0.75) -> tuple[str | None, dict]:
     """非流式调用。返回 (回复文本, usage)；不可用/失败返回 (None, {})。"""
-    if not available():
-        if configured():
-            llm_breaker.record_reject()
+    permit = _acquire_request()
+    if permit is None:
         return None, {}
 
     start = time.time()
@@ -105,6 +109,9 @@ async def chat(messages: list[dict], *, scene: str, model: str | None = None,
         llm_breaker.record_success()
         metrics.record_llm(scene, latency * 1000, success=True)
         return content.strip(), usage
+    except asyncio.CancelledError:
+        llm_breaker.abandon(permit)
+        raise
     except httpx.HTTPStatusError as exc:
         latency = time.time() - start
         llm_breaker.record_failure(f"HTTP {exc.response.status_code}")
@@ -126,14 +133,16 @@ async def chat_stream(messages: list[dict], *, scene: str, model: str | None = N
       {"type": "delta", "text": "..."}
       {"type": "done", "content": 完整文本, "usage": {...}}
     HTTP 失败抛 LLMError（调用方捕获后走降级路径）；可用性检查在本函数开始处完成，
-    未配置/断路器 OPEN 时抛 LLMError，由调用方在调用前用 available() 预判即可。
+    未配置或断路器拒绝调用时抛 LLMError。
     """
-    if not available():
+    permit = _acquire_request()
+    if permit is None:
         raise LLMError("LLM 不可用（未配置或断路器打开）")
 
     start = time.time()
     full = ""
     usage: dict = {}
+    completed = False
     try:
         async with _get_client().stream(
                 "POST", "/chat/completions",
@@ -145,6 +154,7 @@ async def chat_stream(messages: list[dict], *, scene: str, model: str | None = N
                     continue
                 data_str = line[6:]
                 if data_str.strip() == "[DONE]":
+                    completed = True
                     break
                 try:
                     chunk = json.loads(data_str)
@@ -152,23 +162,33 @@ async def chat_stream(messages: list[dict], *, scene: str, model: str | None = N
                     continue
                 if chunk.get("usage"):
                     usage = chunk["usage"]
-                delta = (chunk.get("choices") or [{}])[0].get("delta", {})
+                choice = (chunk.get("choices") or [{}])[0]
+                completed = completed or bool(choice.get("finish_reason"))
+                delta = choice.get("delta") or {}
                 text = delta.get("content") or ""
                 if text:
                     full += text
                     yield {"type": "delta", "text": text}
+    except (asyncio.CancelledError, GeneratorExit):
+        llm_breaker.abandon(permit)
+        raise
     except httpx.HTTPStatusError as exc:
-        _log_failure(scene, exc, status=exc.response.status_code, body=exc.response.text)
+        llm_breaker.record_failure(str(exc)[:100])
+        metrics.record_llm(scene, (time.time() - start) * 1000, success=False, fallback=True)
+        _log_failure(scene, exc, status=exc.response.status_code)
         raise LLMError(f"LLM HTTP {exc.response.status_code}") from exc
     except Exception as exc:  # noqa: BLE001
+        llm_breaker.record_failure(str(exc)[:100])
+        metrics.record_llm(scene, (time.time() - start) * 1000, success=False, fallback=True)
         _log_failure(scene, exc)
         raise LLMError(f"LLM 流式调用失败：{type(exc).__name__}") from exc
 
     latency = time.time() - start
-    if not full.strip():
-        llm_breaker.record_failure("stream returned empty")
+    if not completed or not full.strip():
+        reason = "LLM 流式响应未完成" if not completed else "LLM 流式返回为空"
+        llm_breaker.record_failure(reason)
         metrics.record_llm(scene, latency * 1000, success=False, fallback=True)
-        raise LLMError("LLM 流式返回为空")
+        raise LLMError(reason)
     llm_breaker.record_success()
     metrics.record_llm(scene, latency * 1000, success=True)
     yield {"type": "done", "content": full.strip(), "usage": usage}

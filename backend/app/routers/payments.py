@@ -21,13 +21,14 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import PaymentOrder, User
-from .points import add_points, DAILY_CLAIM
+from ..services.points_service import change_balance
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -114,55 +115,51 @@ def confirm_payment(order_id: int, data: ConfirmIn | None = None,
 
     幂等设计：重复确认同一订单不会重复到账。body 可省略。
     """
-    order = (db.query(PaymentOrder)
-             .filter(PaymentOrder.id == order_id,
-                     PaymentOrder.user_id == user.id)
-             .first())
+    uid = user.id
+    owned = (PaymentOrder.id == order_id, PaymentOrder.user_id == uid)
+    if settings.PAYMENT_DEMO:
+        now = datetime.now(timezone.utc)
+        trade_no = (data.trade_no if data and data.trade_no else
+                    f"demo_{order_id}_{int(now.timestamp())}")
+        paid = db.execute(
+            update(PaymentOrder).where(*owned, PaymentOrder.status == "pending")
+            .values(status="paid", trade_no=trade_no, paid_at=now)
+            .returning(PaymentOrder.points, PaymentOrder.amount_cents)
+        ).one_or_none()
+        if paid is not None:
+            balance = change_balance(db, uid, paid.points, "recharge",
+                                     note=f"充值 ¥{paid.amount_cents / 100:.2f}")
+            db.commit()
+            return {"ok": True, "status": "paid", "order_id": order_id,
+                    "points": paid.points, "balance": balance,
+                    "message": f"支付成功！{paid.points} 积分已到账"}
+
+    order = db.query(PaymentOrder).filter(*owned).first()
     if not order:
         raise HTTPException(404, "订单不存在")
     if order.status == "paid":
-        # 幂等：已支付的订单直接返回成功
+        balance = db.query(User.points).filter(User.id == uid).scalar()
         return {"ok": True, "status": "paid", "points": order.points,
-                "balance": user.points, "message": "订单已支付（幂等）"}
-
+                "balance": balance, "message": "订单已支付（幂等）"}
     if order.status == "cancelled":
         raise HTTPException(400, "订单已取消")
-
-    if not settings.PAYMENT_DEMO:
-        # 生产模式应在此验签（微信/支付宝回调）后再入账；未接入网关前一律拒绝
-        raise HTTPException(501, "支付网关未接入，请保持演示模式或对接微信/支付宝回调")
-    order.status = "paid"
-    order.trade_no = (data.trade_no if data and data.trade_no else
-                      f"demo_{order.id}_{int(datetime.now(timezone.utc).timestamp())}")
-    order.paid_at = datetime.now(timezone.utc)
-
-    # 到账积分
-    balance = add_points(db, user, order.points, "recharge",
-                         note=f"充值 ¥{order.amount_cents / 100:.2f}")
-
-    return {
-        "ok": True,
-        "status": "paid",
-        "order_id": order.id,
-        "points": order.points,
-        "balance": balance,
-        "message": f"支付成功！{order.points} 积分已到账",
-    }
+    raise HTTPException(501, "支付网关未接入，请保持演示模式或对接微信/支付宝回调")
 
 
 @router.post("/{order_id}/cancel")
 def cancel_order(order_id: int, db: Session = Depends(get_db),
                  user: User = Depends(get_current_user)):
     """取消未支付的订单。"""
-    order = (db.query(PaymentOrder)
-             .filter(PaymentOrder.id == order_id,
-                     PaymentOrder.user_id == user.id)
-             .first())
-    if not order:
-        raise HTTPException(404, "订单不存在")
-    if order.status != "pending":
-        raise HTTPException(400, f"订单状态为 {order.status}，无法取消")
-    order.status = "cancelled"
+    owned = (PaymentOrder.id == order_id, PaymentOrder.user_id == user.id)
+    cancelled = db.execute(
+        update(PaymentOrder).where(*owned, PaymentOrder.status == "pending")
+        .values(status="cancelled").returning(PaymentOrder.id)
+    ).scalar_one_or_none()
+    if cancelled is None:
+        status = db.query(PaymentOrder.status).filter(*owned).scalar()
+        if status is None:
+            raise HTTPException(404, "订单不存在")
+        raise HTTPException(400, f"订单状态为 {status}，无法取消")
     db.commit()
     return {"ok": True, "status": "cancelled"}
 

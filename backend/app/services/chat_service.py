@@ -307,6 +307,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 risks=emotion.get("high_risk") or (["high_risk"] if high_risk else []),
                 emotion_type=emotion.get("emotion_type"), trajectory=trajectory,
                 previous_state=previous,
+                dialogue_act=emotion.get("dialogue_act") if settings.ROLE_CARDS_ENABLED else None,
                 recent_replies=trajectory["recent_replies"],
                 image_only=msg_type == "image" and not content.strip(),
             )

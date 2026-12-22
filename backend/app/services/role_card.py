@@ -21,6 +21,7 @@ _MOVES = {
     "repair": "具体改正刚才弄错的地方，不承诺永久记住。",
     "celebrate": "庆祝用户明确说出的进展，不补写未提过的困难和努力。",
     "close": "一句自然告别，不承诺保存谈话。",
+    "goodnight": "只说一句晚安，不添加问题或承诺。",
     "chat": "自然回应问候，不臆测时段或对方心情。",
     "answer": "直接给所需内容，保持当前角色的措辞，省去惯用的开场白。",
 }
@@ -90,6 +91,8 @@ def plan(pid, text, previous, decision, state):
                 decision["motion"] = "still"
     elif behavior in ("close", "celebrate", "repair"):
         move = behavior
+        if behavior == "close" and "晚安" in message:
+            move = "goodnight"
         if behavior != "repair" or not state.get("correction"):
             bank = behavior
     elif behavior == "chat" and _HELLO.fullmatch(message):
@@ -119,6 +122,8 @@ def fallback(card, recent, violates):
     """Only generic social moves use the bank. Help, recall and factual corrections bypass it."""
     if not card or not card["bank"]:
         return None
+    if card["move"] == "goodnight":
+        return "晚安啦，做个好梦。" if card["id"] == "yui" else "嗯，晚安。"
     data = _load(card["id"])
     key = card["bank"]
     bank = data["responses"]

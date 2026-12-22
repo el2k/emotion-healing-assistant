@@ -710,7 +710,16 @@ class Inspector:
         referenced_cg = set()
         for gi, grp in enumerate(bone_groups):
             bones = grp.get("bones", [])
-            spring_bone_total += len(bones)
+            # VRM 0.x records spring roots. Child nodes form the actual chains.
+            pending = list(bones)
+            descendants = set()
+            while pending:
+                idx = pending.pop()
+                if idx in descendants or not (0 <= idx < len(g.get("nodes", []))):
+                    continue
+                descendants.add(idx)
+                pending.extend(g["nodes"][idx].get("children", []))
+            spring_bone_total += len(descendants)
             bad_nodes = [b for b in bones if not (0 <= b < len(g.get("nodes", [])))]
             if bad_nodes:
                 self.add("ERROR", "SPRING_NODE",
@@ -743,7 +752,7 @@ class Inspector:
                 self.add("WARN", "SPRING_UNREACHABLE",
                          "弹簧骨组[%d] 有 %d 根骨不在场景图中" % (gi, len(unreachable)))
             springs.append({"index": gi, "comment": grp.get("comment", ""),
-                            "bones": len(bones),
+                            "roots": len(bones), "bones": len(descendants),
                             "collider_groups": grp.get("colliderGroups", []),
                             "hitRadius": grp.get("hitRadius"),
                             "stiffness": grp.get("stiffiness", grp.get("stiffness")),
@@ -777,14 +786,13 @@ class Inspector:
                                 "collider_groups_unused": unused_cg}
         # lookAt / firstPerson
         has_look = any(e["preset"] in LOOK_PRESETS for e in exprs)
-        look_present = "lookAt" in v
+        fp = v.get("firstPerson") or {}
+        look_present = fp.get("lookAtTypeName") in {"Bone", "BlendShape"}
         if has_look and not look_present:
             self.add("WARN", "LOOKAT_MISSING",
-                     "存在 lookUp/Down/Left/Right 表情组（均 0 morph 绑定）但文件无 lookAt 数据；"
-                     "视线只能靠运行时骨骼驱动，静态文件无法证明其有效")
+                     "VRM 0.x 的 firstPerson 未声明有效的 lookAtTypeName，需要实测视线")
         info["lookAt"] = {"present": look_present,
-                          "type": v.get("lookAt", {}).get("lookAtTypeName")}
-        fp = v.get("firstPerson", {})
+                          "type": fp.get("lookAtTypeName")}
         info["firstPerson"] = {"present": bool(fp),
                                "meshAnnotations": len(fp.get("meshAnnotations", []))}
         self.report["vrm"] = info
@@ -1129,7 +1137,8 @@ def compare(reports):
         ("材质", lambda r: {m["name"]: m["shader"] for m in r["materials"]}),
         ("表情", lambda r: {e["name"]: e["binds"] for e in
                            r.get("vrm", {}).get("expressions", {}).get("items", [])}),
-        ("弹簧骨组", lambda r: {str(g.get("comment", g.get("name", g["index"]))): g["bones"]
+        ("弹簧骨组", lambda r: {str(g["index"]) + ":" + str(g.get("comment", g.get("name", ""))):
+                               (g["bones"], g.get("collider_groups"), g.get("stiffness"), g.get("dragForce"))
                                for g in r.get("vrm", {}).get("spring_bones", {}).get("groups", [])}),
     ]:
         maps = [getter(r) for r in reports]

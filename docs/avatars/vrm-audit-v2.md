@@ -29,8 +29,8 @@ python -X utf8 tools/avatars/inspect_vrm.py docs/avatars/backups/yui-summer-form
 - Skin：skin0 186 关节（Face）；skin1 192 关节（Body+Hair）；IBM 齐全且数量匹配。
 - Humanoid：54 骨，15 根必需骨骼齐全，节点引用全部有效。
 - 表情：18 组、14 条 morph 绑定，**绑定目标全部有效**（mesh/morph 索引均在界内，权重合法）。
-- 弹簧骨：5 组共 21 骨（Bust 2、TopsUpperArm 6+6、Skirt 6、Ponytail 1）；碰撞组 12、碰撞体 28，节点引用全部有效。
-- firstPerson：存在，3 条 mesh 标注。**lookAt：不存在**（见缺陷 D1）。
+- Codex 复核了弹簧骨统计。5 组有 21 个根引用，递归计入子节点后共有 50 个节点，含末端。碰撞组 12 个，碰撞体 28 个。
+- firstPerson 下有 3 条 mesh 标注，lookAtTypeName 为 Bone。
 - 材质：8 个 `KHR_materials_unlit`（面部件）+ 5 个 `pbrMetallicRoughness`；**无 MToon**。
 - 纹理：全部 ≤1024×1024（最大为面部皮肤 1024×1024），无超规格贴图。
 - 许可 meta：`CC_BY_SA`、Everyone、商用允许，署名作者 edisonlee55 (Alice Chan) / Yui summer adaptation，与 CC BY-SA 4.0 派生链一致。
@@ -55,8 +55,8 @@ v2 相对备份的实际数据变更，可与生成脚本声明逐项对照：
 
 ### P1 · 功能风险（建议纳入下一轮 Blender 候选）
 
-- **D1 视线数据缺失（WARN `LOOKAT_MISSING`，两份均有）**：LookUp/Down/Left/Right 四个表情组均 0 morph 绑定，且文件无 `lookAt` 扩展数据。视线完全依赖运行时骨骼代码（`vrmRig.js`），静态无法证明有效。处置：先确认运行时视线链路；若希望查看器通用兼容，导出时经 VRM 插件补 lookAt；无论哪条路，眼神需逐项实测。
-- **D2 马尾弹簧链过短且无碰撞（INFO `SPRING_NO_COLLIDER` + `SPRING_PARAM_RANGE`）**：Ponytail 组仅 1 根弹簧骨，未引用任何碰撞组，stiffness=1.25 超出 UniVRM 常规 0–1（three-vrm 按原值使用）。摆动层次有限，跳跃/转身时发尾穿领/穿肩风险静态无法排除。处置：候选中把马尾链扩到 3–4 骨并引用头/肩碰撞组，实机测摆动与穿模。
+- **D1 视线误报已纠正**。VRM 0.x 的视线参数位于 firstPerson。两份资产均声明骨骼视线，仍需验证运行时眼神。
+- **D2 马尾缺少碰撞引用**。当前版本使用一个根节点串联 6 个节点，原检查器漏计了子节点。保留现有链长，候选版本优先接入碰撞组并校准弹簧参数。
 
 ### P2 · 资产卫生与一致性
 

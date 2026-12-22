@@ -8,7 +8,11 @@ _SYSTEM_PROMPT = (
     "你是一个温柔的中文情绪分析师。分析用户说的话，只输出 JSON，不要任何解释。"
     "JSON 结构：{\"emotion_type\":\"情绪类别\",\"polarity\":\"positive|negative|neutral\","
     "\"score\":0到1的强度,\"heal_score\":0到1的安抚需要度,\"high_risk\":bool,"
-    "\"needs_care\":bool,\"suggestion\":\"简短疗愈建议\"}。"
+    "\"needs_care\":bool,\"suggestion\":\"简短疗愈建议\","
+    "\"dialogue_act\":\"listen|repair|close|celebrate|chat|help|unknown\"}。"
+    "dialogue_act 指说话目的。倾诉或苦笑用 listen，指出你误解了用 repair，"
+    "明确告别用 close，分享喜讯用 celebrate，平常聊天用 chat，"
+    "本人主动请求解决具体问题用 help，不确定用 unknown。不要把引述当请求。"
     "情绪类别从以下选：喜悦、平静、感恩、期待、悲伤、焦虑、愤怒、恐惧、孤独、委屈、低落、中性。"
     "若用户出现轻生/自伤/绝望倾向，high_risk 必须为 true。"
 )
@@ -56,6 +60,7 @@ async def analyze(user_message: str, model: str | None = None) -> dict | None:
     risk = data.get("high_risk")
     return {
         "emotion_type": data["emotion_type"],
+        "dialogue_act": data.get("dialogue_act"),
         "score": data.get("score", data.get("confidence")),
         "heal_score": data.get("heal_score"),
         "high_risk": ["模型识别到高风险"] if risk is True or

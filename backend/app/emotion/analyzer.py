@@ -51,6 +51,9 @@ def merge(rule_result: dict, llm_result: dict | None) -> dict:
     if isinstance(suggestion, str) and suggestion.strip():
         merged["suggestion"] = suggestion
     merged["source"] = "llm"
+    act = llm_result.get("dialogue_act")
+    if isinstance(act, str) and act in {"listen", "repair", "close", "celebrate", "chat", "help"}:
+        merged["dialogue_act"] = act
     # 透传模型与用量信息（chat 服务层记录到 llm_usage_logs）
     merged["llm_model"] = llm_result.get("model", "")
     merged["llm_usage"] = llm_result.get("usage") or {}

@@ -22,8 +22,8 @@ _DEFAULT_STATE = {
 
 _CLOSE_RE = re.compile(r"先聊到这|不想聊了|结束聊天|下次再聊|今天先这样|不用回答了|晚安")
 _SWITCH_RE = re.compile(r"换个话题|换话题|聊点别的|不说这个了|换个别的聊")
-_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|不是.{1,24}[，,]?是")
-_QUOTE_RE = re.compile(r"[“「『\"](.*?)[”」』\"]")
+_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|你(?:误会|理解错|听错)|我.{0,6}(?:反讽|说反话)|不是[^，,。]{1,24}[，,]是")
+_QUOTE_RE = re.compile(r"[“「『‘\"](.*?)[”」』’\"]")
 _DOUBLE_NEG_ADVICE_RE = re.compile(r"并不是不想听建议|不是不需要建议|并非不想听建议")
 _FRUSTRATION_RE = re.compile(r"倒霉|被说|被骂|被批|被怼|搞砸|失败|难过|委屈|烦|累|惨|吐槽|不顺")
 _CONTINUING_RE = re.compile(r"我(?:最|更|真正|其实|一直)?在意的|让我(?:在意|难受|介意)的|尤其是|更让人|还有一点|更何况|偏偏|明明|光是.{1,12}就")
@@ -31,12 +31,16 @@ _NEW_RESULT_RE = re.compile(r"好消息|好开心|好高兴|终于成功|通过[
 
 # 位置也参与决策：同一句里以最后一项明确意愿为准。
 _ADVICE_ALLOW = (
+    r"(?:愿意|现在想)听(?:听)?(?:办法|方案|建议)", r"帮我(?:理清|分析|改|润色)",
+    r"想知道怎么", r"怎么(?:问|说|描述|表达|处理|回复)",
     r"现在想听", r"(?<!不)想听建议", r"帮我想", r"帮我选", r"帮我找", r"帮我写", r"帮我拟",
     r"帮我讲", r"给我讲讲", r"讲讲", r"请给我一句", r"给我一句", r"给我写", r"写一句",
     r"给我.{0,5}建议", r"怎么办", r"怎么提", r"如何", r"出个主意",
     r"想想办法", r"有没有办法", r"怎么才能", r"教我",
 )
 _ADVICE_DECLINE = (
+    r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|告诉我|劝我|替我|帮我)[^，。！？,!?]{0,10}",
+    r"不想听.{0,5}(?:方案|办法)", r"陪我吐槽", r"不代表[^，。！？,!?]{0,12}建议",
     r"不需要.{0,5}建议", r"不用.{0,7}建议", r"别给.{0,3}建议", r"别提.{0,3}建议",
     r"不要.{0,5}建议", r"不想听建议", r"不想.{0,3}建议", r"别.{0,3}支招",
     r"不要.{0,3}支招", r"不想知道怎么办", r"不想.{0,6}怎么办", r"不需要.{0,6}办法",
@@ -142,7 +146,7 @@ def _recent_question_streak(recent_replies: list[str]) -> int:
 def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
            emotion_type: str | None, trajectory: dict | None,
            previous_state: dict | None = None, recent_replies: list[str] | None = None,
-           image_only: bool = False) -> tuple[dict, dict]:
+           image_only: bool = False, dialogue_act: str | None = None) -> tuple[dict, dict]:
     """返回 ``(decision, next_state)``；两者均可直接 JSON 序列化。"""
     text = text or ""
     recent_replies = list(recent_replies or [])
@@ -176,7 +180,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         own_text, _QUESTION_ALLOW, _QUESTION_DECLINE)
 
     is_close = _is_explicit_close(own_text)
-    is_switch = bool(_SWITCH_RE.search(own_text))
+    is_switch = any(not re.search(r"(?:别|不要|不想|不用)[^，。！？,!?]{0,10}$",
+                                  own_text[:m.start()]) for m in _SWITCH_RE.finditer(own_text))
     is_repair = bool(_REPAIR_RE.search(own_text)) and not is_switch
 
     if is_switch:
@@ -196,7 +201,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "switch_topic", "explicit_topic_switch"
     elif is_repair:
         behavior, reason = "repair", "user_correction"
-        match = re.search(r"不是(.{1,24}?)[，, ]*是(.{1,24}?)(?:[。！!，,]|$)", own_text)
+        state["correction"] = None
+        match = re.search(r"不是([^，,。；;]{1,24})[，, ]*是([^。！!，,；;]{1,24})", own_text)
         if match:
             state["correction"] = {"from": match.group(1).strip(), "to": match.group(2).strip()}
     elif advice_now == "allowed":
@@ -213,6 +219,15 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
           and not _NEW_RESULT_RE.search(own_text) and intent != "求助"):
         # 对方可能只是在补述前一轮投入的心力；单句情绪分类看不到这层上下文。
         behavior, reason = "listen", "continuing_detail"
+    elif dialogue_act in ("listen", "repair", "close", "chat", "celebrate"):
+        # This is a bounded signal from the existing analysis call. It cannot grant
+        # advice or tool permission, or override an explicit refusal or crisis.
+        behavior, reason = dialogue_act, "semantic_act"
+        if behavior == "repair":
+            state["correction"] = None
+    elif (dialogue_act == "help" and state["advice_preference"] != "declined"
+          and own_text == text and intent == "求助"):
+        behavior, reason = "help", "help_intent"
     elif intent == "分享" or emotion_type in ("喜悦", "感恩"):
         behavior, reason = "celebrate", "positive_share"
     elif intent == "求助" and own_text == text:

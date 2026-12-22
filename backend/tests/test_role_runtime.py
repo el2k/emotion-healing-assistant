@@ -8,6 +8,35 @@ from app.config import settings
 from app.services import dialog_policy, llm_client, llm_reply, role_card
 
 
+@pytest.mark.parametrize("text,act,expected", [
+    ("我今天买了车票。", "chat", "chat"),
+    ("我刚才其实在说反话。", "celebrate", "repair"),
+    ("别教我怎么处理，我只想吐槽。", "help", "listen"),
+    ("别问了，我现在愿意听办法。", "listen", "help"),
+    ("你先别换话题。", "listen", "listen"),
+    ("我准备睡了。", "close", "close"),
+    ("我想静静。", "help", "listen"),
+    ("我没什么想说的。", "invalid", "listen"),
+    ("我今天有件事。", "help", "listen"),
+])
+def test_semantic_boundaries(text, act, expected):
+    d, _ = dialog_policy.decide(text=text, persona_id="nuan", intent="倾诉", risks=[],
+                                emotion_type="中性", trajectory={}, dialogue_act=act)
+    assert d["behavior"] == expected
+    if expected != "help":
+        assert not d["allow_advice"] and not d["kb"]
+    if "别问" in text:
+        assert not d["allow_question"]
+
+
+def test_night_greeting():
+    d, state = dialog_policy.decide(text="晚安", persona_id="nuan", intent="闲聊",
+                                    risks=[], emotion_type="中性", trajectory={})
+    role_card.plan("nuan", "晚安", None, d, state)
+    assert "晚安" in role_card.direction(d["card"], [])
+    assert "晚安" in role_card.fallback(d["card"], [], lambda _: False)
+
+
 def test_detail_after_disappointment_is_not_a_new_celebration():
     args = dict(persona_id="nuan", intent="分享", emotion_type="喜悦", risks=[], trajectory={},
                 previous_state={"last_behavior": "listen"})

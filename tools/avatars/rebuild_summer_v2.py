@@ -3,12 +3,15 @@ Uses the bundled Alice Chan Uniform by edisonlee55. Output is CC BY-SA 4.0.
 Candidate only: does not overwrite frontend/public/models/yui-summer.vrm.
 """
 
-import hashlib, json, struct
+import hashlib, json, struct, sys
 import numpy as np
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 source = root / 'frontend/public/models/alice-chan-uniform.vrm'
 output = root / '.temp/avatars/yui-summer-v2.vrm'
+atelier = '--atelier' in sys.argv
+if atelier:
+    output = root / '.temp/avatars/yui-summer-v2.1.vrm'
 raw = source.read_bytes()
 if hashlib.sha256(raw).hexdigest() != 'f04f0585aa73d47843ffe1a3042e776d679e345a3d7301c349f4d81e641b19bd':
     raise ValueError('Unexpected Alice Chan base mesh. Indices in this recipe require the original asset.')
@@ -26,6 +29,8 @@ from collections import defaultdict
 ext = g['extensions']['VRM']
 ext['meta'].update(title='Yui - Sunny Summer v2 candidate (Alice Chan adaptation)', version='2.0-candidate', author='edisonlee55 (Alice Chan) / Yui summer adaptation', reference='https://github.com/yuna0x0/AliceChan/releases/tag/v1.0.4', otherPermissionUrl='https://creativecommons.org/licenses/by-sa/4.0/')
 ext['meta'].pop('texture')
+if atelier:
+    ext['meta'].update(title='Yui - Sunny Summer (Alice Chan adaptation)', version='2.1')
 g['asset']['copyright'] = 'Adapted from Alice Chan Uniform by edisonlee55. CC BY-SA 4.0. New outfit, hair, mesh and shading.'
 bins = [data[b.get('byteOffset', 0):b.get('byteOffset', 0) + b['byteLength']] for b in g['bufferViews']]
 
@@ -137,6 +142,10 @@ g['materials'][cotton]['emissiveFactor'] = [0.145, 0.16, 0.182]
 brown = rgb('744c42') * 1.1
 navy = rgb('393d5a') * 1.67
 red = rgb('d43b3a') * 1.56
+if atelier:
+    brown = rgb('815548') * 1.14
+    red = rgb('c33838') * 1.6
+    g['materials'][hair]['pbrMetallicRoughness']['roughnessFactor'] = 0.41
 
 # shape the eye region, preserving expression deltas
 
@@ -204,6 +213,9 @@ def tube(mat, ctrl, col, bone, axis=(1, 0, 0), steps=5, sides=16, shine=0, twist
         t = i / (len(s) - 1)
         row = []
         for a in np.arange(sides) * tau / sides:
+            if atelier:
+                # Reset the radii at each sample so folds do not accumulate around the seam.
+                r, h = s[i, 3:5]
             angle = a + twist * t
             if mat == cotton and abs(p[0]) > 0.123:
                 r *= 1 + 0.022 * sin(9 * a + 3 * t) * sin(pi * t)
@@ -216,6 +228,11 @@ def tube(mat, ctrl, col, bone, axis=(1, 0, 0), steps=5, sides=16, shine=0, twist
                 val *= 0.8 + 0.16 * cos(4 * a + 2 * t) + 0.07 * cos(7 * a - 3 * t)
                 if p[1] < 1.183:
                     xyz[1] += 0.007 * cos(a) * t
+            if atelier and mat == hair:
+                # Break up uniform cylindrical locks with shallow ridges and off-axis sheen.
+                phase = 7 * a + 1.6 * sin(3 * t + 37 * p[0])
+                xyz = p + (xyz - p) * (1 + 0.024 * sin(phase))
+                val *= 0.97 + 0.07 * sin(phase) + 0.24 * exp(-((t - 0.36 - 0.05 * sin(3*a + p[0]*32)) / 0.035)**2)
             row.append((xyz, col * val, bone(t) if callable(bone) else bone))
         rows.append(row)
     grid(mat, rows)
@@ -300,6 +317,31 @@ for sign, upper, leg in [(-1, 101, 145), (1, 120, 169)]:
         panel(u, u + 0.043, white, 0.0021)
     for loop in [a, b]:
         grid(cloth, [[([x * sign, y - 0.002 * t, z + 0.007 * t * cos(pi * i / (len(loop) - 1))], navy * (1 - 0.24 * t), 4) for t in [0, 1]] for i, (x, y, z) in enumerate(loop)], False)
+    if atelier:
+        # A folded ribbon loop with a visible return, pinched pleats and a separate tail.
+        loop = []
+        for a0 in np.arange(48) * tau / 48:
+            t = (1 - cos(a0)) * 0.5
+            row = []
+            for u in np.linspace(-1, 1, 17):
+                crease = sin(2 * pi * u + 0.7 * t)
+                x0 = 0.009 + 0.066*t + 0.008*t*u
+                y0 = 1.211 + 0.012*sin(t*2.3) + (0.009 + 0.013*t)*u
+                z0 = -0.161 + 0.013*t - 0.009*sin(a0) + 0.004*crease*(1.2-t)
+                row.append(([sign*x0, y0, z0], red*(0.81 + 0.15*sin(a0) + 0.12*crease), 4))
+            loop.append(row)
+        grid(cloth, loop + [loop[0]], False, sign < 0)
+        tail = []
+        for t in np.linspace(0, 1, 28):
+            row = []
+            for u in np.linspace(-1, 1, 15):
+                x0 = 0.008 + 0.026*t + 0.009*sin(pi*t) + (0.009 + 0.006*t)*u
+                y0 = 1.207 - (0.097 + sign*0.006)*t + 0.008*u*t**5
+                z0 = -0.157 + 0.016*t**3 - 0.006*sin(pi*t) + 0.002*cos(4*u + 2*t)
+                row.append(([sign*x0, y0, z0], red*(0.86 + 0.11*sin(4*u + 2*t)), 4))
+            tail.append(row)
+        grid(cloth, tail, False, sign < 0)
+        continue
     tube(cloth, [[0, 1.209, -0.16, 0.008, 0.01], [sign * 0.038, 1.218, -0.159, 0.019, 0.013], [sign * 0.066, 1.214, -0.15, 0.024, 0.015], [sign * 0.075, 1.21, -0.146, 0.023, 0.012], [sign * 0.08, 1.206, -0.144, 0.018, 0.006], [sign * 0.083, 1.206, -0.143, 0.002, 0.001]], red, 4, (0, 1, 0))
     tube(cloth, [[sign * 0.004, 1.206, -0.15, 0.008, 0.006], [sign * 0.019, 1.17, -0.155, 0.016, 0.006], [sign * 0.035, 1.119, -0.149, 0.017, 0.004], [sign * 0.036, 1.091, -0.141, 0.017, 0.003]], red * 0.89, 4)
 tube(cloth, [[0, 1.229, -0.158, 0.014, 0.011], [0, 1.212, -0.165, 0.02, 0.016], [0, 1.195, -0.16, 0.014, 0.011]], red * 1.17, 4)
@@ -311,6 +353,9 @@ for y, z in [(1.05, -0.137), (1.093, -0.139), (1.138, -0.145)]:
 
 # back yoke
 for low, hi, c, z in [(1.177, 1.338, navy, 0.004), (1.191, 1.196, white, 0.003), (1.205, 1.21, white, 0.003)]:
+    if atelier and c is white:
+        # Place the piping in front of the navy surface, not behind it.
+        z = 0.0056
     grid(cloth, [[([x, y, 0.095 - 0.018 * ((y - 1.177) / 0.16) ** 2 + z], c, 4) for x in np.linspace(-0.124, 0.124, 18)] for y in np.linspace(low, hi, 18)], False)
 
 # hair cap with sculpted strands
@@ -334,6 +379,9 @@ for k in range(-5, 6):
     x = f * 0.098
     start = -0.015 + f * 0.016
     end = 1.493 - 0.033 * exp(-((f - 0.02) / 0.32) ** 2) + 0.007 * sin(k * 4) - 0.057 * abs(f) ** 6
+    if atelier:
+        end += 0.008 * sin(1.75 * k + 1.3) + 0.003
+        x += 0.004 * cos(1.9 * k)
     tube(hair, [[start, 1.601, -0.016, 0.012, 0.006], [0.6 * x - 0.015, 1.574, -0.075 + 0.036 * f * f, 0.019, 0.011], [0.84 * x - 0.012, 1.532, -0.099 + 0.053 * f * f, 0.0165, 0.009], [x - 0.004, 1.498 + (end - 1.47) * 0.61, -0.101 + 0.051 * f * f, 0.011, 0.006], [x + 0.011 + 0.004 * sin(k), end, -0.094 + 0.051 * f * f, 0, 0]], brown * (1 + 0.1 * sin(k * 4)), 10, shine=0.95, twist=0.42)
 for s in [-1, 1]:
     for j in range(4):
@@ -367,8 +415,23 @@ for i, p in enumerate(np.array([[0, 1.607, 0.177], [0.03, 1.554, 0.231], [0.062,
     sk['joints'].append(node)
 sk['inverseBindMatrices'] = buf(matrices)
 g['bufferViews'][-1].pop('target')
+if atelier:
+    tail_group = next(b for b in spring['boneGroups'] if b['comment'] == 'Ponytail')
+    blockers = {'J_Bip_C_UpperChest', 'J_Bip_C_Neck', 'J_Bip_C_Head',
+                'J_Bip_L_UpperArm', 'J_Bip_R_UpperArm'}
+    groups = [i for i, c in enumerate(spring['colliderGroups'])
+              if g['nodes'][c['node']]['name'] in blockers]
+    assert len(groups) == len(blockers)
+    tail_group.update(colliderGroups=groups, stiffiness=0.93, dragForce=0.51, hitRadius=0.020)
 
 def springweights(t):
+    if atelier:
+        # The final joint in v2 was never weighted. Smooth the handoff at the tie.
+        q = max(0, min(5, (t - 0.16) * 5 / 0.84))
+        i = min(4, int(q))
+        if t < 0.16:
+            return mix(10, base, t / 0.16)
+        return mix(base + i, base + i + 1, q - i)
     n = t * 6 - 1.6
     if n < 0:
         return mix(10, base, n + 1)

@@ -962,3 +962,82 @@ def fallback_reply(persona_id: str | None, emotion: dict,
         # 全部说过了也兜底回原始语料，保证永不失败
         lines = fresh or lines
     return random.choice(lines)
+
+
+def policy_fallback_reply(persona_id: str | None, emotion: dict, policy: dict,
+                          recent_replies: list[str] | None = None,
+                          user_message: str = "",
+                          memory_events: list[dict] | None = None) -> str:
+    """按统一行为决定筛选降级语料，避免模板绕过用户明确意愿。"""
+    behavior = policy.get("behavior")
+    pid = persona_id if get(persona_id) else "nuan"
+    recall_question = any(word in (user_message or "")
+                          for word in ("记得", "记住", "之前说", "上次说", "接下来要"))
+    if recall_question:
+        if memory_events:
+            fact = memory_events[0]["fact"]
+            for prefix in ("用户说", "用户提到", "用户纠正："):
+                if fact.startswith(prefix):
+                    fact = fact[len(prefix):]
+                    break
+            return (f"记得呀！{fact}。柚子没有把这件事弄丢。" if pid == "yui"
+                    else f"我记得。{fact}。")
+        return ("唔，这件事我这边没有相关记忆，柚子不能乱说。" if pid == "yui"
+                else "我这边没有这件事的相关记忆，不能假装记得。")
+    if behavior == "close":
+        return ("好，今天先聊到这。柚子把这段话收好，下次见。" if pid == "yui"
+                else "好，今天先聊到这。我会在这里，下次想说话时再来。")
+    if behavior == "repair":
+        correction = (policy.get("next_state") or {}).get("correction") or {}
+        if correction.get("from") and correction.get("to"):
+            return f"明白了，不是{correction['from']}，是{correction['to']}。这次按你说的来理解。"
+        return "明白了，刚才是我理解偏了。现在按你纠正后的事实来。"
+    if behavior == "switch_topic":
+        message = user_message or ""
+        if "笑话" in message:
+            return ("好，换个轻松的。有只小猫去开会，全程只说喵，因为它今天只想旁听。"
+                    if pid == "yui" else "好，我们换个轻松的话题。刚才的事先放下。")
+        match = re.search(r"(?:讲讲|聊聊|说说|讲|聊)([^，。！？!?]{1,12})", message)
+        topic = match.group(1).strip("一下一个一些 ") if match else ""
+        if "天文" in message:
+            return ("好，换到天文。夜空里的星星看起来安静，其实每一颗都在很远很远地发光。"
+                    if pid == "yui" else "好，我们聊天文。星星之间隔着很远的距离，却在我们抬头时像同一片夜空。")
+        if topic:
+            return f"好，换到{topic}。我们就从这个话题开始。"
+        return ("好，换个话题。刚才的事先放下。" if pid == "yui"
+                else "好，我们换个话题。刚才的事先放下，现在聊你想说的。")
+    if behavior == "celebrate":
+        return ("成了！这份好消息值得拍手。你终于走到了自己一直努力的那一步。"
+                if pid == "yui" else "看到你终于等到这个结果，我也替你松了口气。那些坚持都没有白费。")
+    if behavior == "help" and "道歉" in (user_message or ""):
+        return ("对不起，刚才我的表达让你不舒服了。我会注意，也愿意认真听你说。"
+                if pid == "yui" else "对不起，刚才我的表达让你不舒服了。我会注意，也愿意认真听你说。")
+
+    p = get(pid) or _BY_ID["nuan"]
+    polarity = emotion.get("polarity")
+    key = "pos" if polarity == "positive" else ("neg" if polarity == "negative" else "neu")
+    if behavior == "listen":
+        # 倾听不是庆祝；即使上游情绪偏正向，也不能选“好消息/拍手”语料。
+        key = "neg"
+    candidates = list(p.get("voice", {}).get(key) or p.get("voice", {}).get("neu") or [])
+    advice_words = ("建议", "办法", "步骤", "试试", "深呼吸", "练习", "要不要", "不妨",
+                    "不如", "应该", "先做", "先吃", "先休息", "一步一步", "把心里的都倒",
+                    "先去", "去喝", "去走", "散步", "喝杯水", "出去走", "要不", "你可以",
+                    "试着", "休息一下", "睡一觉", "吃点")
+    filtered = []
+    for line in candidates:
+        if not policy.get("allow_question", False) and ("？" in line or "?" in line):
+            continue
+        if not policy.get("allow_advice", False) and any(word in line for word in advice_words):
+            continue
+        filtered.append(line)
+    recent = [item.strip() for item in (recent_replies or []) if item and item.strip()]
+    fresh = [line for line in filtered if line.strip() not in recent]
+    if fresh or filtered:
+        return random.choice(fresh or filtered)
+    if behavior == "listen":
+        if pid.startswith("heal_"):
+            return "这些感受是真实的，也很辛苦。我在这里陪你，不需要急着解释或好起来。"
+        return ("唔，柚子在听。今天不急着想办法，先站在你这边。" if pid == "yui"
+                else "嗯，我在听。今天不急着解决什么，先陪你停在这里。")
+    return "我在。我们接着你刚才说的事情来。"

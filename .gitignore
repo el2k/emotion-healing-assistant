@@ -8,6 +8,7 @@ backend/uploads/*
 backend/prompts/history/
 backend/__pycache__/
 backend/.env
+/.env
 *.pyc
 
 # 前端

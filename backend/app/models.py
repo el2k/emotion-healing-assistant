@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """数据模型：用户、会话、消息、情绪档案。"""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -79,6 +79,34 @@ class Message(Base):
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
     session = relationship("ChatSession", back_populates="messages")
+
+
+class PersonaEvent(Base):
+    """某一用户与某一角色共同经历过的事件；不包含模型推测或示范文本。"""
+    __tablename__ = "persona_events"
+    __table_args__ = (
+        Index("ix_persona_events_user_persona", "user_id", "persona_id"),
+        Index("ux_persona_events_source", "user_id", "persona_id", "source_message_id",
+              unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    event_id = Column(String(36), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),
+                     index=True, nullable=False)
+    persona_id = Column(String(32), index=True, nullable=False)
+    source_session_id = Column(Integer, ForeignKey("chat_sessions.id", ondelete="CASCADE"),
+                               index=True, nullable=False)
+    source_message_id = Column(Integer, ForeignKey("messages.id", ondelete="CASCADE"),
+                               index=True, nullable=False)
+    topic = Column(String(64), index=True, default="")
+    fact = Column(Text, default="")
+    follow_up = Column(String(120), default="")
+    status = Column(String(16), default="active", index=True)  # active/corrected/cancelled/deleted
+    created_at = Column(DateTime(timezone=True), default=_utcnow)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+    expires_at = Column(DateTime(timezone=True),
+                        default=lambda: _utcnow() + timedelta(days=90), index=True)
 
 
 class EmotionRecord(Base):

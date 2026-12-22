@@ -282,17 +282,25 @@ def render_wiki_markdown(db: Session, user_id: int) -> str:
     return "\n".join(lines)
 
 
-def build_wiki_prompt(db: Session, user_id: int) -> str:
-    """渲染注入角色提示词的记忆卡（压缩版，控制 token）。"""
+def build_wiki_prompt(db: Session, user_id: int, shared_only: bool = False) -> str:
+    """渲染记忆卡；角色试点只注入用户明确置顶的共享事实，避免旧事件串角色。"""
     entries = get_wiki(db, user_id, limit=36)
+    if shared_only:
+        entries = [entry for entry in entries if entry["pinned"] or entry["source"] == "user"]
     if not entries:
         return ""
     by_cat: dict[str, list[dict]] = {}
     for e in entries:
         by_cat.setdefault(e["category"], []).append(e)
-    lines = ["【用户记忆维基（长期事实，不是本次对话内容）】"]
+    title = ("【用户明确共享的长期事实（不是当前角色的共同经历）】" if shared_only
+             else "【用户记忆维基（长期事实，不是本次对话内容）】")
+    lines = [title]
     for cat, items in by_cat.items():
         shown = "；".join(f"{e['key']}：{e['value']}" for e in items[:INJECT_PER_CATEGORY])
         lines.append(f"- {cat}｜{shown}")
-    lines.append("使用方式：像老朋友记事一样在合适时机自然引用（如「你家猫最近还闹吗」），不要罗列，不要说「根据你的资料」。若信息与用户当下说的冲突，以用户当下说的为准。")
+    if shared_only:
+        lines.append("这些事实由用户明确共享，可在相关时自然使用；不要声称它们是当前角色亲耳听到的经历。"
+                     "若信息与用户当下说的冲突，以用户当下说的为准。")
+    else:
+        lines.append("使用方式：像老朋友记事一样在合适时机自然引用（如「你家猫最近还闹吗」），不要罗列，不要说「根据你的资料」。若信息与用户当下说的冲突，以用户当下说的为准。")
     return "\n".join(lines)

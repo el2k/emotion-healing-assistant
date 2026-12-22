@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """新功能测试：长周期画像、每日小结、AI洞察、图片上传。"""
 import io
+import json
 import os
+from pathlib import Path
 # 测试隔离：锁定 SQLite 模式（backend/.env 的 DATABASE_URL 若指向 PG，会导致测试连错库）
 os.environ["DATABASE_URL"] = ""
 import tempfile
 import time
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -834,6 +837,13 @@ def test_fortune_zone(client):
 
 
 def test_llm_model_pool(client):
+    with tempfile.TemporaryDirectory() as temp:
+        snapshot = Path(temp) / "llm_models.json"
+        with patch("app.services.llm_models.MODEL_SEED_PATH", snapshot):
+            _check_llm_model_pool(client, snapshot)
+
+
+def _check_llm_model_pool(client, snapshot):
     """模型池：用户端可选模型 / 偏好保存 / 管理端额度与用量统计接口。"""
     token = _token(client, "13977770000")
     h = {"Authorization": f"Bearer {token}"}
@@ -883,6 +893,8 @@ def test_llm_model_pool(client):
               if m["model_id"] == "qwen-flash")
     assert t2["free_quota_tokens"] == 5_000_000
     assert t2["remaining"] == max(0, 5_000_000 - t2["used_total"])
+    exported = json.loads(snapshot.read_text(encoding="utf-8"))
+    assert next(m for m in exported if m["model_id"] == "qwen-flash")["free_quota_tokens"] == 5_000_000
     assert client.put(f"/api/admin/llm/models/{target['id']}", headers=ah,
                       json={"free_quota_tokens": old_quota}).status_code == 200
 
@@ -892,9 +904,21 @@ def test_llm_model_pool(client):
                           "free_quota_tokens": 1000})
     assert r.status_code == 200, r.text
     tid = r.json()["id"]
+    assert any(m["model_id"] == "test-model-x"
+               for m in json.loads(snapshot.read_text(encoding="utf-8")))
     assert client.post("/api/admin/llm/models", headers=ah,
                        json={"model_id": "test-model-x"}).status_code == 400
+    with patch("app.services.llm_models.MODEL_SEED_PATH", snapshot.parent / "missing" / snapshot.name):
+        r = client.put(f"/api/admin/llm/models/{tid}", headers=ah,
+                       json={"enabled": False})
+    assert r.status_code == 200
+    assert r.json()["snapshot_warning"]
+    updated = next(m for m in client.get("/api/admin/llm/models", headers=ah).json()["models"]
+                   if m["id"] == tid)
+    assert not updated["enabled"]
     assert client.delete(f"/api/admin/llm/models/{tid}", headers=ah).status_code == 200
+    assert all(m["model_id"] != "test-model-x"
+               for m in json.loads(snapshot.read_text(encoding="utf-8")))
 
     # 7) 默认模型保护：不能停用/删除
     dflt = next(m for m in ov["models"] if m["is_default"])

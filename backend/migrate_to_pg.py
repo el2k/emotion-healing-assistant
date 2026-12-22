@@ -25,6 +25,7 @@ TABLES = [
     "users",
     "chat_sessions",
     "messages",
+    "persona_events",
     "emotion_records",
     "emotion_calibrations",
     "forum_posts",

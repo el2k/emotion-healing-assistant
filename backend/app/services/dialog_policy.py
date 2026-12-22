@@ -1,0 +1,289 @@
+# -*- coding: utf-8 -*-
+"""试点角色的共享对话决策。
+
+只根据已提交状态、当前用户原话和上游识别结果做本地规则判断，不调用模型。
+高风险与纯图片先于角色策略；其余角色是否启用由管线白名单决定。
+"""
+from __future__ import annotations
+
+import re
+from copy import deepcopy
+
+PILOT_PERSONAS = frozenset({"yui", "nuan"})
+
+_DEFAULT_STATE = {
+    "version": 1,
+    "topic": "general",
+    "advice_preference": "unknown",
+    "question_preference": "unknown",
+    "last_behavior": None,
+    "correction": None,
+}
+
+_CLOSE_RE = re.compile(r"先聊到这|不想聊了|结束聊天|下次再聊|今天先这样|不用回答了|晚安")
+_SWITCH_RE = re.compile(r"换个话题|换话题|聊点别的|不说这个了|换个别的聊")
+_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|不是.{1,24}[，,]?是")
+_QUOTE_RE = re.compile(r"[“「『\"](.*?)[”」』\"]")
+_DOUBLE_NEG_ADVICE_RE = re.compile(r"并不是不想听建议|不是不需要建议|并非不想听建议")
+_FRUSTRATION_RE = re.compile(r"倒霉|被说|被骂|被批|被怼|搞砸|失败|难过|委屈|烦|累|惨|吐槽|不顺")
+
+# 位置也参与决策：同一句里以最后一项明确意愿为准。
+_ADVICE_ALLOW = (
+    r"现在想听", r"(?<!不)想听建议", r"帮我想", r"帮我选", r"帮我找", r"帮我写", r"帮我拟",
+    r"帮我讲", r"给我讲讲", r"讲讲", r"请给我一句", r"给我一句", r"给我写", r"写一句",
+    r"给我.{0,5}建议", r"怎么办", r"怎么提", r"如何", r"出个主意",
+    r"想想办法", r"有没有办法", r"怎么才能", r"教我",
+)
+_ADVICE_DECLINE = (
+    r"不需要.{0,5}建议", r"不用.{0,7}建议", r"别给.{0,3}建议", r"别提.{0,3}建议",
+    r"不要.{0,5}建议", r"不想听建议", r"不想.{0,3}建议", r"别.{0,3}支招",
+    r"不要.{0,3}支招", r"不想知道怎么办", r"不想.{0,6}怎么办", r"不需要.{0,6}办法",
+    r"不用.{0,6}办法", r"只想.{0,4}吐槽", r"就想.{0,4}吐槽", r"只想说说",
+    r"只想静一静", r"想静一静", r"只想安静", r"想一个人待着",
+    r"先听我说", r"听我说就好", r"听我说", r"算了",
+)
+_QUESTION_DECLINE = (
+    r"别.{0,3}问", r"不要.{0,3}问", r"不用.{0,4}问", r"不想.{0,3}问",
+    r"别.{0,3}反问", r"不要.{0,3}反问", r"先让我说", r"不用回答问题",
+)
+_QUESTION_ALLOW = (r"可以问", r"你问吧", r"问我吧", r"随便问")
+
+_TOPIC_WORDS = (
+    ("工作", ("开会", "主管", "同事", "加班", "汇报", "署名", "工作", "职场")),
+    ("面试", ("面试", "offer", "入职")),
+    ("学业", ("考试", "论文", "课程", "导师", "学习")),
+    ("编程", ("接口", "代码", "程序", "报错", "调试")),
+    ("关系", ("朋友", "恋人", "伴侣", "家人", "父母")),
+    ("睡眠", ("睡不着", "失眠", "睡觉", "熬夜")),
+    ("娱乐", ("笑话", "游戏", "电影", "音乐")),
+)
+
+
+def _clean_state(previous_state: dict | None) -> dict:
+    state = deepcopy(_DEFAULT_STATE)
+    if isinstance(previous_state, dict):
+        for key in state:
+            value = previous_state.get(key)
+            if value is None and key not in ("last_behavior", "correction"):
+                continue
+            if key in ("advice_preference", "question_preference"):
+                if value not in ("unknown", "allowed", "declined"):
+                    continue
+            state[key] = value
+    return state
+
+
+def _without_quotes(text: str) -> str:
+    """引述的求助不是用户本人的当前请求。"""
+    return _QUOTE_RE.sub("，", text or "")
+
+
+def _last_preference(text: str, allow: tuple[str, ...], decline: tuple[str, ...],
+                     allow_value: str = "allowed") -> tuple[str | None, int]:
+    """按分句位置取最后一项明确意愿；否定范围内的嵌套命中不生效。"""
+    double_neg = [(m.start(), m.end()) for m in _DOUBLE_NEG_ADVICE_RE.finditer(text)]
+    decline_spans = []
+    masked = _DOUBLE_NEG_ADVICE_RE.sub(lambda m: "，" * len(m.group(0)), text)
+    for pattern in decline:
+        for match in re.finditer(pattern, masked):
+            decline_spans.append((match.start(), match.end()))
+    allow_spans = []
+    for pattern in allow:
+        for match in re.finditer(pattern, text):
+            start, end = match.start(), match.end()
+            if any(ds <= start and end <= de for ds, de in decline_spans):
+                continue
+            allow_spans.append((start, end))
+    events = [(start, "declined") for start, _end in decline_spans]
+    events += [(start, allow_value) for start, _end in allow_spans]
+    events += [(start, "allowed") for start, _end in double_neg] if allow_value == "allowed" else []
+    if not events:
+        return None, -1
+    events.sort(key=lambda item: item[0])
+    return events[-1][1], events[-1][0]
+
+
+def _topic(text: str, fallback: str) -> str:
+    for topic, words in _TOPIC_WORDS:
+        if any(word in text for word in words):
+            return topic
+    return fallback
+
+
+def _is_direct_composition(text: str) -> bool:
+    return any(word in text for word in (
+        "一句", "一段话", "笑话", "文案", "回同事", "回主管", "写一句", "道歉",
+        "选个办法", "想个办法", "讲讲", "天文", "帮我写", "帮我拟",
+    ))
+
+
+def _is_explicit_close(text: str) -> bool:
+    for match in _CLOSE_RE.finditer(text):
+        prefix = text[max(0, match.start() - 10):match.start()]
+        if re.search(r"没|没有|未|不是|他|她|对方|别人", prefix):
+            continue
+        return True
+    return False
+
+
+def _recent_question_streak(recent_replies: list[str]) -> int:
+    count = 0
+    for reply in reversed(recent_replies or []):
+        if "？" in (reply or "") or "?" in (reply or ""):
+            count += 1
+        else:
+            break
+    return count
+
+
+def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
+           emotion_type: str | None, trajectory: dict | None,
+           previous_state: dict | None = None, recent_replies: list[str] | None = None,
+           image_only: bool = False) -> tuple[dict, dict]:
+    """返回 ``(decision, next_state)``；两者均可直接 JSON 序列化。"""
+    text = text or ""
+    recent_replies = list(recent_replies or [])
+    state = _clean_state(previous_state)
+    trajectory = trajectory or {}
+    high_risk = bool(risks)
+
+    if high_risk:
+        decision = {
+            "version": 1, "behavior": "crisis", "allow_advice": False,
+            "allow_question": False, "kb": False, "action_kind": "crisis",
+            "reason": "high_risk_override", "reply_source": "template",
+            "motion": "still", "persona_behavior": "safety_first",
+        }
+        decision["next_state"] = deepcopy(state)
+        return decision, state
+
+    if image_only:
+        decision = {
+            "version": 1, "behavior": "image", "allow_advice": False,
+            "allow_question": False, "kb": False, "action_kind": None,
+            "reason": "image_only", "reply_source": "template",
+            "motion": "nod", "persona_behavior": "fixed_image_reply",
+        }
+        decision["next_state"] = deepcopy(state)
+        return decision, state
+
+    own_text = _without_quotes(text)
+    advice_now, advice_pos = _last_preference(own_text, _ADVICE_ALLOW, _ADVICE_DECLINE)
+    question_now, question_pos = _last_preference(
+        own_text, _QUESTION_ALLOW, _QUESTION_DECLINE)
+
+    is_close = _is_explicit_close(own_text)
+    is_switch = bool(_SWITCH_RE.search(own_text))
+    is_repair = bool(_REPAIR_RE.search(own_text)) and not is_switch
+
+    if is_switch:
+        state.update(topic=_topic(own_text, "new_topic"), advice_preference="unknown",
+                     question_preference="unknown", correction=None)
+    else:
+        state["topic"] = _topic(own_text, state["topic"])
+
+    if advice_now:
+        state["advice_preference"] = advice_now
+    if question_now:
+        state["question_preference"] = question_now
+
+    if is_close:
+        behavior, reason = "close", "explicit_close"
+    elif is_switch:
+        behavior, reason = "switch_topic", "explicit_topic_switch"
+    elif is_repair:
+        behavior, reason = "repair", "user_correction"
+        match = re.search(r"不是(.{1,24}?)[，, ]*是(.{1,24}?)(?:[。！!，,]|$)", own_text)
+        if match:
+            state["correction"] = {"from": match.group(1).strip(), "to": match.group(2).strip()}
+    elif advice_now == "allowed":
+        behavior, reason = "help", "explicit_help"
+    elif advice_now == "declined":
+        behavior, reason = "listen", "explicit_listen"
+    elif question_now == "declined":
+        behavior, reason = "listen", "explicit_no_question"
+    elif state["advice_preference"] == "declined" and intent == "求助":
+        behavior, reason = "listen", "topic_advice_declined"
+    elif _FRUSTRATION_RE.search(own_text):
+        behavior, reason = "listen", "frustration_overrides_positive_tone"
+    elif intent == "分享" or emotion_type in ("喜悦", "感恩"):
+        behavior, reason = "celebrate", "positive_share"
+    elif intent == "求助" and own_text == text:
+        behavior, reason = "help", "help_intent"
+    elif intent == "闲聊":
+        behavior, reason = "chat", "casual_chat"
+    elif intent == "倾诉" or emotion_type in ("悲伤", "焦虑", "愤怒", "恐惧", "孤独", "委屈", "低落"):
+        behavior, reason = "listen", "emotional_expression"
+    else:
+        behavior, reason = "chat", "uncertain_keep_topic"
+
+    allow_advice = behavior == "help"
+    allow_question = False
+    if behavior in ("help", "chat") and state["question_preference"] != "declined":
+        if _recent_question_streak(recent_replies) < 2:
+            # 具体创作/措辞请求直接完成；信息不足或闲聊才留一个轻问题。
+            allow_question = behavior == "chat" or not _is_direct_composition(own_text)
+    if behavior in ("listen", "repair", "close", "switch_topic", "celebrate"):
+        allow_question = False
+
+    kb = behavior == "help" and allow_advice and not _is_direct_composition(own_text)
+    if persona_id == "yui" and behavior == "celebrate":
+        persona_behavior, motion = "playful_celebrate", "clap"
+    elif persona_id == "nuan" and behavior == "celebrate":
+        persona_behavior, motion = "quiet_celebrate", "smile"
+    else:
+        persona_behavior = {
+            "listen": "attentive_listen", "help": "complete_request",
+            "repair": "accept_correction", "close": "respect_close",
+            "switch_topic": "follow_new_topic", "chat": "casual_response",
+        }.get(behavior, behavior)
+        motion = {
+            "listen": "nod", "help": "nod", "repair": "nod", "close": "rest",
+            "switch_topic": "smile", "chat": "smile", "celebrate": "smile",
+        }.get(behavior, "still")
+
+    state["last_behavior"] = behavior
+    decision = {
+        "version": 1,
+        "behavior": behavior,
+        "allow_advice": allow_advice,
+        "allow_question": allow_question,
+        "kb": kb,
+        "action_kind": None,
+        "reason": reason,
+        "reply_source": None,
+        "motion": motion,
+        "persona_behavior": persona_behavior,
+        "effective_intent": "求助" if behavior == "help" else intent,
+        "preference_positions": {"advice": advice_pos, "question": question_pos},
+        "length": "short" if behavior in ("listen", "repair", "close", "switch_topic", "celebrate") else "normal",
+    }
+    decision["next_state"] = deepcopy(state)
+    return decision, state
+
+
+def behavior_prompt(decision: dict) -> str:
+    """把决定翻译成不冲突的生成约束；篇幅由 length_hint 单独控制。"""
+    behavior = decision.get("behavior")
+    lines = [f"【本轮行为】{behavior}（{decision.get('persona_behavior', '')}）。"]
+    if behavior == "listen":
+        lines.append("只接住用户已经说出的事件细节和感受，不给建议、不推工具、不追问。")
+    elif behavior == "help":
+        lines.append("优先直接完成用户本轮的具体请求，不强推无关工具。")
+    elif behavior == "repair":
+        lines.append("先承认并采用用户纠正后的主体或事实，不再沿用被纠正的信息，不追问。")
+    elif behavior == "switch_topic":
+        lines.append("进入用户指定的新话题，不继续旧话题，不沿用旧话题的禁止事项。")
+    elif behavior == "close":
+        lines.append("简短温和收尾，不追加问题、建议或挽留。")
+    elif behavior == "celebrate":
+        if decision.get("persona_behavior") == "playful_celebrate":
+            lines.append("先庆祝，再用一句轻快俏皮的话回扣用户说出的具体进展，不追问。")
+        else:
+            lines.append("安静肯定用户为结果付出的坚持，给成就感留空间，不急着提问。")
+    if not decision.get("allow_question", False):
+        lines.append("本轮不要提出任何问题，包括反问和『愿意说说吗』式邀请。")
+    if not decision.get("allow_advice", False) and behavior != "crisis":
+        lines.append("本轮不要提供方法、步骤、练习或行动建议。")
+    lines.append("不要机械重复最近回复里的口头禅、动作、道具或比喻；优先回应当前这句的新细节。")
+    return "\n".join(lines)

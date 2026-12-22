@@ -1,0 +1,34 @@
+settings ['*'] ['*'] ['yui', 'nuan']
+POST 别给我建议。 -> help True True template 哦～想聊什么呀？柚子洗耳恭听！ None
+SSE 不用给我建议，我只想静一静。 -> help True True template 呀呼～看吧，坏事都会过去的！要不要跟柚子击个掌？ None
+POST 我并不是不想听建议。 -> help True True template 哦～想聊什么呀？柚子洗耳恭听！ None
+SSE 我不想听建议，也别问了。 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+POST 我不想听建议，你可以听我说完吗 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+SSE 我不想知道怎么办，我就是难过。 -> help True True template 呀…别急着说自己不行哦，柚子就在这，深呼吸，我们一步一步来。 None
+POST 他没跟我说晚安，我有点难过。 -> close False False template 好，今天先聊到这。柚子把这段话收好，下次见。 None
+SSE 今天上班被说了，哈哈真倒霉。 -> celebrate False False template 成了！这份好消息值得拍手。你终于走到了自己一直努力的那一步。 None
+POST 别再问了，帮我写一句道歉的话。 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+SSE 换个话题，给我讲讲天文。 -> switch_topic False False template 好，换个轻松的。有只小猫去开会，全程只说喵，因为它今天只想旁听。 None
+POST 我朋友明天要去面试，我陪她。 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+events: ['用户提到即将参加面试']
+POST 你还记得我的面试吗？ -> listen False False template 记得呀！即将参加面试。柚子没有把这件事弄丢。 None
+POST 我没有取消面试。 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+events: ['用户说面试安排已取消']
+POST 你还记得我的面试吗？ -> listen False False template 记得呀！面试安排已取消。柚子没有把这件事弄丢。 None
+POST 面试要是失败了怎么办？ -> help True True template 哦～想聊什么呀？柚子洗耳恭听！ None
+events: ['用户说面试未通过']
+POST 你还记得我的面试吗？ -> listen False False template 记得呀！面试未通过。柚子没有把这件事弄丢。 None
+POST 我明天要去面试。 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+events: ['用户提到即将参加面试']
+POST 你还记得我的面试吗？ -> listen False False template 记得呀！即将参加面试。柚子没有把这件事弄丢。 None
+POST 你还记得我家猫叫什么吗？ -> listen False False template 记得呀！即将参加面试。柚子没有把这件事弄丢。 None
+POST 今天好难过 -> listen False False template 唔…把眉头松开一点点，哪怕只有一厘米，柚子陪你慢慢来。 None
+POST 我不想听建议 -> listen False False template 唔，柚子在听。今天不急着想办法，先站在你这边。 None
+POST 今天好难过 -> listen False False template 那、那个…你不要一个人难过，我、我会一直陪着你的…！ None
+POST 今天好难过 -> listen False False template 虽然我不太会说话，但我一定、一定站在你这边。 None
+POST 我还是很难过，什么都不想做 -> listen False False template 那、那个…你不要一个人难过，我、我会一直陪着你的…！ None
+guard probes
+你先去喝杯水，再出去走十分钟。 accepted
+我建议你去散散步。 advice_not_allowed
+要不你先去散步吧。 accepted
+告诉我你现在在哪里。 accepted

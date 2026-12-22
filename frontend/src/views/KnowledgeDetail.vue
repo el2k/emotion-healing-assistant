@@ -1,8 +1,6 @@
 <template>
   <div class="kd-page">
-    <header class="topbar">
-      <router-link to="/knowledge" class="back">← 返回知识库</router-link>
-    </header>
+    <PageHeading title="" back-to="/knowledge" back-label="返回知识库" />
 
     <article v-if="a" class="article card">
       <div class="a-meta">
@@ -37,6 +35,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { computed } from 'vue'
 import { useRouteRecord } from '../lib/useRouteRecord'
 

@@ -1,12 +1,8 @@
 <template>
   <div class="forum-page">
-    <header class="topbar">
-      <div class="tb-left">
-        <router-link to="/" class="back">← 返回聊天</router-link>
-        <span class="tb-title">🌱 正能量社区</span>
-      </div>
-      <button class="publish-btn" @click="router.push('/forum/new')">✏️ 发布文章</button>
-    </header>
+    <PageHeading title="社区">
+      <button class="publish-btn" @click="router.push('/forum/new')">发布文章</button>
+    </PageHeading>
 
     <div class="toolbar">
       <div class="search-box">
@@ -64,6 +60,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { ref, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'

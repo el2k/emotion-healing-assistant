@@ -3,36 +3,57 @@
 
 设计：
 - llm_models 表由管理后台维护（增删改、额度、启停、默认）；
-- 首次启动自动种子一批阿里云百炼（DashScope OpenAI 兼容接口）上**真实存在**的模型；
-  此前种子里的 qwen3.8 / kimi-k3 / glm-5.3 等编号并非百炼提供的模型 ID，用户选中
-  会直接调用失败，已移除；需要接入其它模型时在管理后台「模型管理」新增即可；
+- 首次启动从仓库中的 JSON 导入模型池配置；实际可调用的模型取决于本机配置的服务商；
 - 每次启动按 model_id 增量补齐缺失的种子模型，已有记录（含后台改过的）不会被覆盖；
 - 解析优先级：请求显式指定 → 用户偏好 → 全局默认 → 任一启用模型 → 环境变量兜底；
 - 未配置任何模型时回落到 settings.LLM_MODEL，保证单模型部署方式仍然可用。
 """
+import json
+import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
+
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from ..config import settings
+from ..config import BASE_DIR, settings
+from ..database import SessionLocal
 from ..models import LLMModel
 
-# 种子模型（阿里云百炼；额度为常见新用户免费额度的量级，实际以控制台为准，后台可改）
-DEFAULT_MODELS = [
-    {"model_id": "qwen-plus", "display_name": "通义千问 Plus",
-     "description": "均衡之选：情商与文采兼备，适合深度陪伴",
-     "free_quota_tokens": 1_000_000, "is_default": True, "sort_order": 1},
-    {"model_id": "qwen-flash", "display_name": "通义千问 Flash",
-     "description": "轻快之选：响应最快，适合日常闲聊",
-     "free_quota_tokens": 1_000_000, "is_default": False, "sort_order": 2},
-    {"model_id": "qwen-max", "display_name": "通义千问 Max",
-     "description": "旗舰：中文表达与人设扮演更稳定",
-     "free_quota_tokens": 500_000, "is_default": False, "sort_order": 3},
-    {"model_id": "qwen-long", "display_name": "通义千问 Long",
-     "description": "长文本专家：适合长对话回顾与档案分析",
-     "free_quota_tokens": 500_000, "is_default": False, "sort_order": 4},
-    {"model_id": "deepseek-v3", "display_name": "DeepSeek V3",
-     "description": "深度推理：适合复杂情绪与逻辑分析",
-     "free_quota_tokens": 500_000, "is_default": False, "sort_order": 5},
-]
+logger = logging.getLogger(__name__)
+MODEL_SEED_PATH = BASE_DIR / "seed" / "llm_models.json"
+MODEL_SEED_FIELDS = (
+    "model_id", "display_name", "description", "enabled",
+    "is_default", "free_quota_tokens", "sort_order",
+)
+_export_lock = Lock()
+
+
+def export_models() -> int:
+    """读取已提交的模型配置，原子替换 JSON 文件。"""
+    columns = [getattr(LLMModel, field) for field in MODEL_SEED_FIELDS]
+    stmt = select(*columns).order_by(LLMModel.sort_order, LLMModel.id)
+    with _export_lock:
+        with SessionLocal() as db:
+            models = [dict(row) for row in db.execute(stmt).mappings()]
+        content = json.dumps(models, ensure_ascii=False, indent=2) + "\n"
+        with TemporaryDirectory(dir=MODEL_SEED_PATH.parent) as temp:
+            pending = Path(temp) / MODEL_SEED_PATH.name
+            pending.write_text(content, encoding="utf-8", newline="\n")
+            pending.replace(MODEL_SEED_PATH)
+    return len(models)
+
+
+def sync_model_snapshot() -> dict[str, str]:
+    """在数据库提交后导出快照，并让管理后台能提示导出错误。"""
+    try:
+        export_models()
+    except (OSError, SQLAlchemyError):
+        logger.exception("模型配置已写入数据库，但 JSON 导出失败")
+        return {"snapshot_warning": "数据库已保存，JSON 同步失败。请检查服务日志后重新导出。"}
+    return {}
 
 
 def llm_configured() -> bool:
@@ -46,14 +67,21 @@ def ensure_seed(db: Session) -> None:
     只插入缺失项，已有记录（包括管理后台改过的额度、启停、默认标记）一律不动，
     因此可以安全地在每次启动时执行，用于给老数据库补充新增模型。
     """
-    existing = {m.model_id for m in db.query(LLMModel).all()}
-    added = False
-    for item in DEFAULT_MODELS:
-        if item["model_id"] in existing:
+    existing = db.query(LLMModel).all()
+    model_ids = {model.model_id for model in existing}
+    has_default = any(model.is_default for model in existing)
+    seed_models = json.loads(MODEL_SEED_PATH.read_text(encoding="utf-8"))
+    additions = []
+    for item in seed_models:
+        values = {field: item[field] for field in MODEL_SEED_FIELDS}
+        if values["model_id"] in model_ids:
             continue
-        db.add(LLMModel(**item))
-        added = True
-    if added:
+        values["is_default"] = values["is_default"] and not has_default
+        has_default = has_default or values["is_default"]
+        model_ids.add(values["model_id"])
+        additions.append(LLMModel(**values))
+    if additions:
+        db.add_all(additions)
         db.commit()
 
 

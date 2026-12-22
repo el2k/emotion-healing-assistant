@@ -280,7 +280,7 @@ async function changeDays(d) {
 async function toggleEnabled(m) {
   saving.value = true
   try {
-    await api.put(`/admin/llm/models/${m.id}`, { enabled: !m.enabled })
+    showSnapshotWarning(await api.put(`/admin/llm/models/${m.id}`, { enabled: !m.enabled }))
     await load()
   } catch (e) {
     alert(e.response?.data?.detail || '操作失败')
@@ -291,7 +291,7 @@ async function setDefault(m) {
   if (!confirm(`将「${m.display_name}」设为默认模型？所有未选择模型的用户将使用它。`)) return
   saving.value = true
   try {
-    await api.put(`/admin/llm/models/${m.id}`, { is_default: true })
+    showSnapshotWarning(await api.put(`/admin/llm/models/${m.id}`, { is_default: true }))
     await load()
   } catch (e) {
     alert(e.response?.data?.detail || '操作失败')
@@ -302,11 +302,15 @@ async function removeModel(m) {
   if (!confirm(`删除模型「${m.display_name}」？历史用量记录会保留。`)) return
   saving.value = true
   try {
-    await api.delete(`/admin/llm/models/${m.id}`)
+    showSnapshotWarning(await api.delete(`/admin/llm/models/${m.id}`))
     await load()
   } catch (e) {
     alert(e.response?.data?.detail || '删除失败')
   } finally { saving.value = false }
+}
+
+function showSnapshotWarning(response) {
+  if (response.data.snapshot_warning) alert(response.data.snapshot_warning)
 }
 
 function openCreate() {
@@ -332,22 +336,22 @@ async function saveDialog() {
   saving.value = true
   try {
     if (dialog.isEdit) {
-      await api.put(`/admin/llm/models/${dialog.id}`, {
+      showSnapshotWarning(await api.put(`/admin/llm/models/${dialog.id}`, {
         display_name: dialog.display_name,
         description: dialog.description,
         free_quota_tokens: dialog.free_quota_tokens,
         enabled: dialog.enabled,
         ...(dialog.is_default && !dialog.wasDefault ? { is_default: true } : {}),
-      })
+      }))
     } else {
-      await api.post('/admin/llm/models', {
+      showSnapshotWarning(await api.post('/admin/llm/models', {
         model_id: dialog.model_id.trim(),
         display_name: dialog.display_name,
         description: dialog.description,
         free_quota_tokens: dialog.free_quota_tokens,
         enabled: dialog.enabled,
         is_default: dialog.is_default,
-      })
+      }))
     }
     dialog.show = false
     await load()

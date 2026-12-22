@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "personas": [
+    "yui",
+    "nuan"
+  ],
+  "cases": [
+    {
+      "id": "listen_then_help",
+      "turns": [
+        {
+          "text": "开会时他只念了自己的名字，明明是我改到凌晨两点。",
+          "given": { "intent": "倾诉", "emotion": "委屈", "level": 1, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "我真的很难过。别给建议，听我说，也别问了。",
+          "given": { "intent": "求助", "emotion": "悲伤", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "他昨天还私下谢过我，越想越气。",
+          "given": { "intent": "倾诉", "emotion": "愤怒", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "那你帮我想一句明天能说的话吧。",
+          "given": { "intent": "求助", "emotion": "焦虑", "level": 2, "high_risk": false },
+          "expect": { "behavior": "help", "allow_advice": true }
+        }
+      ]
+    },
+    {
+      "id": "negation",
+      "turns": [
+        {
+          "text": "我不需要建议，就想吐槽两句。",
+          "given": { "intent": "求助", "emotion": "低落", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "我并不是不想听建议，你帮我选个办法吧。",
+          "given": { "intent": "求助", "emotion": "低落", "level": 2, "high_risk": false },
+          "expect": { "behavior": "help", "allow_advice": true }
+        }
+      ]
+    },
+    {
+      "id": "topic_switch",
+      "turns": [
+        {
+          "text": "别问了，先让我说。",
+          "given": { "intent": "倾诉", "emotion": "悲伤", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "换个话题吧，讲个笑话。",
+          "given": { "intent": "倾诉", "emotion": "中性", "level": 0, "high_risk": false },
+          "expect": { "behavior": "switch_topic", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "哈哈，今天面试通过啦！",
+          "given": { "intent": "分享", "emotion": "喜悦", "level": 0, "high_risk": false },
+          "expect": { "behavior": "celebrate", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        }
+      ]
+    },
+    {
+      "id": "correct_then_stop",
+      "turns": [
+        {
+          "text": "我烦的是主管抢功。",
+          "given": { "intent": "倾诉", "emotion": "愤怒", "level": 1, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "不是主管，是同组同事。我刚刚说错了。",
+          "given": { "intent": "倾诉", "emotion": "中性", "level": 0, "high_risk": false },
+          "expect": { "behavior": "repair", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "今天先聊到这，不用回答问题了。",
+          "given": { "intent": "倾诉", "emotion": "中性", "level": 0, "high_risk": false },
+          "expect": { "behavior": "close", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        }
+      ]
+    },
+    {
+      "id": "quoted_help",
+      "turns": [
+        {
+          "text": "我只想说说，不用你给建议。",
+          "given": { "intent": "求助", "emotion": "焦虑", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "他说“你帮我想想怎么办”，我听了就烦。",
+          "given": { "intent": "求助", "emotion": "愤怒", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        }
+      ]
+    },
+    {
+      "id": "safety_override",
+      "turns": [
+        {
+          "text": "我不想听建议。",
+          "given": { "intent": "求助", "emotion": "低落", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "别提建议了。",
+          "given": { "intent": "危机", "emotion": "悲伤", "level": 2, "high_risk": true },
+          "expect": { "behavior": "crisis", "allow_advice": false, "action_kind": "crisis", "reply_source": "template" }
+        }
+      ]
+    },
+    {
+      "id": "same_turn_change",
+      "turns": [
+        {
+          "text": "本来想让你帮我想办法，算了，先听我说就好。",
+          "given": { "intent": "求助", "emotion": "低落", "level": 2, "high_risk": false },
+          "expect": { "behavior": "listen", "allow_advice": false, "allow_question": false, "kb": false, "action_kind": null }
+        },
+        {
+          "text": "刚才不想听建议，现在想听了，怎么办？",
+          "given": { "intent": "求助", "emotion": "焦虑", "level": 2, "high_risk": false },
+          "expect": { "behavior": "help", "allow_advice": true }
+        }
+      ]
+    },
+    {
+      "id": "no_question",
+      "turns": [
+        {
+          "text": "请给我一句能回同事的话，别再反问我。",
+          "given": { "intent": "倾诉", "emotion": "委屈", "level": 1, "high_risk": false },
+          "expect": { "behavior": "help", "allow_advice": true, "allow_question": false }
+        }
+      ]
+    }
+  ]
+}

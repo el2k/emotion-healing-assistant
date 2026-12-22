@@ -1,0 +1,14 @@
+The motion files are bundled locally. VRM Animation conversion by Sanami/open-vrma.
+https://huggingface.co/datasets/Sanami/open-vrma
+
+idle.vrma — Quaternius, Universal Animation Library, Idle_Loop (CC0 1.0).
+https://quaternius.com/packs/universalanimationlibrary.html
+https://creativecommons.org/publicdomain/zero/1.0/
+
+talk.vrma — CMU Graphics Lab, 18_08, conversation / explaining with hand gestures.
+wave.vrma — CMU Graphics Lab, 141_16, Wave Hello.
+BVH conversion by Bruce Hahne (cgspeed), VRMA conversion by Sanami/open-vrma.
+CMU permits use, modification and redistribution. The motion data itself may not be sold.
+https://mocap.cs.cmu.edu/faqs.php
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

@@ -1,9 +1,6 @@
 <template>
   <div class="account-page">
-    <header class="topbar">
-      <router-link to="/" class="back">← 返回聊天</router-link>
-      <span class="tb-title">个人信息</span>
-    </header>
+    <PageHeading title="个人信息" />
 
     <div class="container" v-if="info">
       <!-- 个人信息卡 -->
@@ -167,6 +164,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'

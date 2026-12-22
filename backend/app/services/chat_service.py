@@ -16,12 +16,15 @@ from contextlib import aclosing
 from sqlalchemy import case, func, update
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..emotion import analyzer
 from ..emotion import intent as intent_mod
 from ..models import ChatSession, EmotionRecord, Message
 from ..timeutil import utcnow
-from . import dialog_flow, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
+from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
+from . import demonstration_service
 from . import knowledge_retrieval
+from . import persona_memory_service
 from .healing_templates import get_reply as crisis_reply
 from .points_service import CHAT_COST, change_balance
 from .tracer import (NODE_FALLBACK, NODE_FLOW, NODE_INTENT, NODE_KNOWLEDGE,
@@ -82,6 +85,17 @@ def _message_detail(message: Message) -> dict:
     return detail if isinstance(detail, dict) else {}
 
 
+def _latest_policy_state(db: Session, session_id: int) -> dict | None:
+    """只读取当前会话最近一次已提交的助手状态；坏数据按新状态处理。"""
+    message = (db.query(Message)
+               .filter(Message.session_id == session_id, Message.role == "assistant")
+               .order_by(Message.created_at.desc(), Message.id.desc()).first())
+    if not message:
+        return None
+    state = _message_detail(message).get("policy_state")
+    return state if isinstance(state, dict) else None
+
+
 def list_messages(db: Session, session_id: int) -> list[dict]:
     msgs = (db.query(Message)
             .filter(Message.session_id == session_id)
@@ -109,9 +123,12 @@ def delete_session(db: Session, session_id: int) -> bool:
     s = db.query(ChatSession).filter(ChatSession.id == session_id).first()
     if not s:
         return False
+    user_id = s.user_id
+    persona_memory_service.delete_for_session(db, session_id)
     db.query(Message).filter(Message.session_id == session_id).delete()
     db.delete(s)
     db.commit()
+    profile_service.invalidate_cache(user_id)
     return True
 
 
@@ -124,7 +141,9 @@ def _msg_detail(emotion: dict, intent: str) -> str:
 
 def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str,
              image_url: str, emotion: dict, intent: str, reply: str,
-             trace_id: str, flow: dict, action: dict | None) -> tuple[Message, Message]:
+             trace_id: str, flow: dict, action: dict | None,
+             policy_state: dict | None = None,
+             persona_id: str | None = None) -> tuple[Message, Message]:
     """准备一轮聊天的数据，调用方在组装响应后统一提交。"""
     balance = change_balance(db, uid, -CHAT_COST, "chat", f"会话 {session_id}")
     if balance is None:
@@ -149,9 +168,12 @@ def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str
         emotion_source=emotion.get("source", "rule"),
     )
     user_msg.detail = _msg_detail(emotion, intent)
+    assistant_detail = {"flow": flow, "action": action}
+    if policy_state is not None:
+        assistant_detail["policy_state"] = policy_state
     assistant_msg = Message(session_id=session_id, role="assistant", content=reply,
                             trace_id=trace_id,
-                            detail=json.dumps({"flow": flow, "action": action}, ensure_ascii=False))
+                            detail=json.dumps(assistant_detail, ensure_ascii=False))
     record = EmotionRecord(
         user_id=uid, session_id=session_id,
         emotion_type=emotion["emotion_type"],
@@ -168,6 +190,9 @@ def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str
     user_msg.emotion_record_id = record.id
     db.add_all([user_msg, assistant_msg])
     db.flush()
+    if persona_id:
+        persona_memory_service.record_from_message(
+            db, uid, persona_id, session_id, user_msg)
     return user_msg, assistant_msg
 
 
@@ -243,8 +268,12 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             history, emotion_summary, prompt_card, wiki_text = [], "", "", ""
         else:
             history, emotion_summary = emotion_service.build_memory_context(db, uid, session_id)
-            prompt_card = profile_service.build_prompt_card(db, uid)
-            wiki_text = wiki_service.build_wiki_prompt(db, uid)
+            memory_pilot = (settings.PERSONA_MEMORY_READ_ENABLED
+                            and settings.persona_enabled(persona_id, settings.PERSONA_MEMORY_PERSONAS))
+            prompt_card = profile_service.build_prompt_card(
+                db, uid, include_topics=not memory_pilot)
+            wiki_text = wiki_service.build_wiki_prompt(
+                db, uid, shared_only=memory_pilot)
         profile_text = "\n".join(x for x in (prompt_card, wiki_text) if x)
         span.output = {
             "history": [{"role": m.get("role"),
@@ -267,13 +296,32 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                                  "intent": intent}) as span:
         trajectory = dialog_flow.compute_trajectory(db, session_id,
                                                     current_emotion=emotion)
-        action = dialog_flow.pick_action(trajectory, emotion)
+        pilot = (settings.DIALOG_POLICY_ENABLED
+                 and settings.persona_enabled(persona_id, settings.DIALOG_POLICY_PERSONAS))
+        decision = None
+        next_policy_state = None
+        if pilot:
+            decision, next_policy_state = dialog_policy.decide(
+                text=content, persona_id=persona_id, intent=intent,
+                risks=emotion.get("high_risk") or (["high_risk"] if high_risk else []),
+                emotion_type=emotion.get("emotion_type"), trajectory=trajectory,
+                previous_state=_latest_policy_state(db, session_id),
+                recent_replies=trajectory["recent_replies"],
+                image_only=msg_type == "image" and not content.strip(),
+            )
+        if decision is None:
+            action = dialog_flow.pick_action(trajectory, emotion)
+        elif decision.get("action_kind") == "crisis":
+            action = dialog_flow.pick_action(trajectory, emotion)
+        else:
+            action = None
         if action and action.get("article"):
             article = dialog_flow.find_article(db, action["article"])
             if article:
                 action["article_ref"] = article
-        strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion)
-        length_text = dialog_flow.length_hint(intent)
+        strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion, decision=decision)
+        length_text = dialog_flow.length_hint(
+            intent, decision.get("behavior") if decision else None)
         span.output = {"level": trajectory["level"], "label": trajectory["label"],
                        "consecutive_neg": trajectory["consecutive_neg"],
                        "dominant_emotion": trajectory["dominant_emotion"],
@@ -285,15 +333,42 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                                         "category": action["article_ref"]["category"],
                                         "searched_by": action.get("article")}
                                        if action and action.get("article_ref") else None),
-                       "strategy_injected": strategy_text,
-                       "length_hint": length_text}
+                        "strategy_injected": strategy_text,
+                        "length_hint": length_text,
+                        "behavior": decision.get("behavior") if decision else None,
+                        "policy_reason": decision.get("reason") if decision else None}
+
+    persona_memory_events = []
+    if not high_risk and not (msg_type == "image" and not content.strip()):
+        persona_memory_events = persona_memory_service.retrieve(
+            db, uid, persona_id, content)
+    persona_memory_text = persona_memory_service.build_prompt(persona_memory_events)
+    with tracer.span(NODE_MEMORY, input_data={"scope": "persona_events",
+                                              "persona": persona_id}) as memory_span:
+        memory_span.output = {
+            "event_ids": [event["event_id"] for event in persona_memory_events],
+            "topics": [event["topic"] for event in persona_memory_events],
+            "count": len(persona_memory_events),
+        }
+    demonstration_rows = []
+    if decision is not None:
+        demonstration_rows = demonstration_service.retrieve(
+            persona_id, decision["behavior"], content, decision)
+    demonstration_text = demonstration_service.build_prompt(demonstration_rows)
+    with tracer.span(NODE_MEMORY, input_data={"scope": "persona_demonstrations",
+                                              "persona": persona_id}) as demo_span:
+        demo_span.output = {"demo_ids": [row["id"] for row in demonstration_rows],
+                            "count": len(demonstration_rows)}
 
     # 3.2) 知识库检索（轻量 RAG）：求助或连续负向时检索段落注入提示词
     with tracer.span(NODE_KNOWLEDGE,
                      input_data={"emotion": emotion["emotion_type"], "intent": intent,
                                  "level": trajectory["level"]}) as span:
-        kb = knowledge_retrieval.retrieve(db, emotion["emotion_type"], intent,
-                                          trajectory["level"])
+        if decision is not None and not decision.get("kb"):
+            kb = knowledge_retrieval.empty_result(f"决策跳过：{decision.get('reason', '')}")
+        else:
+            kb = knowledge_retrieval.retrieve(db, emotion["emotion_type"], intent,
+                                              trajectory["level"])
         span.output = {"hit": kb["hit"],
                        "queries": kb["queries"],
                        "articles": [{"id": a["id"], "title": a["title"],
@@ -305,6 +380,14 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
 
     flow = {key: trajectory[key] for key in
             ("level", "label", "consecutive_neg", "dominant_emotion")}
+    if decision is not None:
+        flow.update({
+            "behavior": decision["behavior"], "reason": decision["reason"],
+            "motion": decision["motion"], "persona_behavior": decision["persona_behavior"],
+            "allow_advice": decision["allow_advice"],
+            "allow_question": decision["allow_question"],
+            "policy_version": decision["version"],
+        })
     db.rollback()
 
     # 4) 下发 meta 事件（流式模式：让前端先展示情绪标签与行动卡片）
@@ -344,10 +427,14 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                           "persona": persona_id, "image_only": True}
         else:
             reply_options = dict(
-                history=history, profile_text=profile_text, intent=intent,
+                history=history, profile_text=profile_text,
+                intent=decision.get("effective_intent", intent) if decision else intent,
                 persona_id=persona_id, recent_replies=trajectory["recent_replies"],
                 strategy_text=strategy_text, length_text=length_text,
                 model=model, include_messages=True, knowledge_text=knowledge_prompt,
+                policy=decision, persona_memory_text=persona_memory_text,
+                demonstration_text=demonstration_text,
+                persona_memory_events=persona_memory_events,
             )
             if emit is not None:
                 events = llm_reply.generate_stream(emotion, content, **reply_options)
@@ -394,8 +481,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
     # 6) 落库：用户消息 + 助手回复 + 情绪档案
     with tracer.span(NODE_PERSIST, input_data={"session": session_id}) as persist_span:
         user_msg, assistant_msg = _persist(db, uid, session_id, content, msg_type,
-                                           image_url, emotion, intent, reply,
-                                           tracer.trace_id, flow, action)
+                                            image_url, emotion, intent, reply,
+                                            tracer.trace_id, flow, action, next_policy_state,
+                                            persona_id)
         persist_span.output = {"user_msg_id": user_msg.id, "reply_msg_id": assistant_msg.id}
 
     result = {

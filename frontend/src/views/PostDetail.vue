@@ -1,8 +1,6 @@
 <template>
   <div class="detail-page">
-    <header class="topbar">
-      <router-link to="/forum" class="back">← 返回社区</router-link>
-    </header>
+    <PageHeading title="" back-to="/forum" back-label="返回社区" />
 
     <div class="container" v-if="post">
       <article class="card article">
@@ -66,6 +64,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'

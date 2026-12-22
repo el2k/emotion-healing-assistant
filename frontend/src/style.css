@@ -1,41 +1,53 @@
-/* 全局样式：治愈系柔和风格 */
+/* 公共色彩、排版与交互基础。 */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-
 :root {
-  --primary: #7c6fd0;      /* 薰衣草紫 */
-  --primary-soft: #efeaff;
-  --accent: #f59fb0;       /* 温柔粉 */
-  --bg: #f7f5fb;
-  --card: #ffffff;
-  --text: #3a3545;
-  --text-soft: #8b869b;
-  --border: #ece7f6;
-  --radius: 16px;
-  --shadow: 0 6px 24px rgba(124, 111, 208, 0.08);
+  --primary: #286351;
+  --primary-hover: #1e5142;
+  --primary-ink: #214f41;
+  --primary-soft: #e3eee7;
+  --accent: #c8ab7b;
+  --bg: #f6f7f3;
+  --sidebar: #f5f6f2;
+  --card: #fff;
+  --surface-hover: #edf0eb;
+  --text: #20332c;
+  --text-soft: #5b6d64;
+  --border: #e1e6df;
+  --border-strong: #c8d3ca;
+  --danger: #a44848;
+  --radius: 14px;
+  --shadow: 0 2px 8px rgb(25 50 39 / .045);
 }
-
 body {
-  font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
 }
-
 a { color: var(--primary); text-decoration: none; }
-
-button { font-family: inherit; cursor: pointer; }
-
-input, textarea { font-family: inherit; }
-
-/* 通用卡片 */
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }
-
-/* 滚动条 */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-thumb { background: #dcd5ee; border-radius: 3px; }
+.ui-icon-button {
+  width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center;
+  border: 0; border-radius: 9px; background: transparent; color: var(--text-soft);
+}
+.ui-icon-button:hover:not(:disabled) { color: var(--primary-ink); background: var(--surface-hover); }
+.ui-icon-button:disabled { opacity: .45; }
+.ui-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px;
+  padding: 7px 13px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--card); color: var(--text); font-size: 13px; font-weight: 650;
+}
+.ui-button:hover:not(:disabled) { background: var(--surface-hover); }
+.ui-button.primary { background: var(--primary); border-color: var(--primary); color: white; }
+.ui-button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.ui-button:disabled { opacity: .55; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }

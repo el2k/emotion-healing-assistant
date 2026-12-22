@@ -41,6 +41,51 @@
     <template v-else-if="name === 'arrow-left'">
       <path d="M19 12H5M12 19l-7-7 7-7" />
     </template>
+    <template v-else-if="name === 'arrow-right'">
+      <path d="M5 12h14m-6-6 6 6-6 6" />
+    </template>
+    <template v-else-if="name === 'plus'">
+      <path d="M12 5v14M5 12h14" />
+    </template>
+    <template v-else-if="name === 'close'">
+      <path d="m6 6 12 12M18 6 6 18" />
+    </template>
+    <template v-else-if="name === 'menu'">
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </template>
+    <template v-else-if="name === 'leaf'">
+      <path d="M5 17C1 8 9 4 20 4c0 11-5 18-14 14m-2 3L15 10" />
+    </template>
+    <template v-else-if="name === 'book'">
+      <path d="M12 6C9 4 5 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-2-1-6-1-9 1Zm0 0v14" />
+    </template>
+    <template v-else-if="name === 'box'">
+      <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Zm0 9 8.5-4.5M12 12 3.5 7.5M12 12v9" />
+    </template>
+    <template v-else-if="name === 'chart'">
+      <path d="M3 4v16h18M8 15v-3m5 3V8m5 7v-5" />
+    </template>
+    <template v-else-if="name === 'history'">
+      <path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2" />
+    </template>
+    <template v-else-if="name === 'edit'">
+      <path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0 0-3l-.5-.5a2 2 0 0 0-3 0l-11 11L4 20Z" />
+    </template>
+    <template v-else-if="name === 'image'">
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 16-5-5L5 21" />
+    </template>
+    <template v-else-if="name === 'mic'">
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6" />
+    </template>
+    <template v-else-if="name === 'send'">
+      <path d="M12 20V4m-6 6 6-6 6 6" />
+    </template>
+    <template v-else-if="name === 'logout'">
+      <path d="M10 4H5v16h5m4-12 4 4-4 4m-5-4h9" />
+    </template>
     <template v-else>
       <circle cx="12" cy="12" r="9" />
     </template>

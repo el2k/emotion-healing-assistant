@@ -45,7 +45,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
   if (to.name !== 'login' && !auth.token) {
-    return { name: 'login' }
+    return to.name === 'chat' ? { name: 'login' } : { name: 'login', query: { next: to.fullPath } }
   }
   if (to.matched.some((r) => r.meta.admin) && auth.role !== 'admin') {
     return { name: 'chat' }

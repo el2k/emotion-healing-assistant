@@ -1,17 +1,13 @@
 <template>
   <div class="profile-page">
-    <header class="topbar">
-      <div class="tb-left">
-        <router-link to="/" class="back">← 返回聊天</router-link>
-        <span class="tb-title">我的情绪档案</span>
-      </div>
+    <PageHeading title="情绪档案">
       <div class="tb-range">
         <button v-for="r in ranges" :key="r.value"
                 :class="{ active: days === r.value }" @click="setRange(r.value)">
           {{ r.label }}
         </button>
       </div>
-    </header>
+    </PageHeading>
 
     <div class="container" v-if="loaded">
       <!-- 用户画像（长期记忆，同时注入角色） -->
@@ -231,6 +227,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import echarts from '../lib/echarts'
 import { api } from '../api'

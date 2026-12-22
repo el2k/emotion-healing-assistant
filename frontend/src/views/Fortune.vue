@@ -1,10 +1,6 @@
 ﻿<template>
   <div class="fortune-page">
-    <header class="topbar">
-      <router-link to="/" class="back">← 返回聊天</router-link>
-      <span class="tb-title">🔮 测测</span>
-      <span class="tb-sub">八字 · 紫微 · 每日运势</span>
-    </header>
+    <PageHeading title="测测" />
 
     <div class="tabs">
       <button v-for="t in tabs" :key="t.id" class="tab" :class="{ on: tab === t.id }"
@@ -368,6 +364,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../api'
 

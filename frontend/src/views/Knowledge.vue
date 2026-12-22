@@ -1,10 +1,8 @@
 <template>
   <div class="kb-page">
-    <header class="topbar">
-      <router-link to="/" class="back">← 返回聊天</router-link>
-      <span class="tb-title">📖 情绪知识库</span>
-      <router-link to="/heal" class="heal-link">🩺 心理疗愈室</router-link>
-    </header>
+    <PageHeading title="知识库">
+      <router-link to="/heal" class="heal-link">疗愈室</router-link>
+    </PageHeading>
 
     <div class="hero">
       <h2>先理解情绪，再照顾情绪</h2>
@@ -13,19 +11,19 @@
 
     <!-- 分类 + 搜索 -->
     <div class="filter-bar">
-      <div class="cats">
-        <span class="cat-chip" :class="{ active: !activeCat }" @click="setCat('')">
+      <div class="cats" role="group" aria-label="文章分类">
+        <button type="button" class="cat-chip" :aria-pressed="!activeCat" @click="setCat('')">
           全部 <i>{{ totalCount }}</i>
-        </span>
-        <span v-for="c in cats" :key="c.name" class="cat-chip"
-              :class="{ active: activeCat === c.name }" @click="setCat(c.name)">
+        </button>
+        <button v-for="c in cats" :key="c.name" type="button" class="cat-chip"
+                :aria-pressed="activeCat === c.name" @click="setCat(c.name)">
           {{ c.name }} <i>{{ c.count }}</i>
-        </span>
+        </button>
       </div>
-      <div class="search-box">
-        <span>🔍</span>
-        <input v-model="q" placeholder="搜索标题、标签、内容…" @keyup.enter="load" />
-      </div>
+      <form class="search-box" role="search" @submit.prevent="load">
+        <input v-model="q" aria-label="搜索知识库" placeholder="搜索标题、标签、内容…" />
+        <button class="ui-button" type="submit">搜索</button>
+      </form>
     </div>
 
     <!-- 文章卡片 -->
@@ -68,6 +66,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
@@ -110,20 +109,25 @@ onMounted(() => { loadCats(); load() })
 .topbar { display: flex; align-items: center; gap: 16px; padding: 14px 28px; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
 .back { font-size: 14px; }
 .tb-title { font-size: 17px; font-weight: 700; color: var(--primary); flex: 1; }
-.heal-link { font-size: 13.5px; padding: 6px 12px; border: 1px solid #f3c2cb; background: #fdeef0; color: #d9536b; border-radius: 20px; }
+.heal-link { font-size: 13px; padding: 5px 10px; border: 1px solid var(--border); background: var(--bg); border-radius: 8px; }
 
 .hero { max-width: 1100px; margin: 26px auto 0; padding: 0 20px; }
 .hero h2 { font-size: 23px; }
 .hero p { color: var(--text-soft); font-size: 13.5px; margin-top: 6px; line-height: 1.7; }
 
 .filter-bar { max-width: 1100px; margin: 18px auto 0; padding: 0 20px; display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-.cats { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
-.cat-chip { font-size: 13px; padding: 6px 13px; border-radius: 16px; background: #fff; border: 1px solid var(--border); color: var(--text-soft); cursor: pointer; transition: all .15s; }
+.cats { display: flex; flex-wrap: wrap; gap: 7px; flex: 1 1 365px; }
+.cat-chip { font-size: 13px; padding: 5px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); color: var(--text-soft); white-space: nowrap; }
 .cat-chip i { font-style: normal; font-size: 11.5px; opacity: .7; margin-left: 3px; }
-.cat-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-.cat-chip.active i { opacity: .85; }
-.search-box { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 8px 15px; min-width: 260px; }
-.search-box input { border: none; outline: none; font-size: 13.5px; background: transparent; flex: 1; }
+.cat-chip[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-ink); border-color: var(--border-strong); }
+.search-box { display: flex; align-items: stretch; gap: 5px; flex: 0 1 275px; min-width: min(100%, 245px); }
+.search-box input { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 14px; background: var(--card); flex: 1; min-width: 0; }
+@media (max-width: 620px) {
+  .filter-bar { gap: 8px; }
+  .cats, .search-box { flex-basis: 100%; min-width: 0; }
+  .search-box { order: -1; }
+  .search-box input { font-size: 16px; }
+}
 
 .grid { max-width: 1100px; margin: 18px auto 0; padding: 0 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, 1fr); } }

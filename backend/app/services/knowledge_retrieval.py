@@ -84,6 +84,11 @@ def _pick_sections(content: str, keyword: str) -> str:
     return "\n".join(out) if out else sections[0][1][:_MAX_SECTION_CHARS]
 
 
+def empty_result(reason: str) -> dict:
+    """完整空结果：决策层跳过检索时不构造查询，也不访问数据库。"""
+    return {"hit": False, "queries": [], "articles": [], "prompt": "", "reason": reason}
+
+
 def retrieve(db: Session, emotion_type: str | None, intent: str | None,
              trajectory_level: int = 0) -> dict:
     """检索入口：返回 {hit(bool), queries, articles, prompt}。

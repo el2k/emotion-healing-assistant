@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import Date, cast, func
+from sqlalchemy import Date, cast, func, literal_column
 
 from .config import settings
 from .database import engine
@@ -104,9 +104,14 @@ def _utc_offset_minutes() -> int:
 
 
 if engine.dialect.name == "postgresql":
+    # 时区渲染为 SQL 字面量（literal_column，非绑定参数）：否则 SELECT 与 GROUP BY
+    # 编译出不同参数索引（$1/$2），PG 按表达式树匹配判为不相等 → GroupingError。
+    # 单引号转义防注入（DISPLAY_TIMEZONE 来自可信配置）。
+    _TZ_LITERAL = literal_column("'" + settings.DISPLAY_TIMEZONE.replace("'", "''") + "'")
+
     def local_date(col):
-        # timezone(zone, timestamptz) → 该时区的本地 timestamp，再取 date（自动处理夏令时）
-        return cast(func.timezone(settings.DISPLAY_TIMEZONE, col), Date)
+        # timezone(zone, timestamptz) → 该时区本地 timestamp，再取 date（自动处理夏令时）
+        return cast(func.timezone(_TZ_LITERAL, col), Date)
 else:
     _OFFSET_MIN = _utc_offset_minutes()
 

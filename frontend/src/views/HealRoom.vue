@@ -1,10 +1,8 @@
 <template>
   <div class="heal-page">
-    <header class="topbar">
-      <router-link to="/" class="back">← 返回聊天</router-link>
-      <span class="tb-title">🩺 心理疗愈室</span>
-      <router-link to="/knowledge" class="kb-link">📖 知识库</router-link>
-    </header>
+    <PageHeading title="疗愈室">
+      <router-link to="/knowledge" class="kb-link">知识库</router-link>
+    </PageHeading>
 
     <!-- 重要提示 -->
     <div class="banner card">
@@ -79,6 +77,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'

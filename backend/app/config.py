@@ -122,5 +122,27 @@ class Settings:
     # --- 积分充值：true = 演示模式（确认即到账）；false = 关闭模拟支付 ---
     PAYMENT_DEMO = _bool("PAYMENT_DEMO", True)
 
+    # --- 对话工程试点：白名单外角色继续走原有策略 ---
+    DIALOG_POLICY_ENABLED = _bool("DIALOG_POLICY_ENABLED", True)
+    DIALOG_POLICY_PERSONAS = [
+        item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "yui,nuan").split(",")
+        if item.strip()
+    ]
+    PERSONA_MEMORY_READ_ENABLED = _bool("PERSONA_MEMORY_READ_ENABLED", True)
+    PERSONA_MEMORY_WRITE_ENABLED = _bool("PERSONA_MEMORY_WRITE_ENABLED", True)
+    PERSONA_MEMORY_PERSONAS = [
+        item.strip() for item in os.getenv("PERSONA_MEMORY_PERSONAS", "yui,nuan").split(",")
+        if item.strip()
+    ]
+    PERSONA_DEMO_ENABLED = _bool("PERSONA_DEMO_ENABLED", True)
+    PERSONA_DEMO_PERSONAS = [
+        item.strip() for item in os.getenv("PERSONA_DEMO_PERSONAS", "yui,nuan").split(",")
+        if item.strip()
+    ]
+
+
+    def persona_enabled(self, persona_id: str, names: list[str]) -> bool:
+        return "*" in names or persona_id in names
+
 
 settings = Settings()

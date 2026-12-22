@@ -1,0 +1,11 @@
+Cards / Hot 23 6
+Layout passed 1440
+Layout passed 390
+Art 23/23 OK
+search reset game passed
+Retry OK
+One user / two sessions 2 人在聊
+VRM vrm
+VRM switching OK
+clap OK 成了！这份好消息值得拍手。你终于走到了自己一直努力的那一步。
+page errors []

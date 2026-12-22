@@ -1,24 +1,34 @@
 <template>
   <div class="vrm-page">
-    <header class="topbar">
-      <router-link to="/" class="back">← 返回聊天</router-link>
-      <div class="tb-title">
-        <img v-if="yui.avatar" :src="yui.avatar" class="tb-ava" alt="" />
-        <span>🎀 3D 陪伴 · {{ yui.name || '柚子' }}</span>
+    <header class="vrm-header">
+      <h1>3D 陪伴</h1>
+      <div class="settings">
+        <label><input v-model="ambientMotion" type="checkbox" /> 自然小动作</label>
+        <label><input v-model="ttsOn" type="checkbox" /> 语音朗读</label>
       </div>
-      <label class="tts">
-        <input v-model="ttsOn" type="checkbox" />
-        语音朗读
-      </label>
     </header>
 
     <div class="vrm-body">
       <!-- 左：3D 舞台 -->
       <section class="stage card">
+        <div class="wardrobe" role="group" aria-label="切换 3D 形象">
+          <span>形象</span>
+          <button v-for="look in looks" :key="look.file" type="button"
+                  :aria-pressed="(modelFile || selected) === look.file" @click="chooseLook(look.file)">
+            <img v-if="look.portrait" :src="look.portrait" alt="" />
+            {{ look.name }}
+          </button>
+        </div>
+        <div v-if="failed" class="load-warning" role="status">
+          所选形象加载失败，已使用备用形象。
+          <button type="button" @click="chooseLook(selected)">重试</button>
+        </div>
         <div class="stage-canvas">
-          <VrmGirl ref="girlEl" :close-up="closeUp" @poke="onPoke" @model-ready="modelFile = $event" />
+          <VrmGirl :key="loadId" ref="girlEl" :model-files="modelFiles" :close-up="closeUp"
+                   :listening="typing" :ambient-motion="ambientMotion"
+                   @poke="onPoke" @model-ready="onModelReady" @motion-change="playing = $event" />
           <transition name="fade">
-            <div v-if="caption" class="caption">{{ caption }}</div>
+            <div v-if="caption" class="caption" role="status">{{ caption }}</div>
           </transition>
           <div v-if="modelFile" class="camera-controls" role="group" aria-label="3D 镜头">
             <button type="button" :aria-pressed="closeUp" @click="closeUp = true">近景</button>
@@ -26,37 +36,46 @@
           </div>
         </div>
         <div class="stage-actions">
-          <button v-for="a in actions" :key="a.anim" class="act-btn"
-                  @click="play(a.anim, a.text)">🫳 {{ a.label }}</button>
+          <button v-for="a in actions" :key="a.anim" class="act-btn" type="button"
+                  :class="{ playing: playing === a.anim }"
+                  :disabled="!modelFile" @click="play(a.anim, a.text)">{{ a.label }}</button>
         </div>
-        <div v-if="modelFile === 'alice-chan-uniform.vrm'" class="model-credit">
-          <a href="https://github.com/yuna0x0/AliceChan/releases/tag/v1.0.4" target="_blank" rel="noopener noreferrer">Alice Chan 制服版 · edisonlee55</a>
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+        <div v-if="modelFile && modelFile !== 'procedural'" class="model-credit">
+          <template v-if="modelFile === classic || modelFile === summer">
+            <span v-if="modelFile === summer">晴夏改编自</span>
+            <a href="https://github.com/yuna0x0/AliceChan/releases/tag/v1.0.4" target="_blank" rel="noopener noreferrer">Alice Chan 制服版 · edisonlee55</a>
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+          </template>
+          <a :href="motionCredits" target="_blank" rel="noopener noreferrer">动作素材鸣谢</a>
         </div>
       </section>
 
       <!-- 右：聊天 -->
       <section class="chat card">
+        <header class="companion">
+          <ProfileAvatar class="companion-avatar" :src="yui.avatar" :icon-size="20" />
+          <div><h2>{{ yui.name || '柚子' }}</h2><p>当前对话</p></div>
+        </header>
         <div ref="msgBox" class="msgs">
           <div v-for="m in messages" :key="m.key" class="msg" :class="m.role">
-            <img v-if="m.role === 'assistant' && yui.avatar" :src="yui.avatar" class="m-ava" alt="" />
+            <ProfileAvatar v-if="m.role === 'assistant'" :src="yui.avatar" class="m-ava" />
             <div class="bubble">
               <div class="b-text">{{ m.content }}</div>
               <div v-if="m.role === 'user' && m.emotion" class="b-emo">{{ emoIcon(m.emotion) }} {{ m.emotion }}</div>
-              <div v-if="m.action" class="action-chip" @click="doAction(m.action)">
+              <button v-if="m.action" class="action-chip" type="button" @click="doAction(m.action)">
                 {{ m.action.label }}<span v-if="m.action.article_ref"> ›</span>
-              </div>
+              </button>
             </div>
           </div>
           <div v-if="typing" class="msg assistant">
-            <img v-if="yui.avatar" :src="yui.avatar" class="m-ava" alt="" />
+            <ProfileAvatar :src="yui.avatar" class="m-ava" />
             <div class="bubble typing"><span></span><span></span><span></span></div>
           </div>
           <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="crisis" class="crisis">⚠️ {{ crisis }}</div>
           <div v-if="!messages.length && !typing" class="hello">
-            <div class="h-ava">{{ yui.emoji || '🎀' }}</div>
-            <p>呀呼～我是柚子！<br />今天想跟柚子聊点什么呢？</p>
+            <strong>今天想聊些什么？</strong>
+            <p>发一条消息，或者选个话题开始。</p>
           </div>
         </div>
 
@@ -64,28 +83,85 @@
           <button v-for="c in quick" :key="c" :disabled="typing || !sessionId" @click="send(c)">{{ c }}</button>
         </div>
 
-        <div class="input-row">
-          <input v-model="draft" placeholder="跟柚子说点什么…（回车发送）"
-                 :disabled="typing || !sessionId" @keydown.enter="sendOnEnter" />
-          <button class="send" :disabled="typing || !sessionId || !draft.trim()" @click="send()">
-            {{ typing ? '回复中…' : '发送' }}
+        <form class="input-row" @submit.prevent="send()">
+          <input v-model="draft" aria-label="给柚子的消息" placeholder="写下你想和柚子聊的内容…"
+                 :disabled="typing || !sessionId" />
+          <button class="ui-button primary" type="submit" :disabled="typing || !sessionId || !draft.trim()">
+            {{ typing ? '回复中…' : '发送' }} <AdmIcon name="send" :size="15" />
           </button>
-        </div>
+        </form>
       </section>
     </div>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import VrmGirl from '../components/VrmGirl.vue'
+import AdmIcon from '../components/AdmIcon.vue'
+import ProfileAvatar from '../components/ProfileAvatar.vue'
 import { api } from '../api'
 import { sendMessage } from '../api/chat'
 
 const girlEl = ref(null)
+const motionCredits = `${import.meta.env.BASE_URL}motions/CREDITS.txt`
 const closeUp = ref(true)
 const modelFile = ref('')
+const classic = 'alice-chan-uniform.vrm'
+const summer = 'yui-summer.vrm'
+const custom = 'avatar.vrm'
+const storageKey = 'eh_vrm_model'
+const modelsUrl = `${import.meta.env.BASE_URL}models/`
+const builtInLooks = [
+  { file: classic, name: '初遇', portrait: modelsUrl + 'classic.webp' },
+  { file: summer, name: '晴夏', portrait: modelsUrl + 'summer.webp' },
+]
+const hasCustom = ref(false)
+const looks = computed(() => hasCustom.value
+  ? [...builtInLooks, { file: custom, name: '自定义' }]
+  : builtInLooks)
+const saved = localStorage.getItem(storageKey)
+const selected = ref([classic, summer, custom].includes(saved) ? saved : '')
+const loadId = ref(0)
+const failed = computed(() => Boolean(modelFile.value && selected.value && modelFile.value !== selected.value))
+const modelFiles = computed(() => [...new Set([
+  selected.value || custom, ...builtInLooks.map(look => look.file), 'twist-sample.vrm',
+])])
+
+function chooseLook(file) {
+  if (file === selected.value && !failed.value) return
+  selected.value = file
+  if (file === modelFile.value) {
+    localStorage.setItem(storageKey, file)
+    return
+  }
+  modelFile.value = ''
+  playing.value = null
+  clearTimeout(capTimer)
+  caption.value = ''
+  loadId.value++
+}
+
+function onModelReady(file) {
+  modelFile.value = file
+  if (file === custom) hasCustom.value = true
+  if (!selected.value && [classic, summer, custom].includes(file)) selected.value = file
+  if (loadId.value && !failed.value) localStorage.setItem(storageKey, file)
+}
+
+// 用户可在部署后放入 avatar.vrm。SPA 回退的 HTML 不算模型。
+onMounted(async () => {
+  // 首次访问和已选自定义形象时，加载器会直接尝试该文件。
+  if (!selected.value || selected.value === custom) return
+  try {
+    const response = await fetch(modelsUrl + custom, { method: 'HEAD' })
+    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+      hasCustom.value = true
+    }
+  } catch { /* 自定义模型为可选资源 */ }
+})
+const playing = ref(null)
 const yui = reactive({ name: '柚子', emoji: '🎀', avatar: '' })
 const messages = ref([])
 const draft = ref('')
@@ -96,34 +172,51 @@ let sendController
 const caption = ref('')
 const crisis = ref('')
 const ttsOn = ref(true)
+const ambientMotion = ref(localStorage.getItem('eh_vrm_ambient') !== '0')
+watch(ambientMotion, value => localStorage.setItem('eh_vrm_ambient', value ? '1' : '0'))
 const msgBox = ref(null)
 let capTimer = null
 
 const actions = [
   { label: '打招呼', anim: 'wave', text: '柚子元气满满地朝你挥手：呀呼～今天也辛苦啦！' },
+  { label: '比个耶', anim: 'peace' },
+  { label: '捂嘴笑', anim: 'giggle' },
+  { label: '轻快舞步', anim: 'swayStep' },
+  { label: '伸个懒腰', anim: 'stretch' },
+  { label: '踮踮脚', anim: 'heelRock' },
   { label: '点点头', anim: 'nod', text: '柚子认真地点了点头。' },
-  { label: '开心跳', anim: 'jump', text: '柚子原地蹦了两下，马尾也跟着飞起来！' },
-  { label: '摸摸头', anim: 'pat', text: '柚子眯起眼睛蹭了蹭你的手心，好感度 +1' },
-  { label: '转个圈', anim: 'spin', text: '柚子拎着裙摆转了个圈～' },
+  { label: '拍手', anim: 'clap' },
+  { label: '开心跳', anim: 'jump', text: '柚子轻快地蹦了两下，头发也跟着晃起来！' },
+  { label: '摸摸头', anim: 'pat', text: '柚子笑着低下头，轻轻往你的手心靠了靠。' },
+  { label: '转个圈', anim: 'spin', text: '柚子转了个圈，稳稳站好。' },
 ]
 const quick = ['今天好累呀', '我有点emo了', '和你聊天真开心！', '陪我深呼吸一下']
 
 /* 情绪 → 动作 + 台词 */
 const REACT = {
-  喜悦: ['jump', '柚子开心地蹦了起来：呀呼！'],
-  期待: ['clap', '柚子搓了搓手：快说快说，柚子洗耳恭听！'],
-  感恩: ['clap', '柚子轻轻拍了拍手心，眼睛弯成了月牙。'],
-  平静: ['wave', '柚子朝你挥挥手，就这么安静陪着也很好。'],
-  悲伤: ['sad', '柚子放轻了动作，慢慢凑近你身边。'],
-  低落: ['sad', '柚子托着腮，陪你安静坐了一会儿。'],
-  孤独: ['sad', '柚子握住你的手：柚子在呢，不走。'],
-  委屈: ['anxious', '柚子皱起小眉头，替你感到不平。'],
-  焦虑: ['anxious', '柚子放缓呼吸，示意你跟它一起深呼吸。'],
-  愤怒: ['stomp', '柚子跺了跺小皮鞋：抱抱，我们慢慢说。'],
-  恐惧: ['scared', '柚子缩了缩肩膀，悄悄站到你身前。'],
-  中性: ['nod', '柚子点点头，听你说。'],
+  喜悦: ['smile', '柚子笑着点了点头。'],
+  期待: ['smile', '柚子笑了笑，等你接着说。'],
+  感恩: ['smile', '柚子轻轻笑了。'],
+  平静: ['nod'],
+  悲伤: ['sad', '柚子放轻了动作。'],
+  低落: ['sad'],
+  孤独: ['sad'],
+  委屈: ['sad'],
+  焦虑: ['nod', '柚子慢慢点了点头。'],
+  愤怒: ['nod'],
+  恐惧: ['protect'],
+  中性: ['nod'],
 }
 const HIGH = ['protect', '柚子神情认真起来，双手向前：别怕，你并不孤单——全国心理援助热线 12356，随时有人愿意听你说。']
+const BEHAVIOR_REACT = {
+  listen: ['nod', '柚子安静地点了点头。'],
+  help: ['nod'],
+  repair: ['nod', '柚子轻轻点头，按你说的事实重新理解。'],
+  switch_topic: ['smile'],
+  close: [null, '柚子收住动作，轻轻和你道别。'],
+  chat: ['smile'],
+}
+let joyfulReplies = 0
 
 const emoIcon = (e) => ({
   喜悦: '😊', 平静: '🙂', 感恩: '💗', 期待: '✨', 悲伤: '💧', 焦虑: '🌀',
@@ -154,9 +247,14 @@ function doAction(a) {
   showCaption(a.detail || '跟着柚子的节奏，慢慢来～')
 }
 
-function react(emotion, highRisk) {
-  const [anim, text] = highRisk ? HIGH : (REACT[emotion] || REACT.中性)
-  girlEl.value?.playAnim(anim)
+function react(emotion, highRisk, flow) {
+  const behavior = flow?.behavior
+  const behaviorReact = behavior === 'celebrate'
+    ? [flow?.motion === 'clap' ? 'clap' : 'smile', '柚子真心替你开心。']
+    : BEHAVIOR_REACT[behavior]
+  const [anim, text] = highRisk ? HIGH : behaviorReact
+    || (emotion === '喜悦' && joyfulReplies++ % 3 === 1 ? ['giggle'] : (REACT[emotion] || REACT.中性))
+  if (anim) girlEl.value?.playAnim(anim)
   showCaption(text)
 }
 
@@ -208,7 +306,7 @@ async function send(preset) {
       action: data.action,
     })
     const risky = Boolean(data.emotion.high_risk?.length)
-    react(data.emotion.emotion_type, risky)
+    react(data.emotion.emotion_type, risky, data.flow)
     crisis.value = risky ? '如果你现在很难受，请记得：全国心理援助热线 12356（24小时）。你不需要独自扛。' : ''
     girlEl.value?.speak(data.reply.content, ttsOn.value)
   } catch (err) {
@@ -225,12 +323,6 @@ async function send(preset) {
 
 function scrollToBottom() {
   nextTick(() => { msgBox.value?.scrollTo({ top: msgBox.value.scrollHeight, behavior: 'smooth' }) })
-}
-
-function sendOnEnter(event) {
-  if (event.isComposing || event.keyCode === 229) return
-  event.preventDefault()
-  void send()
 }
 
 onMounted(async () => {
@@ -252,106 +344,91 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.vrm-page { min-height: 100vh; background: var(--bg); }
-.topbar {
-  display: flex; align-items: center; gap: 16px; padding: 12px 24px;
-  background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+.vrm-page { min-height: 100%; background: var(--bg); padding: 22px clamp(13px, 3vw, 34px) 30px; }
+.vrm-header {
+  max-width: 1240px; min-height: 52px; margin: 0 auto 14px; display: flex;
+  align-items: center; justify-content: space-between; gap: 12px;
 }
-.back { font-size: 14px; }
-.tb-title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--primary); flex: 1; }
-.tb-ava { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-.tts { font-size: 13px; color: var(--text-soft); display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.tts input { accent-color: var(--primary); }
-
-.vrm-body {
-  display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px;
-  padding: 18px 24px 30px; max-width: 1280px; margin: 0 auto;
-  align-items: stretch;
+.vrm-header h1 { font-size: clamp(21px, 3vw, 29px); line-height: 1.2; }
+.settings { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; font-size: 12px; color: var(--text-soft); }
+.settings label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.settings input { accent-color: var(--primary); }
+.vrm-body { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 15px; }
+.stage, .chat { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.wardrobe { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 9px 12px; color: var(--text-soft); font-size: 12px; }
+.wardrobe span { margin-right: 4px; }
+.wardrobe button {
+  display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px;
+  border: 1px solid var(--border); background: var(--card); border-radius: 20px; padding: 3px 13px; min-height: 36px;
 }
-@media (max-width: 900px) { .vrm-body { grid-template-columns: 1fr; } }
-
-.stage { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.wardrobe button:has(img) { padding-left: 4px; }
+.wardrobe img { width: 28px; height: 28px; border-radius: 50%; }
+.wardrobe button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-ink); border-color: var(--primary); font-weight: 650; }
+.load-warning { font-size: 12px; padding: 0 12px 8px; color: var(--text-soft); }
+.load-warning button { border: 0; background: none; color: var(--primary-ink); text-decoration: underline; }
 .stage-canvas {
-  position: relative; height: clamp(370px, 55vh, 520px);
-  background: linear-gradient(180deg, #eef4ff 0%, #fdf0f5 70%, #fff 100%);
+  position: relative; height: clamp(340px, 53vh, 515px); overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #fbf8f1 10%, transparent 68%), linear-gradient(#e2ede4, #eff2e9);
 }
 .caption {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-  background: rgba(255, 255, 255, .92); border: 1px solid var(--border);
-  padding: 8px 16px; border-radius: 20px; font-size: 13px; color: #4a4360;
-  box-shadow: 0 6px 18px rgba(90, 70, 150, .12); max-width: 86%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  position: absolute; top: 12px; inset-inline: 10px; margin-inline: auto; width: fit-content;
+  border: 1px solid var(--border); border-radius: 12px; color: var(--text);
+  background: rgb(255 255 255 / .93); padding: 6px 11px; font-size: 12px; text-align: center; pointer-events: none;
 }
-.stage-actions { display: flex; gap: 8px; padding: 12px 14px 4px; flex-wrap: wrap; }
-.act-btn {
-  flex: 1; min-width: 76px; border: 1px solid #e6dff5; background: #fbfaff;
-  border-radius: 10px; padding: 8px 10px; font-size: 13px; transition: all .15s;
-}
-.act-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
 .camera-controls {
-  position: absolute; right: 12px; bottom: 10px; display: flex; gap: 2px;
-  padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: #fffffff0;
+  position: absolute; right: 10px; bottom: 10px; display: flex; gap: 3px;
+  border: 1px solid var(--border); background: rgb(255 255 255 / .94); border-radius: 10px; padding: 3px;
 }
-.camera-controls button {
-  border: 0; background: transparent; color: var(--text-soft); padding: 5px 9px;
-  border-radius: 8px; font-size: 12px; cursor: pointer;
-}
-.camera-controls button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary); }
-.model-credit { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 16px 12px; font-size: 12px; }
+.camera-controls button { border: 0; background: transparent; color: var(--text-soft); border-radius: 7px; padding: 4px 8px; font-size: 12px; }
+.camera-controls button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-ink); font-weight: 650; }
+.stage-actions { display: flex; gap: 6px; flex-wrap: wrap; padding: 11px 11px 7px; border-top: 1px solid var(--border); }
+.act-btn { border: 1px solid var(--border); background: var(--card); color: var(--primary-ink); border-radius: 8px; padding: 5px 9px; font-size: 12px; }
+.act-btn:is(.playing, :hover):not(:disabled) { background: var(--primary-soft); border-color: var(--border-strong); }
+.act-btn:disabled { opacity: .45; }
+.model-credit { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 12px 10px; font-size: 10px; }
 .model-credit a { color: var(--text-soft); text-decoration: underline; text-underline-offset: 2px; }
-
-.chat { display: flex; flex-direction: column; min-height: 560px; }
-.msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.chat { height: clamp(490px, 73vh, 695px); }
+.companion { display: flex; align-items: center; gap: 9px; padding: 13px; border-bottom: 1px solid var(--border); }
+.companion-avatar { width: 35px; height: 35px; border-radius: 9px; }
+.companion h2 { font-size: 14px; line-height: 1.3; }
+.companion p { color: var(--text-soft); font-size: 11px; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
 .msg { display: flex; gap: 8px; align-items: flex-start; }
 .msg.user { justify-content: flex-end; }
-.m-ava { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; margin-top: 2px; }
-.bubble {
-  max-width: 78%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.65;
-}
-.msg.assistant .bubble { background: #fff; border: 1px solid var(--border); border-top-left-radius: 4px; }
-.msg.user .bubble { background: var(--primary); color: #fff; border-top-right-radius: 4px; }
-.b-emo { font-size: 11.5px; margin-top: 5px; opacity: .85; text-align: right; }
-.action-chip {
-  display: inline-flex; align-items: center; gap: 4px; margin-top: 8px;
-  font-size: 12px; color: #5f54a3; background: #f3efff;
-  border: 1px solid #e4ddf8; padding: 5px 11px; border-radius: 16px; cursor: pointer;
-}
-.action-chip:hover { background: #e9e2ff; }
-.typing { display: flex; gap: 4px; align-items: center; padding: 14px 16px; }
-.typing span {
-  width: 7px; height: 7px; border-radius: 50%; background: #c9c0e6; animation: tp 1s infinite;
-}
+.m-ava { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: none; }
+.bubble { max-width: 86%; padding: 8px 12px; border-radius: 4px 12px 12px 12px; background: var(--bg); font-size: 14px; line-height: 1.65; }
+.msg.user .bubble { background: var(--primary-soft); border-radius: 12px 4px 12px 12px; }
+.b-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.b-emo { color: var(--text-soft); font-size: 11px; margin-top: 3px; }
+.action-chip, .chips button { border: 1px solid var(--border); border-radius: 7px; padding: 4px 7px; background: var(--card); color: var(--primary-ink); font-size: 11px; }
+.action-chip { margin-top: 7px; }
+.action-chip:hover, .chips button:hover:not(:disabled) { background: var(--primary-soft); }
+.chips button:disabled { opacity: .55; }
+.typing { display: flex; gap: 4px; padding: 14px; }
+.typing span { width: 5px; height: 5px; border-radius: 50%; background: var(--primary); animation: tp 1s infinite alternate; }
 .typing span:nth-child(2) { animation-delay: .18s; }
 .typing span:nth-child(3) { animation-delay: .36s; }
-@keyframes tp { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-4px); opacity: 1; } }
-
-.hello { text-align: center; color: var(--text-soft); padding: 30px 0; font-size: 14px; }
-.h-ava { font-size: 40px; margin-bottom: 10px; }
-
-.crisis {
-  background: #fdeef0; color: #d9536b; border: 1px solid #f3c2cb;
-  font-size: 12.5px; padding: 9px 12px; border-radius: 10px; line-height: 1.6;
-}
-
-.chips { display: flex; gap: 8px; padding: 10px 16px 0; flex-wrap: wrap; }
-.chips button {
-  border: 1px dashed #d9d0ef; background: #faf8ff; color: #6f63b8;
-  border-radius: 20px; padding: 5px 12px; font-size: 12.5px;
-}
-.chips button:hover { background: var(--primary-soft); }
-.chips button:disabled { opacity: .5; }
-
-.input-row { display: flex; gap: 10px; padding: 12px 16px 16px; }
-.input-row input {
-  flex: 1; border: 1px solid var(--border); border-radius: 12px;
-  padding: 11px 14px; font-size: 14px; outline: none; background: #fbfaff;
-}
-.input-row input:focus { border-color: var(--primary); background: #fff; }
-.send {
-  border: none; background: var(--primary); color: #fff; border-radius: 12px;
-  padding: 0 22px; font-size: 14px;
-}
-.send:disabled { opacity: .55; }
-.fade-enter-active, .fade-leave-active { transition: opacity .25s; }
+@keyframes tp { from { transform: translateY(0); opacity: .55; } to { transform: translateY(-3px); opacity: 1; } }
+.hello { padding: 18px 0; margin: auto 0; text-align: center; }
+.hello strong { font-size: 17px; }
+.hello p { color: var(--text-soft); font-size: 12px; margin-top: 4px; }
+.crisis, .msgs [role="alert"] { background: #fff1ec; color: #843b3b; border: 1px solid #edd5cb; border-radius: 8px; padding: 8px; font-size: 12px; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; padding: 8px 10px 0; border-top: 1px solid var(--border); }
+.input-row { display: flex; gap: 6px; padding: 8px 10px 11px; }
+.input-row input { min-width: 0; flex: 1; border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 9px; color: var(--text); font-size: 14px; }
+.fade-enter-active, .fade-leave-active { transition: opacity .2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+@media (max-width: 1040px) {
+  .vrm-body { grid-template-columns: minmax(0, 750px); justify-content: center; }
+  .chat { height: 510px; }
+}
+@media (max-width: 540px) {
+  .vrm-page { padding: 10px 9px 20px; }
+  .vrm-header { margin: 0 3px 6px; min-height: 45px; }
+  .settings { gap: 4px 9px; }
+  .stage-canvas { height: clamp(260px, 47vh, 370px); }
+  .vrm-body { gap: 11px; }
+  .input-row input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .typing span, .fade-enter-active, .fade-leave-active { animation: none; transition: none; } }
 </style>

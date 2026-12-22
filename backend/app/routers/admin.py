@@ -20,7 +20,7 @@ from ..models import (AgentTraceLog, ChatSession, EmotionCalibration, EmotionRec
 from .. import personas
 from ..schemas import UserUpdateIn
 from ..security import hash_password
-from ..services import emotion_service
+from ..services import emotion_service, llm_models, persona_memory_service, profile_service
 from ..observability import metrics, llm_breaker
 from ..observability.drift import drift_report
 
@@ -357,6 +357,7 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
     # 会话及其消息
     sess_ids = [r[0] for r in db.query(ChatSession.id)
                 .filter(ChatSession.user_id == user_id).all()]
+    persona_memory_service.delete_for_user(db, user_id)
     if sess_ids:
         db.query(Message).filter(Message.session_id.in_(sess_ids)).delete(
             synchronize_session=False)
@@ -394,6 +395,7 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
         synchronize_session=False)
     db.delete(user)
     db.commit()
+    profile_service.invalidate_cache(user_id)
     return {"ok": True}
 
 
@@ -937,9 +939,9 @@ def create_llm_model(data: LLMModelIn, db: Session = Depends(get_db)):
     db.flush()
     if data.is_default:
         _set_default(db, m)
+    model_pk = m.id
     db.commit()
-    db.refresh(m)
-    return {"id": m.id, "model_id": m.model_id}
+    return {"id": model_pk, "model_id": mid, **llm_models.sync_model_snapshot()}
 
 
 def _set_default(db: Session, target: LLMModel) -> None:
@@ -969,7 +971,7 @@ def update_llm_model(model_pk: int, data: LLMModelUpdateIn,
     if data.is_default:
         _set_default(db, m)
     db.commit()
-    return {"ok": True}
+    return {"ok": True, **llm_models.sync_model_snapshot()}
 
 
 @router.delete("/llm/models/{model_pk}")
@@ -981,7 +983,7 @@ def delete_llm_model(model_pk: int, db: Session = Depends(get_db)):
         raise HTTPException(400, "默认模型不能删除，请先切换默认模型")
     db.delete(m)
     db.commit()
-    return {"ok": True}
+    return {"ok": True, **llm_models.sync_model_snapshot()}
 
 
 @router.get("/llm/usage")

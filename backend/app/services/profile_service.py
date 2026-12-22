@@ -25,7 +25,7 @@ from . import emotion_service
 
 # 画像卡 TTL 缓存：每条聊天消息都要注入画像卡，全量统计不能每次重算
 _CARD_TTL_S = 60
-_CARD_CACHE: dict[tuple[int, int], tuple[float, str]] = {}
+_CARD_CACHE: dict[tuple[int, int, bool], tuple[float, str]] = {}
 _CARD_LOCK = threading.Lock()
 
 # 话题词典：命中即计数（用于画像的「最近反复提到」）
@@ -212,19 +212,16 @@ def build_portrait(db: Session, user_id: int, days: int = 90) -> dict:
     }
 
 
-def build_prompt_card(db: Session, user_id: int, days: int = 90) -> str:
-    """生成注入角色提示词的「用户画像卡」；无数据时返回空串。
-
-    画像卡统计量较大（近 90 天情绪记录 + 最近 200 条消息话题统计），而每条聊天消息
-    都要构造一次，因此加 60 秒 TTL 缓存——同一用户的连续对话不会重复全量统计。
-    """
+def build_prompt_card(db: Session, user_id: int, days: int = 90,
+                      include_topics: bool = True) -> str:
+    """生成用户画像卡；角色记忆试点可排除跨角色话题与原话校准片段。"""
     now = time.monotonic()
-    key = (user_id, days)
+    key = (user_id, days, include_topics)
     with _CARD_LOCK:
         cached = _CARD_CACHE.get(key)
         if cached and now - cached[0] < _CARD_TTL_S:
             return cached[1]
-    text = _build_prompt_card_uncached(db, user_id, days)
+    text = _build_prompt_card_uncached(db, user_id, days, include_topics)
     with _CARD_LOCK:
         if len(_CARD_CACHE) > 256:          # 防止长期运行内存无限增长
             expired = [k for k, (ts, _t) in _CARD_CACHE.items() if now - ts > _CARD_TTL_S]
@@ -236,7 +233,18 @@ def build_prompt_card(db: Session, user_id: int, days: int = 90) -> str:
     return text
 
 
-def _build_prompt_card_uncached(db: Session, user_id: int, days: int) -> str:
+def invalidate_cache(user_id: int | None = None) -> None:
+    """删除会话或账号后使用户级缓存失效，避免旧话题继续注入。"""
+    with _CARD_LOCK:
+        if user_id is None:
+            _CARD_CACHE.clear()
+        else:
+            for key in [key for key in _CARD_CACHE if key[0] == user_id]:
+                _CARD_CACHE.pop(key, None)
+
+
+def _build_prompt_card_uncached(db: Session, user_id: int, days: int,
+                                include_topics: bool = True) -> str:
     p = build_portrait(db, user_id, days)
     if not p or not p.get("basic"):
         return ""
@@ -253,16 +261,20 @@ def _build_prompt_card_uncached(db: Session, user_id: int, days: int) -> str:
             lines.append(f"- 常在{e['peak_slot']}倾诉，可自然关心作息与睡眠")
         if e["trend"]:
             lines.append(f"- {e['trend']}")
-    if p["topics"]:
+    if include_topics and p["topics"]:
         lines.append("- 最近反复提到：" + "、".join(f"{t['name']}（{t['count']}次）"
                                                   for t in p["topics"][:4]))
-    if p["calibration"]["count"]:
+    if include_topics and p["calibration"]["count"]:
         pairs = "；".join(f"「{c['text'][:10]}」原判{c['original']}→用户纠正为{c['corrected']}"
                          for c in p["calibration"]["recent"][:3])
         lines.append(f"- 校准偏好：{pairs}（说明用户的真实感受可能比字面更强烈/更平静，别照字面下判断）")
     if e["risk_count"]:
         lines.append(f"- 近 {days} 天有 {e['risk_count']} 次高强度负向记录：保持敏感，"
                      "必要时温和建议专业帮助（12356 / 就医），不说教不施压")
-    lines.append("使用方式：像朋友一样在合适时机自然提及这些细节（如「你之前说加班很多」），"
-                 "不要机械罗列，不要说「根据你的画像」这类话。")
+    if include_topics:
+        lines.append("使用方式：像朋友一样在合适时机自然提及这些细节（如「你之前说加班很多」），"
+                     "不要机械罗列，不要说「根据你的画像」这类话。")
+    else:
+        lines.append("这些是用户级情绪统计，不是当前角色的共同经历；不要据此声称用户曾与你说过某件事，"
+                     "也不要机械罗列或主动追问。")
     return "\n".join(lines)

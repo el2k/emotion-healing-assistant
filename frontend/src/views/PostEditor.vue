@@ -1,10 +1,6 @@
 <template>
   <div class="editor-page">
-    <header class="topbar">
-      <div class="tb-left">
-        <router-link to="/forum" class="back">← 返回社区</router-link>
-        <span class="tb-title">✏️ 写文章</span>
-      </div>
+    <PageHeading title="写文章" back-to="/forum" back-label="返回社区">
       <div class="tb-actions">
         <span class="save-tip" :class="{ saved: savedAt }">{{ savedAt ? '草稿已自动保存' : '自动保存草稿' }}</span>
         <button class="btn ghost" :disabled="submitting" @click="goBack">取消</button>
@@ -12,7 +8,7 @@
           {{ submitting ? '发布中…' : '发布文章' }}
         </button>
       </div>
-    </header>
+    </PageHeading>
 
     <div class="editor-body">
       <!-- 左：编辑区 -->
@@ -98,6 +94,7 @@
 </template>
 
 <script setup>
+import PageHeading from '../components/PageHeading.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'

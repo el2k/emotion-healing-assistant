@@ -1,211 +1,156 @@
 <template>
   <div class="chat-page">
-    <!-- 侧边栏 -->
-    <aside class="sidebar">
-      <div class="brand">
-        <span class="logo">☾</span>
-        <span class="title">治愈小窝</span>
-      </div>
-
-      <div class="nav-links">
-        <router-link to="/forum">🌱 社区</router-link>
-        <router-link to="/personas">🎭 角色</router-link>
-        <router-link to="/vrm">🎀 3D</router-link>
-        <router-link to="/knowledge">📖 知识</router-link>
-        <router-link to="/heal">🩺 疗愈</router-link>
-        <router-link to="/fortune">🔮 测测</router-link>
-      </div>
-
-      <button class="new-btn" :disabled="typing || sessionBusy || loadingHistory" @click="newSession">＋ 新的倾诉</button>
-
-      <div class="session-list">
-        <div
-          v-for="s in sessions"
-          :key="s.id"
-          class="session-item"
-          :class="{ active: currentId === s.id }"
-          @click="openSession(s.id)"
-        >
-          <div class="s-main">
-            <div class="s-title">
-              <img v-if="personasMap[s.persona_id]?.avatar" :src="personasMap[s.persona_id].avatar" class="s-ava" alt="" />
-              <template v-else>{{ personasMap[s.persona_id]?.emoji }}</template>
-              {{ s.title }}
-            </div>
-            <div class="s-time">{{ timeText(s.updated_at) }}</div>
-          </div>
-          <button class="s-del" title="删除对话" :disabled="typing || sessionBusy || loadingHistory" @click.stop="removeSession(s)">✕</button>
-        </div>
-        <div v-if="!sessions.length" class="empty">还没有对话，开始第一段吧</div>
-      </div>
-
-      <div class="sidebar-foot">
-        <div class="user" @click="toggleUser">
-          <div class="avatar" :class="{ 'avatar-img-wrap': isImg(auth.avatar) }">
-            <img v-if="isImg(auth.avatar)" :src="auth.avatar" class="avatar-img" alt="头像" />
-            <template v-else>{{ auth.avatar || auth.nickname?.[0] || '友' }}</template>
-          </div>
-          <div class="u-meta">
-            <div class="u-name">{{ auth.nickname }}</div>
-            <div class="u-role">{{ auth.isAdmin ? '管理员' : '倾诉者' }}</div>
-          </div>
-        </div>
-        <div v-if="userMenu" class="user-menu card">
-          <div class="um-points">
-            <span>🎁 积分 <b>{{ points.balance.toLocaleString() }}</b></span>
-            <a v-if="!points.claimed_today" @click.prevent="quickClaim">领 {{ points.daily_amount }}</a>
-            <span v-else class="claimed">今日已领 ✓</span>
-          </div>
-          <router-link to="/account">👤 个人信息</router-link>
-          <router-link to="/profile">📊 我的情绪档案</router-link>
-          <router-link v-if="auth.isAdmin" to="/admin">🛠 进入管理平台</router-link>
-          <a @click.prevent="logout">退出登录</a>
-        </div>
-      </div>
+    <aside class="desktop-history">
+      <ConversationList v-bind="historyProps" @create="newSession" @open="openSession" @remove="removeSession" />
     </aside>
+    <dialog ref="historyDialog" class="history-dialog" aria-label="会话历史" @click.self="historyDialog.close()">
+      <ConversationList v-bind="historyProps" dismissible @create="createFromHistory"
+                        @open="openFromHistory" @remove="removeSession" @close="historyDialog.close()" />
+    </dialog>
 
-    <!-- 主区 -->
     <main class="chat-main">
       <header class="chat-header">
-        <div>
+        <button class="ui-icon-button show-history" type="button" aria-label="打开会话历史" @click="historyDialog.showModal()">
+          <AdmIcon name="history" :size="20" />
+        </button>
+        <div class="chat-heading">
+          <small>{{ currentPersona?.name || '对话' }}</small>
           <div class="chat-title">
-            <span v-if="currentPersona" class="persona-chip">
-              <img v-if="currentPersona.avatar" :src="currentPersona.avatar" class="chip-ava" alt="" />
-              <template v-else>{{ currentPersona.emoji }}</template>
-              {{ currentPersona.name }}
-            </span>
-            <template v-if="editingTitle">
-              <input ref="titleInput" v-model="titleDraft" class="title-edit" maxlength="100"
-                     @keydown.enter.prevent="saveTitle" @keydown.esc="editingTitle = false"
-                     @blur="saveTitle" />
-            </template>
+            <input v-if="editingTitle" ref="titleInput" v-model="titleDraft" class="title-edit"
+                   aria-label="会话名称" maxlength="100" @keydown.enter.prevent="saveTitle"
+                   @keydown.esc="editingTitle = false" @blur="saveTitle" />
             <template v-else>
-              {{ currentSession?.title || '新的对话' }}
-              <button v-if="currentId" class="title-edit-btn" title="修改会话名称"
-                      @click="startEditTitle">✎</button>
+              <h1>{{ currentSession?.title || '新的对话' }}</h1>
+              <button v-if="currentId" class="ui-icon-button" type="button" aria-label="修改会话名称" @click="startEditTitle">
+                <AdmIcon name="edit" :size="15" />
+              </button>
             </template>
           </div>
-          <div class="chat-sub">每一次倾诉，都有人温柔回应</div>
         </div>
         <div class="header-right">
           <div v-if="lastEmotion" class="emotion-badge" :class="lastEmotion.polarity">
-            <span>{{ emotionIcon(lastEmotion.type) }}</span> {{ lastEmotion.type }}
+            {{ emotionIcon(lastEmotion.type) }} {{ lastEmotion.type }}
           </div>
-          <select v-if="llmModels.length" v-model="selectedModel" class="model-select"
-                  title="选择回复使用的 AI 模型" @change="changeModel">
-            <option v-for="m in llmModels" :key="m.id" :value="m.id">{{ m.name }}</option>
-          </select>
-          <button class="stream-toggle" :class="{ on: streaming }"
-                  :title="streaming ? '流式回复：逐字显示' : '整段回复：一次显示'"
-                  @click="toggleStreaming">
-            {{ streaming ? '⚡ 流式' : '📝 整段' }}
-          </button>
-          <router-link to="/profile" class="profile-link">情绪档案</router-link>
-          <router-link to="/account" class="profile-link">个人信息</router-link>
+          <details class="chat-options">
+            <summary class="ui-icon-button" title="对话设置" aria-label="对话设置"><AdmIcon name="sliders" :size="19" /></summary>
+            <div class="options-panel card">
+              <label v-if="llmModels.length" class="option">
+                回复模型
+                <select v-model="selectedModel" @change="changeModel">
+                  <option v-for="m in llmModels" :key="m.id" :value="m.id">{{ m.name }}</option>
+                </select>
+              </label>
+              <label class="option">
+                逐字显示回复
+                <input type="checkbox" :checked="streaming" @change="toggleStreaming" />
+              </label>
+              <div class="option points-option">
+                <span>积分 <b>{{ points.balance.toLocaleString() }}</b></span>
+                <button v-if="!points.claimed_today" class="ui-button" type="button" @click="quickClaim">领取 {{ points.daily_amount }}</button>
+                <span v-else>今日已领</span>
+              </div>
+            </div>
+          </details>
         </div>
       </header>
 
       <div ref="msgBox" class="messages">
-        <!-- 危机提示横幅（后端识别到高危信号时出现） -->
-        <div v-if="crisisBanner" class="crisis-banner">
-          <b>⚠️ 我们很担心你</b>
-          <p>{{ crisisBanner }}</p>
-          <a href="tel:12356">拨打 12356（24 小时心理援助热线）</a>
-          <button class="cb-close" @click="crisisBanner = ''">知道了</button>
-        </div>
-        <!-- 每日情绪推送卡片 -->
-        <div v-if="daily && !dailyDismissed" class="daily-card">
-          <div class="daily-head">
-            <span class="daily-title">🌤 今日情绪小结 · {{ daily.date }}</span>
-            <button class="daily-close" @click="dailyDismissed = true">✕</button>
+        <div class="conversation">
+          <div v-if="crisisBanner" class="crisis-banner" role="alert">
+            <strong>我们很担心你</strong>
+            <p>{{ crisisBanner }}</p>
+            <a href="tel:12356">拨打 12356（24 小时心理援助热线）</a>
+            <button type="button" class="ui-button" @click="crisisBanner = ''">知道了</button>
           </div>
-          <p class="daily-text">{{ daily.push_text }}</p>
-          <p class="daily-tip">💡 {{ daily.tip }}</p>
-        </div>
-
-        <div v-if="!messages.length && !daily" class="welcome">
-          <div class="w-emoji">🌿</div>
-          <p>你好呀，我是你的治愈小窝。</p>
-          <p class="w-sub">无论开心、难过还是迷茫，都可以放心说给我听。</p>
-        </div>
-
-        <div v-for="m in messages" :key="m.id" class="msg-row" :class="m.role">
-          <div class="bubble">
-            <img v-if="m.msg_type === 'image' && m.image_url" :src="m.image_url"
-                 class="b-img" alt="图片" @click="preview = m.image_url" />
-            <div v-if="m.content" class="b-text">{{ m.content }}<span v-if="m.streaming" class="cursor-inline"></span></div>
-            <div v-if="m.role === 'user' && m.emotion_type" class="b-tags">
-              <span class="tag emo clickable" title="点击校准情绪" @click="openCalibrate(m)">
-                {{ emotionIcon(m.emotion_type) }} {{ m.emotion_type }}
-                <span class="calib-edit">✎</span>
-              </span>
-              <span v-if="m.emotion_source === 'user_calibrated'" class="calib-done">已校准</span>
+          <div v-if="daily?.count && !dailyDismissed" class="daily-card">
+            <div class="daily-head">
+              <strong>今日情绪小结 <time>{{ daily.date }}</time></strong>
+              <button class="ui-icon-button" type="button" aria-label="关闭情绪小结" @click="dailyDismissed = true"><AdmIcon name="close" :size="15" /></button>
             </div>
-            <div v-if="m.action" class="action-card" @click="doAction(m.action)">
-              <div class="ac-main">
-                <b>{{ m.action.label }}</b>
-                <span v-if="m.action.detail">{{ m.action.detail }}</span>
+            <p>{{ daily.push_text }}</p>
+            <p class="daily-tip">{{ daily.tip }}</p>
+          </div>
+          <p v-if="initializing || loadingHistory" class="history-status" role="status">正在加载对话…</p>
+          <section v-else-if="!messages.length && !typing" class="welcome" aria-labelledby="welcome-heading">
+            <div class="welcome-hero">
+              <BrandMark :size="27" />
+              <h2 id="welcome-heading">{{ currentPersona?.name && currentPersona.name !== '小窝' ? `和${currentPersona.name}聊聊` : '今天感觉怎么样？' }}</h2>
+              <p>可以从今天发生的一件小事说起。</p>
+            </div>
+            <div class="starter-grid">
+              <button v-for="prompt in starters" :key="prompt.label" class="starter" type="button" @click="useStarter(prompt.text)">
+                <span class="starter-icon"><AdmIcon :name="prompt.icon" :size="18" /></span>
+                <span>{{ prompt.label }}</span>
+                <AdmIcon name="arrow-right" :size="15" class="starter-arrow" />
+              </button>
+            </div>
+          </section>
+
+          <div v-for="m in messages" :key="m.id" class="msg-row" :class="m.role">
+            <ProfileAvatar v-if="m.role === 'assistant'" class="speaker-icon" :src="currentPersona?.avatar" />
+            <div class="message-content">
+              <span class="speaker">{{ m.role === 'assistant' ? currentPersona?.name || '治愈小窝' : '你' }}</span>
+              <div class="bubble">
+                <button v-if="m.msg_type === 'image' && m.image_url" class="message-image" type="button" aria-label="预览图片" @click="preview = m.image_url">
+                  <img :src="m.image_url" alt="聊天图片" />
+                </button>
+                <div v-if="m.content" class="b-text">{{ m.content }}<span v-if="m.streaming" class="cursor-inline"></span></div>
+                <div v-if="m.role === 'user' && m.emotion_type" class="b-tags">
+                  <button class="tag" type="button" :disabled="m.id <= 0" title="校准情绪" @click="openCalibrate(m)">
+                    {{ emotionIcon(m.emotion_type) }} {{ m.emotion_type }} <AdmIcon name="edit" :size="12" />
+                  </button>
+                  <span v-if="m.emotion_source === 'user_calibrated'">已校准</span>
+                </div>
+                <button v-if="m.action" class="action-card" type="button" @click="doAction(m.action)">
+                  <span><b>{{ m.action.label }}</b><small v-if="m.action.detail">{{ m.action.detail }}</small></span>
+                  <span class="ac-go">{{ actionGo(m.action) }}</span>
+                </button>
+                <button v-if="m.role === 'assistant' && m.trace_id" class="b-trace" type="button" @click="openTrace(m.trace_id)">
+                  <AdmIcon name="layers" :size="13" /> 处理链路
+                </button>
               </div>
-              <span class="ac-go">{{ actionGo(m.action) }}</span>
             </div>
-            <div v-if="m.role === 'assistant' && m.trace_id" class="b-trace"
-                 title="查看这条回复的处理链路（模型怎么一步步回复你的）"
-                 @click="openTrace(m.trace_id)">🔬 处理链路</div>
           </div>
-        </div>
-
-        <div v-if="typing && !messages.some((m) => m.streaming)" class="msg-row assistant">
-          <div class="bubble typing"><span></span><span></span><span></span></div>
+          <p v-if="typing && !messages.some(m => m.streaming)" class="reply-status" role="status">正在回复<span aria-hidden="true">…</span></p>
         </div>
       </div>
 
       <footer class="composer">
-        <button class="icon-btn" title="发送图片" @click="pickImage" :disabled="!canSend">🖼</button>
-        <button class="icon-btn" :class="{ recording }" title="语音输入"
-                @click="toggleVoice" :disabled="typing">{{ recording ? '🔴' : '🎤' }}</button>
-        <textarea
-          v-model="draft"
-          rows="2"
-          :placeholder="recording ? '正在聆听…请说话' : '把心里话放在这里…（回车发送）'"
-          @keydown.enter.exact="sendOnEnter"
-        ></textarea>
-        <button class="send-btn" @click="send" :disabled="!canSend || !draft.trim()">
-          {{ typing ? '…' : '发送' }}
-        </button>
-        <input ref="fileInput" type="file" accept="image/*" hidden @change="onFileChange" />
+        <form class="composer-box" @submit.prevent="send">
+          <textarea ref="draftInput" v-model="draft" rows="2" aria-label="消息"
+                    :placeholder="recording ? '正在聆听…请说话' : '写下你想聊的内容…'" @keydown.enter.exact="sendOnEnter"></textarea>
+          <div class="composer-bar">
+            <button type="button" class="ui-icon-button" aria-label="发送图片" title="发送图片" :disabled="!canSend" @click="pickImage"><AdmIcon name="image" :size="19" /></button>
+            <button type="button" class="ui-icon-button" :class="{ recording }" :aria-pressed="recording"
+                    aria-label="语音输入" title="语音输入" :disabled="typing" @click="toggleVoice"><AdmIcon name="mic" :size="19" /></button>
+            <span class="composer-tip">Enter 发送 · Shift + Enter 换行</span>
+            <button type="submit" class="ui-button primary send-btn" :disabled="!canSend || !draft.trim()">
+              {{ typing ? '回复中' : '发送' }} <AdmIcon name="send" :size="16" />
+            </button>
+          </div>
+          <input ref="fileInput" type="file" accept="image/*" hidden @change="onFileChange" />
+        </form>
       </footer>
     </main>
 
-    <!-- 图片预览 -->
-    <div v-if="preview" class="img-modal" @click="preview = ''">
+    <div v-if="preview" class="img-modal" role="dialog" aria-label="图片预览" @click="preview = ''">
+      <button class="ui-icon-button" type="button" aria-label="关闭图片预览"><AdmIcon name="close" :size="22" /></button>
       <img :src="preview" alt="预览" />
     </div>
-
-    <!-- 轻提示 -->
-    <transition name="fade">
-      <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
-    </transition>
-
-    <!-- 情绪校准弹窗 -->
+    <div v-if="toastMsg" class="toast" role="status">{{ toastMsg }}</div>
     <div v-if="showCalib" class="calib-mask" @click.self="showCalib = false">
-      <div class="calib-modal card">
-        <h4>这条消息更接近哪种情绪？</h4>
-        <p class="calib-sub">
-          系统判断为「{{ calibOriginal }}」，如果不太准，点选更贴近你感受的：
-        </p>
-        <div class="calib-grid">
-          <button v-for="e in emotionTypes" :key="e"
-                  :class="{ cur: e === calibOriginal }"
-                  :disabled="calibSaving"
-                  @click="doCalibrate(e)">
-            {{ emotionIcon(e) }} {{ e }}
-          </button>
+      <section class="calib-modal card" role="dialog" aria-labelledby="calib-heading">
+        <div class="daily-head">
+          <h2 id="calib-heading">校准情绪</h2>
+          <button class="ui-icon-button" type="button" aria-label="关闭校准" @click="showCalib = false"><AdmIcon name="close" /></button>
         </div>
-        <p class="calib-note">你的校准会记录到个人档案，并让后续识别更懂你。</p>
-      </div>
+        <p>系统识别为「{{ calibOriginal }}」。哪一种更接近你的感受？</p>
+        <div class="calib-grid">
+          <button v-for="e in emotionTypes" :key="e" type="button" class="ui-button" :class="{ primary: e === calibOriginal }"
+                  :disabled="calibSaving" @click="doCalibrate(e)">{{ emotionIcon(e) }} {{ e }}</button>
+        </div>
+      </section>
     </div>
-
-    <!-- Agent 处理链路抽屉 -->
     <TraceDrawer :show="traceShow" :trace-id="traceId" @close="traceShow = false" />
   </div>
 </template>
@@ -213,13 +158,15 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
 import { api } from '../api'
 import { sendMessage, streamMessage } from '../api/chat'
 import TraceDrawer from '../components/TraceDrawer.vue'
+import AdmIcon from '../components/AdmIcon.vue'
+import BrandMark from '../components/BrandMark.vue'
+import ConversationList from '../components/ConversationList.vue'
+import ProfileAvatar from '../components/ProfileAvatar.vue'
 
 const router = useRouter()
-const auth = useAuthStore()
 
 const sessions = ref([])
 const points = ref({ balance: 0, claimed_today: false, daily_amount: 100 })
@@ -272,6 +219,9 @@ const currentSession = computed(() =>
   sessions.value.find((session) => session.id === currentId.value) || null)
 const sessionBusy = ref(false)
 const loadingHistory = ref(false)
+const initializing = ref(true)
+const historyDialog = ref(null)
+const draftInput = ref(null)
 let historyRequest = 0
 let sessionListRequest = 0
 let sendController
@@ -279,9 +229,8 @@ const messages = ref([])
 const draft = ref('')
 const typing = ref(false)
 const canSend = computed(() =>
-  !!currentId.value && !typing.value && !sessionBusy.value && !loadingHistory.value)
+  !initializing.value && !typing.value && !sessionBusy.value && !loadingHistory.value)
 const lastEmotion = ref(null)
-const userMenu = ref(false)
 const msgBox = ref(null)
 const daily = ref(null)
 const dailyDismissed = ref(false)
@@ -319,6 +268,10 @@ const calibTarget = ref(null)
 const calibOriginal = ref('')
 const calibSaving = ref(false)
 const personasMap = ref({})
+const historyProps = computed(() => ({
+  sessions: sessions.value, personas: personasMap.value, currentId: currentId.value,
+  busy: !canSend.value, loading: initializing.value,
+}))
 const currentPersona = computed(() =>
   currentSession.value ? personasMap.value[currentSession.value.persona_id] : null)
 const emotionTypes = ['喜悦', '平静', '感恩', '期待', '悲伤', '焦虑', '愤怒', '恐惧', '孤独', '委屈', '低落', '中性']
@@ -326,7 +279,17 @@ const editingTitle = ref(false)
 const titleDraft = ref('')
 const titleInput = ref(null)
 
-function isImg(v) { return !!v && (v.startsWith('/uploads/') || v.startsWith('http') || v.startsWith('data:')) }
+const starters = [
+  { icon: 'message', label: '聊聊我的一天', text: '想和你聊聊我今天发生的事。' },
+  { icon: 'heart', label: '梳理现在的情绪', text: '我有些说不清自己的感受，能陪我一起梳理吗？' },
+  { icon: 'leaf', label: '做个短暂的放松练习', text: '我想做一个简单的放松练习。' },
+  { icon: 'spark', label: '记下一件开心的小事', text: '今天有件让我开心的小事，想和你分享。' },
+]
+
+function useStarter(text) {
+  if (!draft.value.trim()) draft.value = text
+  draftInput.value?.focus()
+}
 
 function startEditTitle() {
   if (!currentSession.value) return
@@ -389,18 +352,10 @@ async function doCalibrate(type) {
   }
 }
 
-function timeText(t) {
-  if (!t) return ''
-  const d = new Date(t)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 function emotionIcon(t) {
   return ({ 喜悦: '😊', 平静: '😌', 感恩: '🥰', 期待: '✨', 悲伤: '🥺',
    焦虑: '😰', 愤怒: '😠', 恐惧: '😨', 孤独: '🫂', 委屈: '😢', 低落: '🌧️', 中性: '🌤️' })[t] || '🌤️'
 }
-
-function toggleUser() { userMenu.value = !userMenu.value }
 
 async function loadSessions() {
   const request = ++sessionListRequest
@@ -450,11 +405,21 @@ async function newSession() {
     sessions.value = [data, ...sessions.value]
     showSession(data.id)
     void refreshSessions()
+    return data.id
   } catch (error) {
     toast(error.response?.data?.detail || '创建会话失败，请重试')
   } finally {
     sessionBusy.value = false
   }
+}
+
+async function createFromHistory() {
+  if (await newSession()) historyDialog.value?.close()
+}
+
+async function openFromHistory(id) {
+  await openSession(id)
+  if (currentId.value === id) historyDialog.value?.close()
 }
 
 async function removeSession(s) {
@@ -497,7 +462,8 @@ function toggleStreaming() {
 async function send() {
   const content = draft.value.trim()
   if (!content || !canSend.value) return
-  draft.value = ''
+  if (!currentId.value && !await newSession()) return
+  if (draft.value.trim() === content) draft.value = ''
   await submitMessage(async () => ({ content, model: selectedModel.value || undefined }), content)
 }
 
@@ -571,6 +537,7 @@ async function onFileChange(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
   if (!file || !canSend.value) return
+  if (!currentId.value && !await newSession()) return
   await submitMessage(async (signal) => {
     const form = new FormData()
     form.append('file', file)
@@ -611,11 +578,6 @@ function scrollDown() {
   nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
 }
 
-function logout() {
-  auth.logout()
-  router.push('/login')
-}
-
 async function loadDaily() {
   try {
     const { data } = await api.get('/emotion/daily')
@@ -638,6 +600,8 @@ onMounted(async () => {
     if (!currentId.value && sessions.value.length) await openSession(sessions.value[0].id)
   } catch {
     toast('加载会话列表失败，请刷新重试')
+  } finally {
+    initializing.value = false
   }
 })
 onBeforeUnmount(() => {
@@ -650,214 +614,124 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.chat-page { display: flex; height: 100vh; overflow: hidden; }
-.sidebar {
-  width: 268px; flex-shrink: 0; background: #fff;
-  border-right: 1px solid var(--border);
-  display: flex; flex-direction: column; padding: 16px 12px;
-}
-.brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 14px; }
-.brand .logo { font-size: 24px; }
-.brand .title { font-weight: 700; font-size: 17px; color: var(--primary); }
-.nav-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 4px 12px; }
-.nav-links a { text-align: center; font-size: 12.5px; padding: 7px 0; border-radius: 9px; background: #faf8ff; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav-links a:hover { background: var(--primary-soft); color: var(--primary); }
-.new-btn {
-  border: 1px dashed var(--primary); background: var(--primary-soft);
-  color: var(--primary); border-radius: 10px; padding: 10px; font-size: 14px;
-  margin-bottom: 14px; transition: all .2s;
-}
-.new-btn:hover { background: var(--primary); color: #fff; }
-.session-list { flex: 1; overflow-y: auto; }
-.session-item {
-  display: flex; align-items: center; padding: 10px; border-radius: 10px;
-  margin-bottom: 4px; cursor: pointer; transition: background .15s;
-}
-.session-item:hover { background: #faf8ff; }
-.session-item:hover .s-del { opacity: 1; }
-.session-item.active { background: var(--primary-soft); }
-.s-main { flex: 1; min-width: 0; }
-.s-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
-.s-ava { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }
-.s-time { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
-.s-del {
-  opacity: 0; border: none; background: transparent; color: var(--text-soft);
-  font-size: 13px; padding: 4px 6px; border-radius: 6px; transition: all .15s;
-}
-.s-del:hover { background: #fdeef0; color: #e0556d; }
-.empty { color: var(--text-soft); font-size: 13px; text-align: center; padding: 20px 0; }
-
-.sidebar-foot { border-top: 1px solid var(--border); padding-top: 12px; position: relative; }
-.user { display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer; border-radius: 10px; }
-.user:hover { background: #faf8ff; }
-.avatar { width: 34px; height: 34px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--primary), var(--accent));
-  color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600;
-  flex: none; overflow: hidden; }
-.avatar-img-wrap { background: #f0ecff; }
-.avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.u-name { font-size: 14px; font-weight: 600; }
-.u-role { font-size: 12px; color: var(--text-soft); }
-.user-menu { position: absolute; bottom: 60px; left: 8px; right: 8px; padding: 8px; z-index: 20; }
-.user-menu a { display: block; padding: 9px; border-radius: 8px; font-size: 14px; }
-.user-menu a:hover { background: var(--primary-soft); }
-.um-points {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 9px 10px; margin-bottom: 4px; border-radius: 8px;
-  background: var(--primary-soft); font-size: 13px; color: #5f54a3;
-}
-.um-points b { font-weight: 800; color: var(--primary); }
-.um-points a { display: inline; padding: 3px 10px; font-size: 12px; background: var(--primary); color: #fff !important; border-radius: 12px; }
-.um-points .claimed { font-size: 11.5px; color: #9a8fc0; }
-
-.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chat-page { height: 100%; display: grid; grid-template-columns: 214px minmax(0, 1fr); overflow: hidden; background: var(--card); }
+.desktop-history { min-height: 0; border-right: 1px solid var(--border); background: #fbfcf9; }
+.show-history, .history-dialog { display: none; }
+.chat-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .chat-header {
-  padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between;
+  min-height: 72px; display: flex; align-items: center; gap: 12px;
+  padding: 10px clamp(16px, 3vw, 34px); border-bottom: 1px solid var(--border);
 }
-.chat-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-
-.stream-toggle { border: 1px solid #e6dff5; background: #fdfcff; color: var(--text-soft); border-radius: 14px; padding: 4px 12px; font-size: 12px; cursor: pointer; transition: all .15s; }
-.model-select { border: 1px solid #e6dff5; background: #fdfcff; color: var(--text-soft); border-radius: 14px; padding: 4px 8px; font-size: 12px; outline: none; cursor: pointer; max-width: 132px; }
-.model-select:hover { border-color: var(--primary); color: var(--primary); }
-.stream-toggle.on { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
-
-/* 流式回复光标 */
-.b-text .cursor-inline { display: inline-block; width: 2px; height: 1em; background: var(--primary); margin-left: 2px; vertical-align: text-bottom; animation: blink .8s infinite; }
-@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-.title-edit {
-  font-size: 15px; font-weight: 600; color: var(--text);
-  border: 1px solid var(--primary); border-radius: 8px;
-  padding: 4px 10px; outline: none; width: 240px;
-  background: #fff; box-shadow: 0 0 0 3px rgba(124, 92, 255, .1);
+.chat-heading { min-width: 0; flex: 1; }
+.chat-heading > small { display: block; color: var(--text-soft); font-size: 11px; }
+.chat-title { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.chat-title h1 { font-size: 16px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-title button { width: 30px; height: 28px; }
+.title-edit { max-width: 100%; width: 245px; border: 1px solid var(--border); border-radius: 7px; padding: 3px 8px; font-size: 14px; }
+.header-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.emotion-badge { font-size: 12px; font-weight: 650; background: var(--surface-hover); padding: 4px 9px; border-radius: 20px; }
+.emotion-badge.positive { color: var(--primary-ink); background: var(--primary-soft); }
+.emotion-badge.negative { color: #8f4040; background: #faeee9; }
+.chat-options { position: relative; }
+.chat-options summary { cursor: pointer; list-style: none; }
+.chat-options summary::-webkit-details-marker { display: none; }
+.options-panel { position: absolute; right: 0; top: 43px; width: 250px; padding: 9px 13px; z-index: 14; box-shadow: 0 10px 32px rgb(27 52 44 / .12); }
+.option { display: flex; min-height: 38px; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.option + .option { border-top: 1px solid var(--border); }
+.option input { accent-color: var(--primary); }
+.option select { max-width: 145px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); }
+.option button { min-height: 29px; padding: 3px 8px; }
+.points-option { color: var(--text-soft); }
+.messages { overflow-y: auto; overscroll-behavior: contain; }
+.conversation { max-width: 838px; margin: 0 auto; padding: 26px 24px 15px; }
+.history-status, .reply-status { color: var(--text-soft); font-size: 13px; padding: 18px 4px; }
+.welcome { padding-top: clamp(18px, 6.5vh, 75px); }
+.welcome-hero {
+  border-radius: 18px; padding: clamp(23px, 3.5vw, 46px);
+  background: radial-gradient(ellipse at 90% 10%, #d7e9da 0, transparent 66%), #eef3ed;
+  border: 1px solid #e5ebe2;
 }
-.title-edit-btn {
-  border: none; background: transparent; color: var(--text-soft);
-  font-size: 13px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
-  opacity: .5; transition: all .15s;
+.welcome-hero .brand-mark { --mark-size: 48px; border-radius: 14px; }
+.welcome h2 { font-size: clamp(23px, 3vw, 37px); letter-spacing: -.04em; line-height: 1.25; margin-top: 16px; font-weight: 750; }
+.welcome p { margin-top: 9px; color: var(--text-soft); font-size: 14px; }
+.starter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+.starter {
+  border: 1px solid var(--border); border-radius: 11px; min-height: 57px;
+  background: var(--card); color: var(--text); font-size: 13px; font-weight: 620;
+  padding: 8px 12px 8px 9px; display: flex; align-items: center; gap: 9px; text-align: left;
 }
-.title-edit-btn:hover { opacity: 1; background: var(--primary-soft); color: var(--primary); }
-.persona-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--accent)); padding: 2px 10px 2px 3px;
-  border-radius: 14px; margin-right: 8px; vertical-align: middle; }
-.chip-ava { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,.85); }
-.chat-sub { font-size: 12px; color: var(--text-soft); }
-.header-right { display: flex; align-items: center; gap: 12px; }
-.emotion-badge { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; }
-.emotion-badge.positive { background: #e7f7ec; color: #2f9e6b; }
-.emotion-badge.negative { background: #fdeef0; color: #e0556d; }
-.emotion-badge.neutral { background: #f0f0f6; color: #7b7890; }
-.profile-link { font-size: 13px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 20px; }
-
-.messages { flex: 1; overflow-y: auto; padding: 24px; }
-
-.daily-card {
-  background: linear-gradient(135deg, #f3eeff, #fff2f5);
-  border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
-  margin-bottom: 20px;
-}
-.crisis-banner {
-  background: #fdeef0; border: 1px solid #f3c2cb; border-radius: 14px;
-  padding: 14px 18px; margin-bottom: 20px; color: #a83b52; font-size: 13.5px;
-}
-.crisis-banner b { font-size: 14px; }
-.crisis-banner p { margin: 6px 0; line-height: 1.8; color: #8f4a5c; }
-.crisis-banner a {
-  display: inline-block; background: #d9536b; color: #fff !important;
-  padding: 7px 16px; border-radius: 18px; font-size: 13px; font-weight: 600;
-}
-.cb-close {
-  float: right; border: none; background: rgba(255,255,255,.7); color: #a85464;
-  padding: 3px 12px; border-radius: 12px; font-size: 12px; cursor: pointer;
-}
-.daily-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.daily-title { font-size: 14px; font-weight: 600; color: var(--primary); }
-.daily-close { border: none; background: transparent; color: var(--text-soft); cursor: pointer; }
-.daily-text { font-size: 14px; line-height: 1.7; }
-.daily-tip { font-size: 13px; color: var(--text-soft); margin-top: 8px; }
-
-.welcome { text-align: center; padding: 60px 0; color: var(--text-soft); }
-.welcome .w-emoji { font-size: 40px; }
-.welcome p { margin-top: 8px; }
-.welcome .w-sub { font-size: 14px; }
-
-.msg-row { display: flex; margin-bottom: 16px; }
+.starter:hover { background: var(--bg); border-color: var(--border-strong); }
+.starter-icon, .speaker-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--primary-soft); color: var(--primary-ink); }
+.starter-arrow { margin-left: auto; color: var(--text-soft); flex: none; }
+.daily-card, .crisis-banner { border: 1px solid var(--border); background: var(--bg); padding: 11px 16px; border-radius: 11px; margin-bottom: 19px; font-size: 13px; }
+.daily-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.daily-head button { width: 28px; height: 28px; }
+.daily-head time, .daily-tip { color: var(--text-soft); font-size: 12px; }
+.daily-head time { margin-left: 5px; font-weight: 400; }
+.daily-tip { margin-top: 4px; }
+.crisis-banner { color: #813b3b; background: #fff4ee; border-color: #eed3c9; }
+.crisis-banner p { margin: 5px 0 8px; }
+.crisis-banner a { color: inherit; text-decoration: underline; margin-right: 10px; }
+.msg-row { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 20px; }
 .msg-row.user { justify-content: flex-end; }
-.msg-row.assistant { justify-content: flex-start; }
-.bubble { max-width: 68%; padding: 12px 16px; border-radius: 16px; font-size: 15px; word-break: break-word; }
-.msg-row.user .bubble { background: linear-gradient(135deg, var(--primary), #9b8cf0); color: #fff; border-bottom-right-radius: 4px; }
-.msg-row.assistant .bubble { background: #fff; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-.b-trace {
-  display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; padding: 3px 10px;
-  border-radius: 10px; font-size: 11px; color: #6f63b8; background: #f6f2fc;
-  border: 1px solid #ebe3f8; cursor: pointer; user-select: none; transition: all .15s;
-}
-.b-trace:hover { background: #efe8fa; color: #453a92; }
-.b-img { max-width: 240px; border-radius: 10px; margin-bottom: 6px; cursor: zoom-in; display: block; }
-.b-text { white-space: pre-wrap; }
-.b-tags { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
-.tag.emo { font-size: 12px; opacity: .95; }
-.tag.emo.clickable { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.6); padding-bottom: 1px; }
-.tag.emo.clickable:hover { opacity: 1; }
-.calib-edit { font-size: 10px; margin-left: 3px; }
-.calib-done { font-size: 11px; background: rgba(255,255,255,.28); padding: 1px 7px; border-radius: 8px; }
-
+.speaker-icon { overflow: hidden; margin-top: 1px; }
+.message-content { min-width: 0; max-width: min(86%, 700px); }
+.speaker { display: block; color: var(--text-soft); font-size: 11px; font-weight: 650; margin: 0 4px 5px; }
+.user .speaker { text-align: right; }
+.bubble { font-size: 14px; line-height: 1.75; padding: 10px 14px; border-radius: 4px 12px 12px 12px; color: var(--text); background: #f5f7f4; }
+.user .bubble { border-radius: 12px 4px 12px 12px; background: var(--primary-soft); }
+.b-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-image { border: 0; background: transparent; display: block; max-width: 100%; cursor: zoom-in; }
+.message-image img { display: block; max-width: min(240px, 100%); max-height: 300px; border-radius: 8px; object-fit: contain; }
+.b-tags { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--text-soft); }
+.tag, .b-trace { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 7px; padding: 2px 7px; background: var(--card); color: var(--primary-ink); font-size: 11px; }
+.b-trace { margin-top: 7px; }
 .action-card {
-  margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  background: linear-gradient(135deg, #f3efff, #fdf1f5); border: 1px solid #e4ddf8;
-  border-radius: 12px; padding: 10px 14px; cursor: pointer; transition: transform .15s, box-shadow .15s;
-  max-width: 340px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  max-width: 100%; padding: 8px 10px; margin-top: 8px; text-align: left;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--primary-ink);
 }
-.action-card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(124,111,208,.16); }
-.ac-main b { display: block; font-size: 13px; color: #5f54a3; }
-.ac-main span { font-size: 12px; color: var(--text-soft); line-height: 1.6; margin-top: 2px; display: block; }
-.ac-go { font-size: 12px; color: var(--primary); flex: none; }
-
-.calib-mask { position: fixed; inset: 0; background: rgba(30,25,45,.45); display: flex;
-  align-items: center; justify-content: center; z-index: 150; padding: 20px; }
-.calib-modal { width: 460px; max-width: 100%; padding: 22px 24px; }
-.calib-modal h4 { font-size: 16px; margin-bottom: 6px; }
-.calib-sub { font-size: 13px; color: var(--text-soft); margin-bottom: 14px; }
-.calib-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.calib-grid button {
-  border: 1px solid var(--border); background: #fbfaff; border-radius: 10px;
-  padding: 10px 4px; font-size: 13px; transition: all .15s;
+.action-card small { display: block; color: var(--text-soft); }
+.ac-go { font-size: 11px; flex: none; }
+.cursor-inline { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: var(--primary); animation: blink .9s steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.composer { padding: 9px 24px max(18px, env(safe-area-inset-bottom)); }
+.composer-box { max-width: 790px; margin: 0 auto; background: var(--card); border: 1px solid var(--border-strong); border-radius: 14px; padding: 9px; box-shadow: var(--shadow); }
+.composer-box:focus-within { border-color: var(--primary); }
+.composer textarea { display: block; width: 100%; resize: none; border: 0; padding: 6px; font-size: 14px; color: var(--text); background: transparent; }
+.composer textarea:focus { outline: none; }
+.composer-bar { display: flex; align-items: center; gap: 3px; }
+.composer-tip { color: var(--text-soft); font-size: 11px; padding-left: 6px; }
+.send-btn { margin-left: auto; }
+.recording { background: #faeee9; color: var(--danger); }
+.calib-mask, .img-modal { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; background: rgb(20 37 31 / .58); padding: 16px; }
+.img-modal img { max-width: 100%; max-height: 90vh; border-radius: 10px; object-fit: contain; }
+.img-modal button { position: absolute; top: 12px; right: 12px; color: white; }
+.calib-modal { width: min(460px, 100%); padding: 18px; }
+.calib-modal h2 { font-size: 16px; }
+.calib-modal p { margin: 6px 0 12px; color: var(--text-soft); font-size: 13px; }
+.calib-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 170; width: max-content; max-width: 92vw; background: var(--text); color: white; padding: 8px 14px; border-radius: 9px; font-size: 13px; }
+@media (max-width: 1060px) {
+  .chat-page { grid-template-columns: minmax(0, 1fr); }
+  .desktop-history { display: none; }
+  .show-history { display: inline-grid; }
+  .history-dialog[open] { display: block; margin: 0; width: min(325px, 85vw); height: 100dvh; max-height: none; padding: 0; border: 0; color: var(--text); background: #fbfcf9; }
+  .history-dialog::backdrop { background: rgb(15 32 28 / .35); }
 }
-.calib-grid button:hover { background: var(--primary-soft); border-color: var(--primary); }
-.calib-grid button.cur { background: var(--primary); color: #fff; border-color: var(--primary); }
-.calib-grid button:disabled { opacity: .6; }
-.calib-note { font-size: 12px; color: var(--text-soft); margin-top: 14px; text-align: center; }
-
-.typing { display: flex; gap: 4px; padding: 14px 16px; }
-.typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--text-soft); animation: blink 1.2s infinite; }
-.typing span:nth-child(2) { animation-delay: .2s; }
-.typing span:nth-child(3) { animation-delay: .4s; }
-@keyframes blink { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
-
-.composer { display: flex; gap: 8px; padding: 14px 24px; background: #fff; border-top: 1px solid var(--border); align-items: flex-end; }
-.icon-btn {
-  width: 42px; height: 42px; flex-shrink: 0; border: 1px solid var(--border);
-  background: #fbfaff; border-radius: 12px; font-size: 18px; transition: all .15s;
+@media (max-width: 540px) {
+  .chat-header { min-height: 59px; padding: 6px 10px; gap: 6px; }
+  .conversation { padding: 15px 13px 10px; }
+  .welcome { padding-top: 7px; }
+  .starter-grid { gap: 7px; }
+  .starter { padding: 7px; font-size: 12px; gap: 6px; min-height: 48px; }
+  .starter-icon { width: 25px; height: 25px; }
+  .starter-arrow { display: none; }
+  .composer { padding: 5px 10px max(9px, env(safe-area-inset-bottom)); }
+  .composer-tip { display: none; }
+  .composer textarea { font-size: 16px; }
 }
-.icon-btn:hover { background: var(--primary-soft); }
-.icon-btn.recording { background: #fdeef0; border-color: #e0556d; animation: pulse 1s infinite; }
-@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(224,85,109,.4);} 50% { box-shadow: 0 0 0 6px rgba(224,85,109,0);} }
-.composer textarea {
-  flex: 1; resize: none; border: 1px solid var(--border); border-radius: 12px;
-  padding: 11px 13px; font-size: 15px; background: #fbfaff;
+@media (prefers-reduced-motion: reduce) {
+  .cursor-inline { animation: none; }
 }
-.composer textarea:focus { outline: none; border-color: var(--primary); }
-.send-btn { align-self: stretch; padding: 0 22px; border: none; border-radius: 12px; background: var(--primary); color: #fff; font-size: 15px; }
-.send-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-.img-modal { position: fixed; inset: 0; background: rgba(30,25,45,.8); display: flex; align-items: center; justify-content: center; z-index: 100; cursor: zoom-out; }
-.img-modal img { max-width: 90%; max-height: 90%; border-radius: 12px; }
-
-.toast {
-  position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
-  background: rgba(58,53,69,.92); color: #fff; padding: 10px 18px;
-  border-radius: 20px; font-size: 13px; z-index: 200;
-}
-.fade-enter-active, .fade-leave-active { transition: opacity .25s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

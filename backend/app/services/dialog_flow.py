@@ -132,8 +132,16 @@ def find_article(db: Session, keyword: str) -> dict | None:
     return {"id": a.id, "title": a.title, "category": a.category}
 
 
-def strategy_prompt_text(trajectory: dict, emotion: dict) -> str:
-    """生成注入 LLM 的「会话轨迹与策略」提示。"""
+def strategy_prompt_text(trajectory: dict, emotion: dict,
+                         decision: dict | None = None) -> str:
+    """生成注入 LLM 的会话提示；试点角色只服从本轮统一决定。"""
+    if decision is not None:
+        from .dialog_policy import behavior_prompt
+        lines = [behavior_prompt(decision)]
+        if trajectory.get("recent_replies"):
+            quoted = "；".join(f"「{r[:40]}」" for r in trajectory["recent_replies"])
+            lines.append(f"你最近的回复是 {quoted}，本轮不要重复相同句式与内容。")
+        return "\n".join(lines)
     if trajectory["level"] == 0:
         return ""
     lines = [f"【会话轨迹】本会话用户已连续 {trajectory['consecutive_neg']} 轮表达负向情绪"
@@ -149,12 +157,23 @@ def strategy_prompt_text(trajectory: dict, emotion: dict) -> str:
     return "\n".join(lines)
 
 
-def length_hint(intent: str) -> str:
-    """按意图控制回复长度，避免倾诉时说教。"""
+def length_hint(intent: str, behavior: str | None = None) -> str:
+    """只控制篇幅，不再夹带与决策层冲突的建议或提问要求。"""
+    if behavior:
+        return {
+            "listen": "不超过 45 字。",
+            "help": "60~90 字。",
+            "celebrate": "不超过 45 字。",
+            "chat": "不超过 60 字。",
+            "repair": "不超过 40 字。",
+            "switch_topic": "不超过 60 字。",
+            "close": "不超过 30 字。",
+            "crisis": "坚定而温暖，完整保留安全转介信息。",
+        }.get(behavior, "30~90 字。")
     return {
-        "倾诉": "回复不超过 40 字：以接住情绪为主，本轮不给建议、不说教。",
-        "求助": "回复 60~90 字：先一句共情，再给 1~2 个具体可执行的小步骤。",
-        "分享": "回复轻快简短（30 字内），真诚地为 TA 高兴。",
-        "闲聊": "回复简短自然，像朋友聊天。",
-        "危机": "回复坚定而温暖：表达关心、劝不要伤害自己、引导联系热线 12356。",
-    }.get(intent, "回复 30~90 字，温暖不说教。")
+        "倾诉": "回复不超过 40 字。",
+        "求助": "回复 60~90 字。",
+        "分享": "回复轻快简短（30 字内）。",
+        "闲聊": "回复简短自然。",
+        "危机": "完整保留关心、安全提醒与热线 12356 转介。",
+    }.get(intent, "回复 30~90 字。")

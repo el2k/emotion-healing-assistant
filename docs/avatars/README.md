@@ -1,5 +1,17 @@
 # 3D 形象交接 · 晴夏
 
+## 当前正式版本 2.1 · 2026-12-22
+
+在 [2.0 备份](candidates/yui-summer-v2.vrm) 上比较效果。2.1 重新制作了折叠领结和飘带，校正背领双白线遮挡、刘海层次和发丝高光。复核发现原马尾已有 6 个节点，原检测脚本只数了根。现已修正递归计数及 VRM 0.x 的视线检测。新资产调整了发尾权重、阻尼和刚度，接入上胸、颈、头以及双侧上臂共 5 组碰撞体。
+
+从项目根目录运行 `& .\.temp\blender-4.5.3-windows-x64\blender.exe --background --factory-startup --python-exit-code 1 --python tools/avatars/rebuild_summer_v2.py -- --atelier`，产物在 `.temp/avatars/yui-summer-v2.1.vrm`。正式 [VRM](../../frontend/public/models/yui-summer.vrm) 的 SHA-256 为 `39d2d1a5c778318209eb1f402da4306c3a4c1d8be82140d4ce12ead4b848b0fe`。本机 8000 端口返回的文件已逐字节比对。
+
+[近景](candidates/atelier-closeup.png) · [正面](candidates/atelier-full.png) · [侧面](candidates/atelier-side.png) · [背面](candidates/atelier-back.png) · [挥手](candidates/atelier-wave.png) · [拍手](candidates/atelier-clap.png)
+
+[Blender 2.1 编辑副本](candidates/summer-v2.1.blend) 经 Blender 4.5.3 重新打开，含 192 根骨骼、57 个面部形态键和 11 张打包图像。使用通用 glTF 导入，未安装 VRM 扩展，专用数据以 VRM 和生成脚本为准。脚本不会读取手工修改的场景。模型和编辑副本沿用 edisonlee55 的 Alice Chan 署名与 CC BY-SA 4.0。
+
+隔离页面加载 13,335,572 字节的 2.1，检查了正侧背、近景、挥手、拍手、跳跃、转圈、切换、草稿和刷新。静态检查 0 错误、0 警告、6 条信息，仍含闲置纹理、碰撞组和未配置碰撞的其他弹簧组。未验收语音驱动、全部姿态穿模、实体手机性能或专业美术品质。缩略图沿用既有版本。回退时将 2.0 备份复制到 `frontend/public/models/yui-summer.vrm`，重建 app 后复测。下文早期版本记录仅供追溯。
+
 **目标**　让同一份 VRM 在网页近景、全身和动作中都接近设定。验收时先看网页。当前主要差距在表情、头发分束、服装和光影，先保留现有 Vue、Three.js、three-vrm 和 VRMA。只有在同一资产能在别的查看器正常显示、项目中仍复现具体缺陷时，才针对加载、材质或动作模块排查。
 
 [返回 AI 接手入口](../../AI_HANDOFF.md) · [角色与模型许可](../../frontend/public/models/alice-chan-LICENSE.md)

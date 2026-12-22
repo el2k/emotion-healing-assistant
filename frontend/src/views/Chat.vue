@@ -74,8 +74,8 @@
           <section v-else-if="!messages.length && !typing" class="welcome" aria-labelledby="welcome-heading">
             <div class="welcome-hero">
               <BrandMark :size="27" />
-              <h2 id="welcome-heading">{{ currentPersona?.name && currentPersona.name !== '小窝' ? `和${currentPersona.name}聊聊` : '今天感觉怎么样？' }}</h2>
-              <p>可以从今天发生的一件小事说起。</p>
+              <h2 id="welcome-heading">{{ currentPersona?.name ? `和${currentPersona.name}聊聊` : '今天感觉怎么样？' }}</h2>
+              <p>{{ openingLine || '可以从今天发生的一件小事说起。' }}</p>
             </div>
             <div class="starter-grid">
               <button v-for="prompt in starters" :key="prompt.label" class="starter" type="button" @click="useStarter(prompt.text)">
@@ -274,6 +274,10 @@ const historyProps = computed(() => ({
 }))
 const currentPersona = computed(() =>
   currentSession.value ? personasMap.value[currentSession.value.persona_id] : null)
+const openingLine = computed(() => {
+  const lines = currentPersona.value?.greetings
+  return lines?.length ? lines[Number(currentSession.value.id) % lines.length] : ''
+})
 const emotionTypes = ['喜悦', '平静', '感恩', '期待', '悲伤', '焦虑', '愤怒', '恐惧', '孤独', '委屈', '低落', '中性']
 const editingTitle = ref(false)
 const titleDraft = ref('')

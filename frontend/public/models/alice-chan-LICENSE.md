@@ -20,4 +20,6 @@ The procedural candidate `docs/avatars/candidates/yui-summer-v2.vrm` and its com
 
 On 2026-12-22, after user confirmation, the formal `yui-summer.vrm` was overwritten with the v2 candidate content. The previous formal file is backed up at `docs/avatars/backups/yui-summer-formal-80c2dfa0.vrm`. Both versions remain under CC BY-SA 4.0 with the same original attribution.
 
+The 2.1 revision of `yui-summer.vrm` adjusts the ribbon, collar trim, bangs, hair shading, skin weights and collision groups. The updated model, the editing scene `docs/avatars/candidates/summer-v2.1.blend` and the atelier renders are adaptations of Alice Chan (Uniform ver.) by edisonlee55, distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The previous file is retained as `docs/avatars/candidates/yui-summer-v2.vrm`.
+
 > AI生成

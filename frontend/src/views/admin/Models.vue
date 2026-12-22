@@ -160,7 +160,7 @@
         <div class="f-row">
           <label>模型 ID</label>
           <input v-model="dialog.model_id" :disabled="dialog.isEdit"
-                 placeholder="如 qwen-plus（阿里云百炼模型名）" />
+                 placeholder="如 qwen4-max（阿里云百炼模型名）" />
         </div>
         <div class="f-row">
           <label>展示名</label>

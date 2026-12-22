@@ -22,7 +22,7 @@ from ..emotion import intent as intent_mod
 from ..models import ChatSession, EmotionRecord, Message
 from ..timeutil import utcnow
 from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
-from . import demonstration_service, role_card
+from . import demonstration_service, dialogue_engine, role_card
 from . import knowledge_retrieval
 from . import persona_memory_service
 from .healing_templates import get_reply as crisis_reply
@@ -190,7 +190,7 @@ def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str
     user_msg.emotion_record_id = record.id
     db.add_all([user_msg, assistant_msg])
     db.flush()
-    if persona_id:
+    if persona_id and not emotion.get("high_risk") and content.strip():
         persona_memory_service.record_from_message(
             db, uid, persona_id, session_id, user_msg)
     return user_msg, assistant_msg
@@ -296,25 +296,41 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                                  "intent": intent}) as span:
         trajectory = dialog_flow.compute_trajectory(db, session_id,
                                                     current_emotion=emotion)
-        pilot = (settings.DIALOG_POLICY_ENABLED
-                 and settings.persona_enabled(persona_id, settings.DIALOG_POLICY_PERSONAS))
+        use_policy = (settings.DIALOG_POLICY_ENABLED
+                      and settings.persona_enabled(persona_id, settings.DIALOG_POLICY_PERSONAS))
         decision = None
         next_policy_state = None
-        if pilot:
+        personality = frame = None
+        character_context = ""
+        if use_policy:
             previous = _latest_policy_state(db, session_id)
+            if not high_risk and content.strip():
+                personality = dialogue_engine.profile(persona_id)
+                if personality:
+                    frame = dialogue_engine.interpret(content, history, previous, emotion)
+                    if frame is None:
+                        personality = None
             decision, next_policy_state = dialog_policy.decide(
                 text=content, persona_id=persona_id, intent=intent,
                 risks=emotion.get("high_risk") or (["high_risk"] if high_risk else []),
                 emotion_type=emotion.get("emotion_type"), trajectory=trajectory,
-                previous_state=previous,
+                previous_state=previous, frame=frame,
                 dialogue_act=emotion.get("dialogue_act") if settings.ROLE_CARDS_ENABLED else None,
                 recent_replies=trajectory["recent_replies"],
                 image_only=msg_type == "image" and not content.strip(),
             )
-            role_card.plan(persona_id, content, previous, decision, next_policy_state)
-        if decision is None:
-            action = dialog_flow.pick_action(trajectory, emotion)
-        elif decision.get("action_kind") == "crisis":
+            role_card.plan(persona_id, content, previous, decision, next_policy_state,
+                           profile=personality, frame=frame)
+            if personality and decision.get("card"):
+                character_context = dialogue_engine.enrich(
+                    personality, frame, content, previous or {}, next_policy_state, decision, history)
+        # 保留原有连续低落时的可选资源卡。拒绝建议、要求安静或换话题时不推送。
+        offer_resource = (decision is not None and persona_id not in dialog_policy.PILOT_PERSONAS
+                          and decision["behavior"] in ("listen", "help")
+                          and next_policy_state.get("advice_preference") != "declined"
+                          and next_policy_state.get("question_preference") != "declined"
+                          and decision.get("card", {}).get("move") != "quiet")
+        if decision is None or decision.get("action_kind") == "crisis" or offer_resource:
             action = dialog_flow.pick_action(trajectory, emotion)
         else:
             action = None
@@ -324,6 +340,8 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 action["article_ref"] = article
         strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion, decision=decision)
         if decision and decision.get("card"):
+            if character_context:
+                strategy_text += "\n" + character_context
             strategy_text += "\n" + role_card.direction(decision["card"], trajectory["recent_replies"])
         length_text = dialog_flow.length_hint(
             intent, decision.get("behavior") if decision else None)
@@ -362,6 +380,12 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         demonstration_rows = demonstration_service.retrieve(
             persona_id, decision["behavior"], content, decision)
         if decision.get("card"):
+            if (personality and settings.PERSONA_DEMO_ENABLED
+                    and settings.persona_enabled(persona_id, settings.PERSONA_DEMO_PERSONAS)):
+                if decision["card"]["masked"] or decision["card"]["move"] in ("space", "quiet"):
+                    demonstration_rows = []
+                elif not demonstration_rows:
+                    demonstration_rows = dialogue_engine.situation_examples(personality, decision, content)
             demonstration_rows = role_card.select_demo(
                 demonstration_rows, decision["card"], previous, next_policy_state)
     demonstration_text = demonstration_service.build_prompt(demonstration_rows)
@@ -401,6 +425,11 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         if decision.get("card"):
             flow["role_move"] = decision["card"]["move"]
             flow["card_version"] = decision["card"]["version"]
+            if decision["card"].get("engine"):
+                flow["engine_version"] = 3
+                flow["relationship"] = decision["card"]["stage"]
+                flow["event_subject"] = decision["card"]["subject"]
+                flow["possible_irony"] = decision["card"]["masked"]
     db.rollback()
 
     # 4) 下发 meta 事件（流式模式：让前端先展示情绪标签与行动卡片）

@@ -17,10 +17,10 @@ def _token(client, phone):
     return response.json()["token"]
 
 
-def test_acceptance_pilot_whitelist_is_restored():
-    assert settings.DIALOG_POLICY_PERSONAS == ["yui", "nuan"]
+def test_all_cards_keep_memory_scope_limited():
+    assert settings.DIALOG_POLICY_PERSONAS == ["*"]
     assert settings.PERSONA_MEMORY_PERSONAS == ["yui", "nuan"]
-    assert settings.PERSONA_DEMO_PERSONAS == ["yui", "nuan"]
+    assert settings.PERSONA_DEMO_PERSONAS == ["*"]
 
 
 def test_acceptance_hinata_keeps_original_third_turn_card(client):

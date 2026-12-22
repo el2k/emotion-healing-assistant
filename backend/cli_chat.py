@@ -6,7 +6,7 @@
     python cli_chat.py -p nuan                       # 与小窝聊天（默认角色）
     python cli_chat.py -p 迷雾魅魔                    # 支持中文名（模糊匹配）
     python cli_chat.py -p succubus --once "你好呀"     # 单轮模式（适合脚本/测试）
-    python cli_chat.py -p nuan --model qwen-flash     # 临时指定模型
+    python cli_chat.py -p nuan --model qwen4-35b-a3b  # 临时指定模型
     python cli_chat.py --phone 13900000000 --password 123456 -p 林静之
 
 运行方式（两种都可以）：
@@ -279,7 +279,7 @@ def main():
                         help="后端地址，默认 http://127.0.0.1:8000")
     parser.add_argument("--phone", default="13900000000", help="登录手机号（默认演示账号）")
     parser.add_argument("--password", default="123456", help="登录密码")
-    parser.add_argument("--model", default=None, help="临时指定模型（如 qwen-flash / qwen-plus）")
+    parser.add_argument("--model", default=None, help="临时指定模型（如 qwen4-35b-a3b / qwen4-max）")
     parser.add_argument("--no-stream", action="store_true", help="关闭流式逐字输出")
     parser.add_argument("--no-color", action="store_true", help="关闭颜色（适合重定向/日志）")
     args = parser.parse_args()

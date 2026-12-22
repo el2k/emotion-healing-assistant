@@ -51,6 +51,8 @@ def merge(rule_result: dict, llm_result: dict | None) -> dict:
     if isinstance(suggestion, str) and suggestion.strip():
         merged["suggestion"] = suggestion
     merged["source"] = "llm"
+    if isinstance(llm_result.get("semantic"), dict):
+        merged["semantic"] = llm_result["semantic"]
     act = llm_result.get("dialogue_act")
     if isinstance(act, str) and act in {"listen", "repair", "close", "celebrate", "chat", "help"}:
         merged["dialogue_act"] = act

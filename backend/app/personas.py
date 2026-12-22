@@ -7,7 +7,7 @@
 - 解析失败自动回退内置默认，服务永不中断；
 - 每次修改前自动备份到 prompts/history/，支持一键恢复。
 
-角色卡字段：性格 personality / 说话风格 speech / 口头禅 catchphrases / 在意 cares
+角色卡字段包括关系、场景、边界、观察视角、节奏和示范。catchphrases 仅用于冷却。
 驱动大模型真实扮演；voice 专属语料供未接大模型时降级使用。
 说明：动漫/游戏角色均为**同人演绎**，使用原创人设描述与说话风格，不复制官方台词。
 所有角色健康向；危机干预优先于角色设定。
@@ -495,12 +495,15 @@ PERSONAS: list[dict] = []
 _BY_ID: dict[str, dict] = {}
 
 # 可被管理后台编辑的字段（id/category/work/heal_target/model_3d 为技术字段，不可改）
+_CARD_FIELDS = ("relationship", "scenario", "boundary")
+_CARD_LISTS = ("rhythm", "greetings", "examples")
+LISTEN_MOVES = {"notice", "side", "reflect", "connect", "space"}
 EDITABLE_FIELDS = ("name", "emoji", "tag", "desc", "color",
-                   "personality", "speech", "catchphrases", "cares", "voice")
+                   "personality", "speech", "catchphrases", "cares", "voice") + _CARD_FIELDS + _CARD_LISTS
 
 _SINGLE_FIELDS = ("id", "emoji", "work", "category", "tag", "desc", "color",
-                  "personality", "speech", "cares")
-_LIST_FIELDS = ("catchphrases", "voice.pos", "voice.neg", "voice.neu")
+                  "personality", "speech", "cares") + _CARD_FIELDS
+_LIST_FIELDS = ("catchphrases", "voice.pos", "voice.neg", "voice.neu") + _CARD_LISTS
 
 _MD_HEADER = (
     "<!-- 角色提示词库（数据与代码分离 · 管理后台「提示词管理」页可在线编辑本文件）\n"
@@ -518,22 +521,7 @@ def _get_list(p: dict, dotted: str) -> list[str]:
 
 def dump_markdown(items: list[dict]) -> str:
     """角色池 → Markdown 文本（round-trip 序列化）。"""
-    lines: list[str] = [_MD_HEADER]
-    for p in items:
-        lines.append(f"\n## {p['name']}\n")
-        lines.append(f"- id: {p['id']}")
-        for f in ("emoji", "work", "category", "tag", "desc", "color",
-                  "personality", "speech", "cares"):
-            lines.append(f"- {f}: {p.get(f, '')}")
-        if p.get("heal_target"):
-            lines.append(f"- heal_target: {p['heal_target']}")
-        if p.get("model_3d"):
-            lines.append("- model_3d: true")
-        for f in _LIST_FIELDS:
-            lines.append(f"- {f}:")
-            for it in _get_list(p, f):
-                lines.append(f"  - {it}")
-    return "\n".join(lines) + "\n"
+    return _MD_HEADER + "\n" + "\n".join(dump_persona_markdown(p) for p in items)
 
 
 def parse_markdown(text: str) -> list[dict]:
@@ -567,6 +555,10 @@ def parse_markdown(text: str) -> list[dict]:
             key = key.strip()
             if not sep:
                 raise ValueError(f"第 {lineno} 行：应为「- 字段: 值」或「- 字段:」+ 子列表")
+            if key not in (*_SINGLE_FIELDS, *_LIST_FIELDS, "heal_target", "model_3d"):
+                raise ValueError(f"第 {lineno} 行：未知字段 {key}")
+            if key in cur:
+                raise ValueError(f"第 {lineno} 行：重复字段 {key}，请检查是否遗漏角色标题（不能删除现有角色）")
             if val.strip() == "":
                 cur[key] = []
                 field = key
@@ -602,6 +594,29 @@ def _as_list(v) -> list[str]:
     return [str(v).strip()]
 
 
+def _validate_card(p: dict) -> None:
+    if not any(k in p for k in _CARD_FIELDS + _CARD_LISTS):
+        return  # 完整的旧版卡仍可恢复
+    for key in _CARD_FIELDS:
+        if not 1 <= len(p.get(key, "")) <= 240:
+            raise ValueError(f"{key} 需填写 1 到 240 字")
+    for key in _CARD_LISTS:
+        lines = p.get(key, [])
+        if not 2 <= len(lines) <= 8 or len(set(lines)) != len(lines):
+            raise ValueError(f"{key} 需要 2 到 8 条不重复的内容")
+        if any(not 1 <= len(line) <= 240 for line in lines):
+            raise ValueError(f"{key} 每条需填写 1 到 240 字")
+    if p["rhythm"][0] == "connect":
+        raise ValueError("首轮没有前文，不能从联系前文开始")
+    if not set(p["rhythm"]) <= LISTEN_MOVES:
+        raise ValueError("rhythm 仅支持 notice、side、reflect、connect、space")
+    for pair in p["examples"]:
+        if pair.count("｜") != 1 or not all(part.strip() for part in pair.split("｜")):
+            raise ValueError("示范格式应为 用户原话｜角色回应")
+    if any(not p["voice"][key] for key in ("pos", "neg", "neu")):
+        raise ValueError("新版角色卡三类离线回复都需要填写")
+
+
 def _normalize(raw: dict) -> dict:
     """原始解析结果 → 规范角色卡（校验必填项；对误写的值做类型容错）。"""
     pid = _as_text(raw.get("id")).strip()
@@ -628,6 +643,10 @@ def _normalize(raw: dict) -> dict:
         "catchphrases": catchphrases,
         "voice": voice,
     }
+    for key in _CARD_FIELDS + _CARD_LISTS:
+        if key in raw:
+            p[key] = _as_list(raw[key]) if key in _CARD_LISTS else _as_text(raw[key]).strip()
+    _validate_card(p)
     heal_target = _as_text(raw.get("heal_target")).strip()
     if heal_target:
         p["heal_target"] = heal_target
@@ -655,8 +674,8 @@ def _reload(items: list[dict]) -> None:
     for p in items:
         p["avatar"] = f"/uploads/personas/{p['id']}.jpg"
     PERSONAS[:] = items
-    _BY_ID.clear()
-    _BY_ID.update({p["id"]: p for p in items})
+    global _BY_ID
+    _BY_ID = {p["id"]: p for p in items}
 
 
 def _write_file_atomic(text: str) -> None:
@@ -694,11 +713,13 @@ def _load_at_startup() -> str:
         try:
             items = [_normalize(r) for r in parse_markdown(
                 PROMPTS_FILE.read_text(encoding="utf-8"))]
-            _validate_items(items, set())
+            _validate_items(items, {p["id"] for p in DEFAULT_PERSONAS})
             _reload(items)
             return "file"
         except Exception as e:
-            print(f"[personas] prompts/personas.md 解析失败，回退内置默认：{e}")
+            print(f"[personas] prompts/personas.md 解析失败，保留原文件并回退内置默认：{e}")
+            _reload(deepcopy(DEFAULT_PERSONAS))
+            return "fallback"
     text = dump_markdown(DEFAULT_PERSONAS)
     try:
         _write_file_atomic(text)
@@ -723,35 +744,45 @@ def _apply_patch(p: dict, patch: dict) -> dict:
             for key, lines in v.items():
                 if key not in ("pos", "neg", "neu") or not isinstance(lines, list):
                     raise ValueError(f"voice.{key} 应为字符串列表")
-                merged[key] = [str(x).strip() for x in lines if str(x).strip()][:4]
+                merged[key] = [str(x).strip() for x in lines if str(x).strip()]
             q["voice"] = merged
-        elif k == "catchphrases":
+        elif k in _CARD_LISTS or k == "catchphrases":
             if not isinstance(v, list):
-                raise ValueError("catchphrases 应为字符串列表")
-            q[k] = [str(x).strip() for x in v if str(x).strip()][:8]
+                raise ValueError(f"{k} 应为字符串列表")
+            q[k] = [str(x).strip() for x in v if str(x).strip()]
             if not q[k]:
-                raise ValueError("至少保留一条口头禅")
+                raise ValueError(f"{k} 不能为空")
         else:
             v = str(v).strip()
             if not v and k in ("name", "personality", "speech", "cares", "desc"):
                 raise ValueError(f"{k} 不能为空")
-            q[k] = v[:500]
+            if len(v) > 500:
+                raise ValueError(f"{k} 最多 500 字")
+            q[k] = v
     if not any(q["voice"].values()):
         raise ValueError("至少保留一条 voice 兜底语料（LLM 故障时的角色降级语料）")
+    _validate_card(q)
+    values = [x for x in q.values() if isinstance(x, str)]
+    values.extend(line for f in _LIST_FIELDS for line in _get_list(q, f))
+    if any(len(v.splitlines()) > 1 for v in values):
+        raise ValueError("字段内容不能跨行")
     return q
 
 
 def dump_persona_markdown(p: dict) -> str:
     """单个角色卡 → Markdown 源码块（供管理后台单角色编辑器）。"""
     lines = [f"## {p['name']}", "", f"- id: {p['id']}"]
-    for f in ("emoji", "work", "category", "tag", "desc", "color",
-              "personality", "speech", "cares"):
+    for f in _SINGLE_FIELDS[1:]:
+        if f in _CARD_FIELDS and f not in p:
+            continue
         lines.append(f"- {f}: {p.get(f, '')}")
     if p.get("heal_target"):
         lines.append(f"- heal_target: {p['heal_target']}")
     if p.get("model_3d"):
         lines.append("- model_3d: true")
     for f in _LIST_FIELDS:
+        if f in _CARD_LISTS and f not in p:
+            continue
         lines.append(f"- {f}:")
         for it in _get_list(p, f):
             lines.append(f"  - {it}")
@@ -772,8 +803,7 @@ def get_persona_markdown(pid: str) -> dict:
     }
 
 
-def update_persona_markdown(pid: str, text: str) -> dict:
-    """按单角色 Markdown 保存：解析→校验（id/技术字段不可变）→备份→写盘→热重载。"""
+def _parse_persona(pid: str, text: str) -> dict:
     raw_items = parse_markdown(text)
     if len(raw_items) != 1:
         raise ValueError("单角色编辑器只应包含一个角色块（以「## 角色名」开头）")
@@ -786,7 +816,19 @@ def update_persona_markdown(pid: str, text: str) -> dict:
     for k in ("category", "work", "heal_target", "model_3d"):
         if new_p.get(k) != old.get(k):
             raise ValueError(f"技术字段 {k} 不可修改（如需调整请编辑 personas.md 全文件）")
+    if old.get("rhythm") and not new_p.get("rhythm"):
+        raise ValueError("不能通过单卡编辑移除全部新版字段，请使用历史版本恢复")
+    return new_p
+
+
+def preview_persona_markdown(pid: str, text: str) -> dict:
+    p = _parse_persona(pid, text)
+    return {"system_prompt": _compose(p)}
+
+
+def update_persona_markdown(pid: str, text: str) -> dict:
     with _LOCK:
+        new_p = _parse_persona(pid, text)
         items = deepcopy(list(PERSONAS))
         idx = next(i for i, q in enumerate(items) if q["id"] == pid)
         items[idx] = new_p
@@ -888,6 +930,7 @@ def list_personas() -> list[dict]:
         d = {k: p[k] for k in keys}
         d["model_3d"] = bool(p.get("model_3d"))     # 是否提供 3D 互动页
         d["heal_target"] = p.get("heal_target", "")  # 疗愈室：对应疾病方向
+        d["greetings"] = list(p.get("greetings", []))
         out.append(d)
     return out
 
@@ -926,11 +969,18 @@ def _compose(p: dict) -> str:
         f"你现在扮演『{p['name']}』，来自「{p['work']}」（同人演绎，不要自称官方或真实人物）。\n"
         f"【性格】{p['personality']}\n"
         f"【说话风格】{p['speech']}\n"
-        f"【口头禅/语气】{'、'.join(p['catchphrases'])}\n"
         f"【你在意的事】{p['cares']}\n"
-        f"【简介】{p['desc']}\n"
-        "要求：全程用该角色第一人称、贴合其性格与说话风格回应，始终在角色内，不要跳出角色介绍自己是 AI。"
-        "回复 30~90 字，以情绪陪伴为主，温暖、不说教、不评判。"
+    )
+    if p.get("relationship"):
+        card += (
+            f"【关系距离】{p['relationship']}\n"
+            f"【虚构场景】{p['scenario']} 仅作气氛参考，不视为用户经历，日常聊天无需复述。\n"
+            f"【分寸】{p['boundary']}\n"
+        )
+    card += (
+        "用第一人称回应本轮的新细节，分清我、你和第三人的遭遇。不猜测动机，不替人定性。"
+        "用户的明确意愿和本轮行为优先。一句话就够时别补满，不套用固定开头、咨询话术和句尾提问。少用“这份…是真的”“值得被看见”。"
+        "不声称看见用户、能在现实中行动或拥有未提供的记忆。被问及身份时如实说明是 AI 角色。\n"
     )
     prompt = card + _GLOBAL_GUARD
     if p.get("category") == "心理疗愈室":

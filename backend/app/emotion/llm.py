@@ -3,6 +3,7 @@
 import json
 
 from ..services import llm_client
+from ..config import settings
 
 _SYSTEM_PROMPT = (
     "你是一个温柔的中文情绪分析师。分析用户说的话，只输出 JSON，不要任何解释。"
@@ -15,6 +16,13 @@ _SYSTEM_PROMPT = (
     "本人主动请求解决具体问题用 help，不确定用 unknown。不要把引述当请求。"
     "情绪类别从以下选：喜悦、平静、感恩、期待、悲伤、焦虑、愤怒、恐惧、孤独、委屈、低落、中性。"
     "若用户出现轻生/自伤/绝望倾向，high_risk 必须为 true。"
+)
+
+
+_SEMANTIC = (
+    '补充同一 JSON 内的 semantic 字段，结构为 {"subject":{"kind":"self|other|mixed|quoted|fictional|unknown"},'
+    '"rhetorical_flags":[]}。kind 只选一种，表示事件经历者，反讽填 ["sarcasm"]，苦笑填 ["forced_positive"]，'
+    '没有明确证据则留空。不输出解释。'
 )
 
 
@@ -48,7 +56,7 @@ async def analyze(user_message: str, model: str | None = None) -> dict | None:
     if not llm_client.configured():
         return None
     content, usage = await llm_client.chat(
-        [{"role": "system", "content": _SYSTEM_PROMPT},
+        [{"role": "system", "content": _SYSTEM_PROMPT + (_SEMANTIC if settings.DIALOGUE_ENGINE_V3 else "")},
          {"role": "user", "content": user_message}],
         scene="analyze", model=model, temperature=0.2)
     if content is None:
@@ -60,6 +68,7 @@ async def analyze(user_message: str, model: str | None = None) -> dict | None:
     risk = data.get("high_risk")
     return {
         "emotion_type": data["emotion_type"],
+        "semantic": data.get("semantic"),
         "dialogue_act": data.get("dialogue_act"),
         "score": data.get("score", data.get("confidence")),
         "heal_score": data.get("heal_score"),

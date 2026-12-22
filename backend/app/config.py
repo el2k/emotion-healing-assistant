@@ -122,11 +122,12 @@ class Settings:
     # --- 积分充值：true = 演示模式（确认即到账）；false = 关闭模拟支付 ---
     PAYMENT_DEMO = _bool("PAYMENT_DEMO", True)
 
-    # --- 对话工程试点：白名单外角色继续走原有策略 ---
+    # --- 全角色行为与示范可单独收窄范围，跨会话记忆仍只开放试点 ---
     DIALOG_POLICY_ENABLED = _bool("DIALOG_POLICY_ENABLED", True)
+    DIALOGUE_ENGINE_V3 = _bool("DIALOGUE_ENGINE_V3", True)
     ROLE_CARDS_ENABLED = _bool("ROLE_CARDS_ENABLED", True)
     DIALOG_POLICY_PERSONAS = [
-        item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "yui,nuan").split(",")
+        item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "*").split(",")
         if item.strip()
     ]
     PERSONA_MEMORY_READ_ENABLED = _bool("PERSONA_MEMORY_READ_ENABLED", True)
@@ -137,7 +138,7 @@ class Settings:
     ]
     PERSONA_DEMO_ENABLED = _bool("PERSONA_DEMO_ENABLED", True)
     PERSONA_DEMO_PERSONAS = [
-        item.strip() for item in os.getenv("PERSONA_DEMO_PERSONAS", "yui,nuan").split(",")
+        item.strip() for item in os.getenv("PERSONA_DEMO_PERSONAS", "*").split(",")
         if item.strip()
     ]
 

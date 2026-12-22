@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""试点角色的共享对话决策。
+"""角色的共享对话决策。
 
 只根据已提交状态、当前用户原话和上游识别结果做本地规则判断，不调用模型。
 高风险与纯图片先于角色策略；其余角色是否启用由管线白名单决定。
@@ -45,7 +45,7 @@ _ADVICE_DECLINE = (
     r"不要.{0,5}建议", r"不想听建议", r"不想.{0,3}建议", r"别.{0,3}支招",
     r"不要.{0,3}支招", r"不想知道怎么办", r"不想.{0,6}怎么办", r"不需要.{0,6}办法",
     r"不用.{0,6}办法", r"只想.{0,4}吐槽", r"就想.{0,4}吐槽", r"只想说说",
-    r"只想静一静", r"(?<!不)想静一静", r"(?<!不)想安静", r"想一个人待着",
+    r"(?:^|[，。！,!\s]|我)(?:现在|今天|有点)?(?:不太想|不想|不愿意)说话", r"不用回我", r"只想静一静", r"(?<!不)想静一静", r"(?<!不)想安静", r"想一个人待着",
     r"(?<!不)想静静", r"别说话", r"不用说话", r"让我静一静",
     r"先听我说", r"听我说就好", r"听我说", r"算了",
 )
@@ -146,7 +146,7 @@ def _recent_question_streak(recent_replies: list[str]) -> int:
 def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
            emotion_type: str | None, trajectory: dict | None,
            previous_state: dict | None = None, recent_replies: list[str] | None = None,
-           image_only: bool = False, dialogue_act: str | None = None) -> tuple[dict, dict]:
+           image_only: bool = False, dialogue_act: str | None = None, frame=None) -> tuple[dict, dict]:
     """返回 ``(decision, next_state)``；两者均可直接 JSON 序列化。"""
     text = text or ""
     recent_replies = list(recent_replies or [])
@@ -178,6 +178,24 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     advice_now, advice_pos = _last_preference(own_text, _ADVICE_ALLOW, _ADVICE_DECLINE)
     question_now, question_pos = _last_preference(
         own_text, _QUESTION_ALLOW, _QUESTION_DECLINE)
+
+    ironic = False
+    if frame is not None:
+        from .dialogue_engine import masked
+        ironic = masked(frame)
+        # Only literal user requests may relax a restriction. The semantic model
+        # cannot supply explicit_wills. Preserve the last preference in a clause.
+        for will in frame.explicit_wills:
+            if will.kind == "advice" and will.position > advice_pos:
+                advice_now, advice_pos = will.polarity, will.position
+            if will.kind == "question" and will.position > question_pos:
+                question_now, question_pos = will.polarity, will.position
+        if frame.silence_requested and advice_now != "allowed":
+            advice_now = question_now = "declined"
+        if re.search("我(?:一直)?不喜欢被追问|别再追问", own_text) and question_now != "allowed":
+            question_now = "declined"
+        if re.search("别给(?:我)?方法|不要给(?:我)?方法", own_text) and advice_now != "allowed":
+            advice_now = "declined"
 
     is_close = _is_explicit_close(own_text)
     is_switch = any(not re.search(r"(?:别|不要|不想|不用)[^，。！？,!?]{0,10}$",
@@ -213,6 +231,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "listen", "explicit_no_question"
     elif state["advice_preference"] == "declined" and intent == "求助":
         behavior, reason = "listen", "topic_advice_declined"
+    elif ironic:
+        behavior, reason = "listen", "possible_irony"
     elif _FRUSTRATION_RE.search(own_text):
         behavior, reason = "listen", "frustration_overrides_positive_tone"
     elif (state["last_behavior"] == "listen" and _CONTINUING_RE.search(own_text)
@@ -289,7 +309,7 @@ def behavior_prompt(decision: dict) -> str:
     behavior = decision.get("behavior")
     lines = [f"【本轮行为】{behavior}（{decision.get('persona_behavior', '')}）。"]
     if behavior == "listen":
-        lines.append("只接住用户已经说出的事件细节和感受，不给建议、不推工具、不追问。")
+        lines.append("只用对方亲口讲出的细节，不补写地点、动作、目击过程或心声。默默遵守边界，省去“我在听、不给建议”等表态。")
     elif behavior == "help":
         lines.append("优先直接完成用户本轮的具体请求，不强推无关工具。")
     elif behavior == "repair":
@@ -302,7 +322,7 @@ def behavior_prompt(decision: dict) -> str:
         if decision.get("persona_behavior") == "playful_celebrate":
             lines.append("先庆祝，再用一句轻快俏皮的话回扣用户说出的具体进展，不追问。")
         else:
-            lines.append("安静肯定用户为结果付出的坚持，给成就感留空间，不急着提问。")
+            lines.append("用角色自己的语气庆祝具体结果，不虚构背后的努力，不追问。")
     if not decision.get("allow_question", False):
         lines.append("本轮不要提出任何问题，包括反问和『愿意说说吗』式邀请。")
     if not decision.get("allow_advice", False) and behavior != "crisis":

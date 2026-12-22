@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .. import personas
 from ..config import settings
 
 _DATA_FILE = Path(__file__).with_name("persona_demos.json")
@@ -48,6 +49,26 @@ def retrieve(persona_id: str, behavior: str, query_text: str, policy: dict,
     query_text = query_text or ""
     inferred = _semantic_tags(query_text)
     candidates = []
+    if (policy.get("card", {}).get("version") == 2 and behavior in ("listen", "chat")
+            and policy["card"]["move"] not in ("quiet", "space")
+            and not any(word in query_text for word in ("记得", "记住", "之前说", "上次说"))):
+        # 只在输入有明确字面关联时取例，不用无关故事填满上下文。
+        from .llm_reply import _policy_violation
+        for index, pair in enumerate((personas.get(persona_id) or {}).get("examples", [])):
+            cue, reply = (part.strip() for part in pair.split("｜"))
+            # 不让第三人称示范干扰第一人称叙述。
+            if any(pronoun in cue and pronoun not in query_text for pronoun in ("他", "她")):
+                continue
+            overlap = {cue[i:i + 4] for i in range(len(cue) - 3)
+                       if cue[i:i + 4] in query_text}
+            if not overlap or _policy_violation(reply, policy):
+                continue
+            key = f"card-{persona_id}-{index}"
+            candidates.append((len(overlap), key, {
+                "id": key, "scene": "同类表达", "persona_id": persona_id,
+                "turns": [{"role": "user", "content": cue},
+                          {"role": "assistant", "content": reply}],
+            }))
     for row in _DEMOS:
         if row["persona_id"] != persona_id or row["behavior"] != behavior:
             continue
@@ -72,7 +93,7 @@ def retrieve(persona_id: str, behavior: str, query_text: str, policy: dict,
 def build_prompt(rows: list[dict]) -> str:
     if not rows:
         return ""
-    lines = ["【原创角色情境示范（只学习接话方式；人物和事件均为虚构）】"]
+    lines = ["【原创角色情境示范（只学习语气与关注点，不照抄回复。人物和事件均为虚构）】"]
     for index, row in enumerate(rows[:2], 1):
         lines.append(f"示范 {index}｜{row['scene']}")
         for turn in row["turns"]:

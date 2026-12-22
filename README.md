@@ -34,9 +34,9 @@
   - **每条事实带依据**（原话片段），用户在「情绪档案」页可查看、补充（置顶高置信）、删除纠错——记忆的所有权在用户手里
   - **注入角色提示词**：按 7 大分类（基本情况/学业职业/重要他人/喜好偏好/目标计划/健康情况/情绪背景）分组限量注入，并带「自然引用、冲突以当下为准」的使用约束
   - 数据模型：`user_wiki_entries` 表（category/key/value/evidence/source/confidence/pinned/hits），接口 `GET/POST /api/profile/me/wiki`、`DELETE /api/profile/me/wiki/{id}`
-- **多智能体角色**：30 位角色，按 **分类**（治愈陪伴 / 趣味互动 / 3D 陪伴 / 心理疗愈室 / 动漫角色 / 游戏角色）组织，支持**分类下拉筛选 + 搜索**，并有 **🔥 热门角色榜**（按使用量排序）。每位角色配 **原创同人立绘**（AI 绘制，贴合发色/瞳色/服饰气质，非版权方官方素材），角色广场与聊天页均以立绘形象展示。每个角色含**结构化人设卡**（性格/说话风格/口头禅/在意的事）驱动大模型真实扮演，同时内置**角色专属回复语料**——即使不接大模型也按角色性格说话，而非通用话术套壳。动漫游戏角色为**同人演绎**（原创人设、不复制官方台词），全部健康向；人设卡**外置于 `backend/prompts/personas.md`**（数据与代码分离），可在管理后台「提示词管理」页**在线编辑并热生效**（详见下方「角色提示词在线管理」）
+- **多智能体角色**覆盖 30 位角色和 6 个分类。角色广场支持分类、搜索和热门榜。每张[角色卡](backend/prompts/personas.md)包含人物设定、关系、场景、分寸、开场、示范、倾听节奏和离线语料。动漫和游戏角色采用同人演绎。
 - **角色提示词在线管理**（管理后台 `/admin/prompts`，三页签）：
-  - **角色提示词（默认页签）**：左侧 30 位角色分类列表；点开任一角色 → **单角色 Markdown 编辑**：左侧编辑该角色源码（仅一个 `## 角色名` 块，不是全部角色混在一起），右侧**实时渲染该角色卡**（250ms 防抖：角色名 + id/分类/疗愈方向徽章 + 字段名内容 + 口头禅/语料 chips）；**逐行格式校验实时标注**（异常行标红并提示会拒绝保存）；可展开「最终系统提示词」面板预览注入大模型的完整文本（含安全底线与疗愈室守则）；保存即**校验→备份→写盘→热重载**（无需重启）
+  - **角色卡**支持人物设定、开场与示范、节奏与离线回复、Markdown 四个编辑分区。右侧可看同题对照和服务端编译的基础提示词。保存自动备份并热加载。详见[第二版设计、实测与回退](docs/role-cards-v2.md)。
   - **安全守则（只读）**：全局底线（12356 危机引导）与疗愈室专业守则仅展示不开放编辑，防止误改导致危机处置失效
   - **历史版本**：每次修改前**自动备份**（滚动保留 50 份），一键恢复任意版本；恢复前也会先备份当前
   - 技术字段保护：单角色编辑中 `id/category/work/heal_target` 不可修改、不可删除现有角色（防历史会话悬空）；文件损坏时自动回退内置默认，服务永不中断
@@ -214,7 +214,7 @@ docker compose exec app python cli_chat.py -p 林静之          # 疗愈室专�
 docker compose exec app python cli_chat.py -p succubus --once "今天好累，想找人说说话"
 
 # 临时指定模型
-docker compose exec app python cli_chat.py -p nuan --model qwen-flash
+docker compose exec app python cli_chat.py -p nuan --model qwen4-35b-a3b
 ```
 
 宿主机也可以直接跑（需已安装依赖）：`cd backend && .venv\Scripts\python cli_chat.py -p nuan`
@@ -229,12 +229,14 @@ docker compose exec app python cli_chat.py -p nuan --model qwen-flash
 
 ```ini
 LLM_ENABLED=true
-LLM_BASE_URL=https://api.openai.com/v1
+LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 LLM_API_KEY=sk-xxxx
-LLM_MODEL=gpt-4o-mini
+LLM_MODEL=qwen4-max
 ```
 
-配置后：情绪深度分析 + 个性化共情回复均走大模型；若 Key 无效或超时，**自动降级**到本地规则，服务不中断。
+当前快照使用千问兼容端点。模型池覆盖 Qwen4 Max、Qwen4 35B A3B、Kimi K3.1 Pro、DeepSeek V4.1 Flash 1214 和 GLM 5.4。普通启动只补缺失模型。已有数据库可先运行 `docker compose exec app python apply_model_pool.py` 预览，确认后加 `--apply` 同步快照里的启用状态、默认值、显示信息和额度。备份原设置后再同步。详见[模型、角色卡与验收记录](docs/roles-2026-12-22/README.md)。
+
+情绪深度分析和个性化回复可使用大模型。密钥无效或请求超时时自动降级到本地规则。
 
 ## 数据库（PostgreSQL）
 
@@ -338,6 +340,7 @@ python -m tests.test_api         # 端到端 API 测试
 | GET  | /api/admin/emotions | 情绪记录（?days=&user_id=） |
 | GET  | /api/admin/personas | 角色使用数据（含立绘、标签） |
 | GET  | /api/admin/prompts/overview | 提示词总览：源文件信息 + 只读守则 + 备份列表 + 角色索引 |
+| POST | /api/admin/prompts/persona/{pid}/preview | 校验单角色 Markdown 草稿，返回基础提示词，不写盘 |
 | GET  | /api/admin/prompts/source | 提示词 Markdown 源文件全文 |
 | PUT  | /api/admin/prompts/source | Markdown 全文保存（逐行校验→备份→写盘→热重载） |
 | GET  | /api/admin/prompts/persona/{id}/markdown | 单角色 Markdown 源码块（左编辑右渲染的数据源） |

@@ -268,3 +268,25 @@ git show --format=fuller --name-status --shortstat <commit>
 - 用户看过四格风格样图后选定清透日系动画，授权重绘全部 30 位。使用内置 imagegen 逐张生成。更新 `assets/personas/raw/*.jpg`（1254×1254）和 `backend/uploads/personas/*.jpg`（640×640）各 30 张，新增 `assets/personas/overview.jpg`、`assets/personas/prompts.md`，同步 README 与本台账。未提交。
 - 验证：PowerShell 检查两套文件名及各 30 个不同哈希。运行 `py -3.12 -X utf8 .temp/portrait-redesign-check.py`（本地临时脚本，Vite 5197 代理本机后端图片，隔离登录及角色数据），Edge 1440×1050、390×844 均成功解码广场 23 张、热门 6 张、疗愈室 7 张和确认框头像，广场无横向溢出，搜索、分类、重试入口和键盘聚焦通过，无页面脚本错误。已核对总览和页面截图，未实测登录后的真实聊天、管理后台及线上环境。
 - 收尾工作区仍有并发 VRM、角色卡、台账等差异，及既有旧图删除。回退可从 `768c64d` 仅取回上述两组同名 JPG，撤销本次说明和总览、提示词文件，保留其他工作流修改。
+
+### 2026-12-22 · Codex · 角色卡、模型池与晴夏 2.1 收尾
+
+- 延续基准 main / `768c64d`。开发期间出现 `00a23db` 和 `8854d7f` 两个并发提交。部分改动已被包含，提交归属未确认。此会话未执行 Git 提交或推送。
+- B 级记录。Codex 在项目内通过 TeleAgent 桌面端分别选择 Qwen4-Max 制作两张 JSON 卡初稿，Kimi K3.1 Pro 制作 tools/role_eval 下 holdout、blind 和说明，Qwen4-Max 制作 tools/avatars/inspect_vrm.py 与 docs/avatars/vrm-audit-v2.md 初稿。仅确认界面模型选择。Codex 审核并修订卡片、检测脚本及报告。
+- Codex 完成配置、情绪分析、对话策略和生成、角色卡运行时、模型调用、种子快照及显式导入、CLI 示例、后台占位文案、后端回归和离线 replay。读取千问控制台额度表，在原服务上用合成消息验证五个模型，保留原密钥及历史记录，未操作平台计费开关。仅重建并更新本机 compose app，健康检查 200，实查五个启用模型，停用偏好回退至 qwen4-max。
+- backend 虚拟环境执行 python -X utf8 -m pytest -q --disable-warnings --tb=short，384 通过，1 警告。docker compose build app 通过。240 轮离线回放，连续逐字重复由 40 对降至 0 对。最后一批真实模型多轮联调 10 轮中有 1 轮模板降级。40 组匿名表未打分。未做真实用户扣款测试。项目已有 JWT 临时密钥警告。详见[配置、验证、回退和剩余问题](docs/roles-2026-12-22/README.md)。
+- 调整 Blender 生成器、晴夏正式模型、许可和 2.1 编辑副本。核对来自 Alice Chan 制服版的 CC BY-SA 4.0 署名。8000 端口返回文件与候选哈希一致。静态检查 0 错误、0 警告、6 条信息。三视图、动作、切换和差距见[资产记录](docs/avatars/README.md)。
+- 收尾 main 工作区仍有本次文档、角色卡晚安去重、测试、CLI、模型占位文案及许可等未提交改动。继续时先读 AI_HANDOFF.md，保留并发工作。
+
+### 2026-12-22 · Codex · 全角色卡与提示词管理重构
+
+- 开工 main / `8854d7f`。已有上轮模型、角色卡去重和文档未提交差异，予以保留。本次负责角色编辑、数据、决策与验收，TeleAgent 在独立暂存目录分组协作。
+
+- TeleAgent 提交 care、cast、game 三组各 10 张独立草稿。Codex 逐组审稿，修正主语错位、过度承诺、同质化问候与示范，保留原有角色关联。迁移前备份为 `personas-20261222-154034-1087.md`。
+- 已改 backend/prompts/personas.md、personas.py、admin 路由、配置、行为决策、角色卡运行时、示范检索、聊天管线及相关测试。默认 30 卡启用，角色事件记忆维持 yui / nuan。前端改 Prompts.vue、Chat.vue、VrmChat.vue。设计与实测见 [第二版](docs/role-cards-v2.md)。
+- 后端 390 项通过，前端构建通过。使用隔离数据库和部署产物复测后台对照、草稿、保存、切换及丹恒开场。只重建本机 compose app，健康接口和后台页均为 200，容器确认 30 张 v2。临时 JWT 密钥会导致旧登录失效。
+- 使用合成消息进行四角色 Qwen4 Max / Kimi K3.1 Pro 测试，调整后追加两角色首轮复测。有分析超时和测试进程收尾时后台 wiki 编译连接错误。仍需大样本盲评和长期记忆单独验证。工作区改动未提交。
+
+### 2026-12-22 · Codex · 三模块验收和对话引擎集成
+
+- 接手 TeleAgent A/B/C 交付，在原工作区审查接入，保留既有未提交修改。

@@ -3,15 +3,15 @@
     <div class="a-head">
       <div>
         <h1>提示词管理</h1>
-        <p>角色卡提示词外置于 prompts/personas.md · 单角色左编辑右实时渲染 · 保存热生效 · 自动备份可回滚</p>
+        <p>共 {{ personaIndex.length }} 张角色卡 · 每次保存自动备份，下轮对话生效</p>
       </div>
       <div class="a-head-actions">
         <span v-if="file.updated_at" class="src-time">源文件更新于 {{ timeText(file.updated_at) }}</span>
-        <button class="a-btn ghost" :disabled="loading" @click="load">刷新</button>
+        <button class="a-btn ghost" :disabled="loading" @click="load()">刷新</button>
       </div>
     </div>
 
-    <!-- Tabs -->
+    <p v-if="loadError" class="md-error" role="alert">{{ loadError }}</p>
     <div class="p-tabs">
       <button v-for="t in tabs" :key="t.id" class="p-tab" :class="{ on: tab === t.id }"
               @click="tab = t.id">{{ t.label }}</button>
@@ -26,7 +26,7 @@
           <button v-for="p in items" :key="p.id" class="p-item"
                   :class="{ on: current && current.readonly.id === p.id }"
                   @click="openPersona(p.id)">
-            <span class="p-emoji">{{ p.emoji }}</span>
+            <img :src="'/uploads/personas/' + p.id + '.jpg'" alt="" loading="lazy" />
             <span class="p-name">{{ p.name }}</span>
             <span v-if="p.heal_target" class="p-heal">{{ p.heal_target }}</span>
           </button>
@@ -45,69 +45,115 @@
           </div>
           <div class="pe-actions">
             <span class="save-state" :class="{ warn: personaMd !== personaDraft }">
-              {{ personaMd === personaDraft ? '已同步' : '有未保存修改' }}
+              {{ checking ? '校验中' : personaError ? '请修正' : personaMd === personaDraft ? '已同步' : '未保存' }}
             </span>
-            <button class="a-btn ghost" :disabled="saving || personaMd === personaDraft" @click="resetPersona">放弃修改</button>
-            <button class="a-btn" :disabled="saving || personaMd === personaDraft" @click="savePersona">
-              {{ saving ? '校验保存中…' : '保存（热生效）' }}
+            <button class="a-btn ghost" :disabled="saving || personaMd === personaDraft" @click="personaMd = personaDraft">放弃修改</button>
+            <button class="a-btn" :disabled="loading || saving || checking || !!personaError || !dirty" @click="savePersona">
+              {{ saving ? '校验保存中…' : '保存并生效' }}
             </button>
           </div>
         </div>
 
         <p v-if="personaError" class="md-error">⚠ {{ personaError }}</p>
 
-        <div class="pe-md-split">
-          <div class="md-edit-pane">
-            <div class="pane-hd">Markdown 源码 · 本角色</div>
-            <textarea ref="mdEditorRef" v-model="personaMd" class="md-editor" spellcheck="false" wrap="off"
-                      placeholder="## 角色名&#10;- id: xxx&#10;- personality: ……"></textarea>
-          </div>
-          <div class="md-preview-pane">
-            <div class="pane-hd">
-              实时渲染
-              <span v-if="unknownLines" class="pane-warn">⚠ {{ unknownLines }} 行格式异常（保存会被拒绝）</span>
-              <span v-else class="pane-ok">✓ 格式正确</span>
-            </div>
-            <div class="md-preview">
-              <div v-for="(b, bi) in previewBlocks" :key="bi" class="mdc-card">
-                <template v-if="b.type === 'card'">
-                  <div class="mdc-title">
-                    <span class="mdc-name">{{ b.title }}</span>
-                    <span v-for="f in b.fields.filter(x => x.key === 'id')" :key="'id'" class="mdc-id">{{ f.val }}</span>
-                    <span v-for="f in b.fields.filter(x => x.key === 'category')" :key="'cat'" class="mdc-cat">{{ f.val }}</span>
-                    <span v-for="f in b.fields.filter(x => x.key === 'heal_target')" :key="'ht'" class="mdc-heal">{{ f.val }}</span>
-                    <span v-for="f in b.fields.filter(x => x.key === 'model_3d')" :key="'3d'" class="mdc-3d">3D</span>
-                  </div>
-                  <div v-for="(f, fi) in b.fields.filter(x => !['id','category','heal_target','model_3d'].includes(x.key))"
-                       :key="fi" class="mdc-field" :class="{ list: f.items }">
-                    <span class="mdc-key">{{ fieldLabel(f.key) }}</span>
-                    <span v-if="f.items" class="mdc-chips">
-                      <span v-for="(it, ii) in f.items" :key="ii" class="mdc-chip">{{ it }}</span>
-                      <span v-if="!f.items.length" class="mdc-empty">（空列表）</span>
-                    </span>
-                    <span v-else class="mdc-val">{{ f.val }}</span>
-                  </div>
-                </template>
-                <div v-else class="mdc-raw">
-                  <span class="mdc-raw-line">{{ b.line }}</span>
-                  <span class="mdc-raw-badge">第 {{ b.lineNo }} 行</span>
-                </div>
+        <nav class="sections" aria-label="编辑分区">
+          <button v-for="(label, key) in sections" :key="key" :class="{active: section === key}"
+                  :disabled="section === 'raw' && (checking || !!personaError) && key !== 'raw'"
+                  @click="section = key">{{ label }}</button>
+        </nav>
+        <div class="studio">
+          <fieldset class="form" :disabled="saving || loading">
+            <template v-if="section === 'profile'">
+              <label v-for="[key, label] in profile" :key="key">
+                {{ label }}
+                <textarea rows="2" :value="valueOf(key)" @input="setField(key, $event.target.value)"></textarea>
+              </label>
+              <details>
+                <summary>展示资料 · 名称、标签与简介</summary>
+                <label v-for="[key,label] in identity" :key="key">{{ label }}
+                  <input :value="valueOf(key)" @input="setField(key, $event.target.value)" />
+                </label>
+              </details>
+            </template>
+            <template v-if="section === 'dialogue'">
+              <h3>新会话开场</h3>
+              <p>每次显示其中一句，不写入聊天记录。</p>
+              <label v-for="(line,i) in linesOf('greetings')" :key="'g'+i">开场 {{ i+1 }}
+                <textarea rows="2" :value="line" @input="editLine('greetings', i, $event.target.value)"></textarea>
+              </label>
+              <h3>对话示范</h3>
+              <p>优先保留第一题做横向对照。第二题体现角色自己的生活场景。</p>
+              <div v-for="(pair,i) in pairs" :key="i" class="pair">
+                <label>用户 · {{ i+1 }}
+                  <input :value="pair[0]" @input="editPair(i, 0, $event.target.value)" />
+                </label>
+                <label>{{ titleName }} 的回应
+                  <textarea rows="2" :value="pair[1]" @input="editPair(i, 1, $event.target.value)"></textarea>
+                </label>
               </div>
-              <p v-if="!previewBlocks.length" class="mdc-empty-all">左侧输入 Markdown，右侧实时渲染该角色卡</p>
-            </div>
-          </div>
-        </div>
+              <p v-if="!pairs.length">旧版角色卡，可在源码中补齐新版字段。</p>
+            </template>
+            <template v-if="section === 'behavior'">
+              <h3>连续倾诉时的回应顺序</h3>
+              <p>第一步只在开头使用，后续步骤循环。安静、纠正、求助等明确意愿优先。</p>
+              <div v-for="(step, i) in linesOf('rhythm')" :key="i" class="move">
+                <span>{{ i + 1 }}</span>
+                <select :value="step" :aria-label="'第'+(i+1)+'步'" @change="swapStep(i, $event.target.value)">
+                  <option v-for="(label,key) in moves" :key="key" :value="key"
+                          :disabled="(i === 0 && key === 'connect') || (step === 'connect' && key === linesOf('rhythm')[0])">{{ label }}</option>
+                </select>
+              </div>
+              <label v-for="[key,label] in banks" :key="key">
+                {{ label }} <small>每行一句</small>
+                <textarea :rows="Math.max(3, linesOf(key).length+1)" :value="linesOf(key).join('\n')"
+                          @input="setField(key, $event.target.value.split('\n'))"></textarea>
+              </label>
+            </template>
+            <template v-if="section === 'raw'">
+              <p>技术字段只读。示范用全角竖线「｜」分隔用户原话与角色回应。</p>
+              <textarea v-model="personaMd" class="source" spellcheck="false" aria-label="角色卡 Markdown"></textarea>
+            </template>
+          </fieldset>
 
-        <div class="pe-sys">
-          <button class="sys-toggle" @click="showSys = !showSys">
-            {{ showSys ? '▾ 收起' : '▸ 预览' }}最终系统提示词（注入大模型的完整文本）
-          </button>
-          <pre v-if="showSys" class="sys-body">{{ sysPrompt }}</pre>
+          <aside class="preview">
+            <div class="strip">
+              <b>角色预览</b>
+              <button @click="showSys = !showSys">{{ showSys ? '返回对照' : '查看系统提示词' }}</button>
+            </div>
+            <template v-if="showSys">
+              <p>当前草稿的基础提示词与守则。会话历史、策略和匹配示范在每轮另行加入。</p>
+              <pre class="sys-body">{{ checking ? '正在校验…' : sysPrompt || '请先修正草稿' }}</pre>
+            </template>
+            <template v-else>
+              <div class="intro">
+                <img :src="'/uploads/personas/' + current.readonly.id + '.jpg'" alt="" />
+                <div><b>{{ titleName }}</b><p>{{ valueOf('tag') }}</p></div>
+              </div>
+              <div class="strip" v-if="linesOf('greetings').length">
+                <small>开场白</small>
+                <button @click="greeting = (greeting + 1) % linesOf('greetings').length">换一句 ↻</button>
+              </div>
+              <div class="bubble">{{ linesOf('greetings')[greeting] || valueOf('desc') }}</div>
+              <div class="steps" v-if="linesOf('rhythm').length">
+                <span v-for="(m,i) in linesOf('rhythm')" :key="i">{{ moves[m] || m }}</span>
+              </div>
+              <template v-if="pairs.length">
+                <div class="strip compare">
+                  <b>同题对照</b>
+                  <select v-model="compareId" aria-label="对照角色">
+                    <option v-for="p in personaIndex.filter(p => p.id !== current.readonly.id)" :key="p.id" :value="p.id">{{ p.name }}</option>
+                  </select>
+                </div>
+                <div class="question">{{ pairs[0][0] }}</div>
+                <small>{{ titleName }} · 当前草稿</small>
+                <div class="bubble">{{ pairs[0][1] }}</div>
+                <small>{{ other?.name }} · 已发布</small>
+                <div class="bubble">{{ otherAnswer || '该角色没有相同题目' }}</div>
+                <p>对照展示卡内示范，不调用模型。</p>
+              </template>
+            </template>
+          </aside>
         </div>
-        <p class="md-format-tip">
-          单角色编辑：本页只编辑当前角色的一个块。『## 角色名』为标题；『- 字段: 值』单值；行尾无值 + 缩进『  - 项』为列表。
-          id / category / work / heal_target 为技术字段不可修改；保存时逐行校验，自动备份并热生效。
-        </p>
       </div>
       <div v-else class="a-empty" style="padding:40px">← 从左侧选择一个角色开始编辑</div>
     </div>
@@ -124,7 +170,7 @@
       <div class="card-lite">
         <div class="pg-hd">
           <b>🩺 心理疗愈室 · 专业守则</b>
-          <span class="a-tag">只读 · 仅疗愈室 7 位专家角色附加</span>
+          <span class="a-tag">只读 · 仅疗愈室 7 位陪伴角色附加</span>
         </div>
         <pre class="pg-body">{{ guards.heal }}</pre>
       </div>
@@ -156,128 +202,153 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { api } from '../../api'
 
-const tabs = [
-  { id: 'personas', label: '📋 角色提示词' },
-  { id: 'guards', label: '🔒 安全守则' },
-  { id: 'backups', label: '🕘 历史版本' },
-]
-const tab = ref('personas')
-const loading = ref(false)
-const saving = ref(false)
-const search = ref('')
+const tabs = [{ id: 'personas', label: '角色卡' }, { id: 'guards', label: '安全守则' }, { id: 'backups', label: '历史版本' }]
+const sections = {profile: '人物设定', dialogue: '开场与示范', behavior: '节奏与离线回复', raw: 'Markdown'}
+const profile = [['personality','核心动机与反差'], ['relationship','与用户的关系'], ['speech','说话方式'], ['cares','关注的细节'], ['boundary','相处分寸'], ['scenario','虚构场景']]
+const identity = [['name','角色名'],['emoji','表情'],['tag','标签'],['desc','简介'],['color','主题色']]
+const banks = [['catchphrases','重复时省略的开场'],['voice.pos','分享好消息'],['voice.neg','倾诉低落'],['voice.neu','普通问候']]
+const moves = { reflect:'回应感受', space:'留白', notice:'抓细节', side:'直接反应', connect:'联系前文' }
+const tab = ref('personas'), section = ref('profile')
+const file = ref({}), guards = ref({}), backups = ref([]), personaIndex = ref([])
+const search = ref(''), current = ref(null), compareId = ref('yui'), greeting = ref(0)
+const personaMd = ref(''), personaDraft = ref(''), personaError = ref(''), loadError = ref('')
+const sysPrompt = ref(''), showSys = ref(false)
+const saving = ref(false), loading = ref(false), checking = ref(false)
+const dirty = computed(() => personaMd.value !== personaDraft.value)
+const other = computed(() => personaIndex.value.find(p => p.id === compareId.value))
+const otherAnswer = computed(() => other.value?.examples?.map(x => x.split('｜')).find(x => x[0] === pairs.value[0]?.[0])?.[1])
 
-const file = ref({})
-const guards = ref({ global: '', heal: '' })
-const backups = ref([])
-const personaIndex = ref([])
-
-/* ===== 单角色编辑器状态 ===== */
-const current = ref(null)
-const personaMd = ref('')
-const personaDraft = ref('')
-const personaError = ref('')
-const sysPrompt = ref('')
-const showSys = ref(false)
-const mdEditorRef = ref(null)
-
-/* ===== 实时渲染（单角色 Markdown → 角色卡片） ===== */
-const previewBlocks = ref([])
-const unknownLines = ref(0)
-const titleName = ref('')
-const titleEmoji = ref('🎭')
-let renderTimer = null
-
-const FIELD_LABELS = {
-  name: '名称', emoji: 'Emoji', work: '来源', tag: '标签', desc: '简介', color: '主题色',
-  personality: '性格', speech: '说话风格', cares: '在意的事',
-  catchphrases: '口头禅', 'voice.pos': '正向语料', 'voice.neg': '负向语料', 'voice.neu': '中性语料',
+// 表单只替换当前字段，保留源码中其他字段与未完成的输入。解析和最终校验交给服务端。
+const blocks = computed(() => {
+  const fields = {}
+  const pattern = /^(?:## (.*)|- ([\w.]+):[ \t]?(.*)((?:\n  - [^\n]*)*))/gm
+  for (const match of personaMd.value.matchAll(pattern)) {
+    const [, name, key, value, children] = match
+    const lines = children ? children.split('\n').slice(1).map(s => s.slice(4)) : []
+    fields[key || 'name'] = { index: match.index, length: match[0].length, value: name ?? value, lines }
+  }
+  return fields
+})
+const valueOf = key => blocks.value[key]?.value ?? ''
+const linesOf = key => blocks.value[key]?.lines.length ? blocks.value[key].lines : valueOf(key) ? [valueOf(key)] : []
+const titleName = computed(() => valueOf('name'))
+const titleEmoji = computed(() => valueOf('emoji'))
+const pairs = computed(() => linesOf('examples').map(line => line.split('｜')))
+function setField(key,value) {
+  const block = blocks.value[key]
+  const body = Array.isArray(value) ? value.map(v => '\n  - ' + v).join('') : ' ' + value.replace(/[\r\n]+/g, ' ')
+  const line = key === 'name' ? '##' + body : '- ' + key + ':' + body
+  const md = personaMd.value
+  personaMd.value = block ? md.slice(0,block.index) + line + md.slice(block.index+block.length) : md.trimEnd()+'\n'+line+'\n'
 }
-function fieldLabel(key) {
-  return FIELD_LABELS[key] || key
+function editLine(key,i,val) {
+  const rows = [...linesOf(key)]
+  rows[i] = val.replace(/[\r\n]+/g,' ')
+  setField(key,rows)
 }
+function editPair(i,j,val) {
+  const row = [...pairs.value[i]]
+  row[j] = val.replaceAll('｜','|')
+  editLine('examples',i,row.join('｜'))
+}
+function swapStep(i,val) {
+  const steps = [...linesOf('rhythm')]
+  const j = steps.indexOf(val)
+  if (j >= 0) steps[j] = steps[i]
+  steps[i] = val
+  setField('rhythm',steps)
+}
+const canLeave = () => !saving.value && (!dirty.value || confirm('放弃这个角色尚未保存的修改？'))
+onBeforeRouteLeave(canLeave)
+function beforeUnload(e) {
+  if (dirty.value) { e.preventDefault(); e.returnValue = '' }
+}
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+onMounted(() => { window.addEventListener('beforeunload', beforeUnload); load() })
 
+watch(personaMd, (md, _, invalidate) => {
+  personaError.value = ''
+  checking.value = false
+  if (!dirty.value) {
+    sysPrompt.value = current.value?.system_prompt || ''
+    return
+  }
+  checking.value = true
+  sysPrompt.value = ''
+  let stale = false
+  const pid = current.value.readonly.id
+  const timer = setTimeout(async () => {
+    try {
+      const {data} = await api.post('/admin/prompts/persona/'+pid+'/preview', {markdown:md})
+      if (!stale) sysPrompt.value = data.system_prompt
+    } catch (e) {
+      if (!stale) personaError.value = formatErr(e, '预览失败，请重试')
+    } finally {
+      if (!stale) checking.value = false
+    }
+  }, 280)
+  invalidate(() => { stale = true; clearTimeout(timer) })
+}, {flush:'sync'})
+
+async function openPersona(pid, force=false) {
+  if (!force && (loading.value || current.value?.readonly.id === pid || !canLeave())) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const {data} = await api.get('/admin/prompts/persona/'+pid+'/markdown')
+    current.value = data
+    personaDraft.value = data.markdown
+    personaMd.value = data.markdown
+    sysPrompt.value = data.system_prompt
+    personaError.value = ''
+    greeting.value = 0
+    if (compareId.value === pid) compareId.value = pid === 'nuan' ? 'yui' : 'nuan'
+  } catch (e) { loadError.value = formatErr(e,'无法加载角色') }
+  finally { loading.value = false }
+}
+async function load(force=false) {
+  if (!force && !canLeave()) return
+  loading.value = true
+  try {
+    const {data} = await api.get('/admin/prompts/overview')
+    file.value = data.file
+    guards.value = data.guards
+    backups.value = data.backups
+    personaIndex.value = data.personas
+    await openPersona(current.value?.readonly.id || data.personas[0].id, true)
+  } catch (e) { loadError.value = formatErr(e,'无法读取角色库') }
+  finally { loading.value = false }
+}
+async function savePersona() {
+  if (!current.value || checking.value || personaError.value || !dirty.value) return
+  saving.value = true
+  try {
+    const {data} = await api.put('/admin/prompts/persona/'+current.value.readonly.id+'/markdown', {markdown:personaMd.value})
+    personaDraft.value = personaMd.value
+    current.value.system_prompt = data.system_prompt
+    await load(true)
+  } catch (e) { loadError.value = formatErr(e,'保存失败') }
+  finally { saving.value = false }
+}
+async function restore(name) {
+  if (!canLeave() || !confirm('将恢复整个角色库至 '+name+'，当前版本会先自动备份。继续吗？')) return
+  saving.value = true
+  try {
+    await api.post('/admin/prompts/restore', {filename:name})
+    await load(true)
+    tab.value = 'personas'
+  } catch(e) { loadError.value = formatErr(e,'恢复失败') }
+  finally { saving.value = false }
+}
 function formatErr(e, fallback) {
   const d = e.response?.data || {}
   const base = d.detail || fallback
   return d.error_type ? `${base}（${d.error_type}${d.request_id ? ' · ' + d.request_id : ''}）` : base
 }
-
-function renderMarkdown(text) {
-  const blocks = []
-  const lines = text.split('\n')
-  let inComment = false
-  let cur = null
-  let pendingField = null
-  let unknown = 0
-  let firstTitle = ''
-  let firstEmoji = ''
-
-  lines.forEach((line, idx) => {
-    const s = line.trim()
-    const lineNo = idx + 1
-    if (inComment) {
-      if (s.includes('-->')) inComment = false
-      return
-    }
-    if (s.startsWith('<!--')) {
-      if (!s.includes('-->')) inComment = true
-      return
-    }
-    if (!s) return
-    if (line.startsWith('## ')) {
-      cur = { type: 'card', title: line.slice(3).trim(), fields: [] }
-      blocks.push(cur)
-      pendingField = null
-      if (!firstTitle) firstTitle = cur.title
-      return
-    }
-    if (!cur) {
-      blocks.push({ type: 'raw', line: s, lineNo })
-      unknown += 1
-      return
-    }
-    if (/^\s{2,}- /.test(line) && pendingField) {
-      pendingField.items.push(line.replace(/^\s+- /, '').trim())
-      return
-    }
-    if (line.startsWith('- ')) {
-      const body = line.slice(2)
-      const i = body.indexOf(':')
-      if (i < 0) {
-        blocks.push({ type: 'raw', line: s, lineNo })
-        unknown += 1
-        return
-      }
-      const key = body.slice(0, i).trim()
-      const val = body.slice(i + 1).trim()
-      pendingField = null
-      if (key === 'emoji' && val && !firstEmoji) firstEmoji = val
-      if (val === '') {
-        const f = { key, items: [] }
-        cur.fields.push(f)
-        pendingField = f
-      } else {
-        cur.fields.push({ key, val })
-      }
-      return
-    }
-    blocks.push({ type: 'raw', line: s, lineNo })
-    unknown += 1
-  })
-
-  previewBlocks.value = blocks
-  unknownLines.value = unknown
-  titleName.value = firstTitle
-  titleEmoji.value = firstEmoji || '🎭'
-}
-
-watch(personaMd, (v) => {
-  clearTimeout(renderTimer)
-  renderTimer = setTimeout(() => renderMarkdown(v), 250)
-})
 
 const groupedPersonas = computed(() => {
   const kw = search.value.trim().toLowerCase()
@@ -299,80 +370,6 @@ function timeText(iso) {
   return d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-async function load() {
-  loading.value = true
-  try {
-    const { data } = await api.get('/admin/prompts/overview')
-    file.value = data.file
-    guards.value = data.guards
-    backups.value = data.backups || []
-    personaIndex.value = data.personas || []
-  } catch (e) { /* 忽略 */ } finally {
-    loading.value = false
-  }
-}
-
-async function openPersona(pid) {
-  personaError.value = ''
-  try {
-    const { data } = await api.get(`/admin/prompts/persona/${pid}/markdown`)
-    current.value = data
-    personaMd.value = data.markdown
-    personaDraft.value = data.markdown
-    sysPrompt.value = data.system_prompt || ''
-    renderMarkdown(data.markdown)
-  } catch (e) {
-    personaError.value = formatErr(e, '加载角色失败')
-  }
-}
-
-function resetPersona() {
-  personaMd.value = personaDraft.value
-  personaError.value = ''
-  renderMarkdown(personaMd.value)
-}
-
-async function savePersona() {
-  if (!current.value) return
-  personaError.value = ''
-  saving.value = true
-  try {
-    const pid = current.value.readonly.id
-    const { data } = await api.put(`/admin/prompts/persona/${pid}/markdown`,
-                                    { markdown: personaMd.value })
-    personaDraft.value = personaMd.value
-    sysPrompt.value = data.system_prompt || sysPrompt.value
-    // 同步左侧列表的显示名/emoji（名称可能在 Markdown 里被改）
-    const idx = personaIndex.value.findIndex((p) => p.id === pid)
-    if (idx >= 0) {
-      personaIndex.value[idx].name = titleName.value || personaIndex.value[idx].name
-      personaIndex.value[idx].emoji = titleEmoji.value || personaIndex.value[idx].emoji
-    }
-    alert(`已保存并热生效（备份：${data.backup || '无'}）`)
-    await load()
-  } catch (e) {
-    personaError.value = formatErr(e, '保存失败')
-  } finally {
-    saving.value = false
-  }
-}
-
-async function restore(name) {
-  if (!confirm(`恢复到「${name}」？当前版本会先自动备份，恢复后立即生效。`)) return
-  saving.value = true
-  try {
-    await api.post('/admin/prompts/restore', { filename: name })
-    alert('已恢复并热生效')
-    await load()
-    if (current.value) openPersona(current.value.readonly.id)
-  } catch (e) {
-    alert(e.response?.data?.detail || '恢复失败')
-  } finally {
-    saving.value = false
-  }
-}
-
-onMounted(load)
 </script>
 
 <style scoped>
@@ -387,14 +384,14 @@ onMounted(load)
 .card-lite { background: #fff; border: 1px solid #efeaf8; border-radius: 16px; padding: 16px; }
 
 /* 角色侧栏 */
-.p-side { width: 242px; flex: none; max-height: 80vh; overflow-y: auto; position: sticky; top: 76px; }
+.p-side { width: clamp(170px,16vw,230px); padding:12px; flex: none; max-height: 80vh; overflow-y: auto; position: sticky; top: 76px; }
 .p-search { width: 100%; border: 1px solid #e6dff5; border-radius: 9px; padding: 8px 12px; font-size: 13px; outline: none; margin-bottom: 10px; }
 .p-search:focus { border-color: #7c6fd0; }
 .p-cat { font-size: 11px; color: #9a94ab; padding: 10px 6px 4px; letter-spacing: .5px; }
 .p-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: transparent; padding: 7px 10px; border-radius: 9px; cursor: pointer; font-size: 13px; color: #4a4360; }
 .p-item:hover { background: #f6f2fc; }
 .p-item.on { background: #f0ecff; color: #5f54a3; font-weight: 600; }
-.p-emoji { flex: none; }
+
 .p-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-heal { flex: none; font-size: 10px; color: #2f9e6b; background: #e9f8ef; padding: 1px 6px; border-radius: 8px; }
 
@@ -409,55 +406,48 @@ onMounted(load)
 .save-state.warn { color: #d68a2e; background: #fff4e8; }
 .md-error { color: #d9536b; font-size: 12.5px; background: #fdeef0; border: 1px solid #f4ccd4; border-radius: 10px; padding: 9px 14px; margin: 0 0 10px; white-space: pre-wrap; }
 
-.pe-md-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 54vh; }
-@media (max-width: 1100px) { .pe-md-split { grid-template-columns: 1fr; } }
-.md-edit-pane, .md-preview-pane { display: flex; flex-direction: column; border: 1px solid #efeaf8; border-radius: 12px; overflow: hidden; min-height: 320px; }
-.pane-hd {
-  flex: none; display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 13px; font-size: 12px; color: #6f6885; font-weight: 600;
-  background: #faf8fe; border-bottom: 1px solid #f1ecfa;
-}
-.pane-hd .pane-ok { color: #2f9e6b; font-weight: 500; font-size: 11px; }
-.pane-hd .pane-warn { color: #d68a2e; font-weight: 500; font-size: 11px; }
-.md-editor {
-  flex: 1; width: 100%; min-height: 52vh; border: none; outline: none; resize: none;
-  padding: 13px 15px; font-family: 'Cascadia Code', Consolas, monospace; font-size: 12.5px;
-  line-height: 1.72; background: #fdfcff; color: #3a3545; white-space: pre; overflow: auto; tab-size: 2;
-}
-.md-editor:focus { background: #fffdfd; }
-.md-preview { flex: 1; overflow-y: auto; padding: 12px; background: #fbf9fe; max-height: 62vh; min-height: 46vh; }
 
-/* 渲染后的角色卡片 */
-.mdc-card { background: #fff; border: 1px solid #eee9f7; border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(80, 60, 140, .04); }
-.mdc-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid #f4f0fb; }
-.mdc-name { font-size: 15px; font-weight: 700; color: #33284f; }
-.mdc-id { font-family: Consolas, monospace; font-size: 10.5px; color: #5f54a3; background: #f0ecff; padding: 2px 8px; border-radius: 8px; }
-.mdc-cat { font-size: 10.5px; color: #7c6fd0; background: #f0ecff; padding: 2px 8px; border-radius: 8px; }
-.mdc-heal { font-size: 10.5px; color: #2f9e6b; background: #e9f8ef; padding: 2px 8px; border-radius: 8px; }
-.mdc-3d { font-size: 10.5px; color: #2a7fa8; background: #e8f4fb; padding: 2px 8px; border-radius: 8px; }
-.mdc-field { display: flex; gap: 10px; align-items: flex-start; padding: 3.5px 0; font-size: 12.5px; line-height: 1.75; }
-.mdc-key { flex: none; width: 76px; color: #9a94ab; font-size: 11.5px; padding-top: 1px; }
-.mdc-val { color: #4a4360; flex: 1; min-width: 0; word-break: break-word; }
-.mdc-field.list .mdc-key { padding-top: 4px; }
-.mdc-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-.mdc-chip { font-size: 11.5px; color: #4a4360; background: #f6f2fc; border: 1px solid #ebe3f8; padding: 2px 9px; border-radius: 10px; line-height: 1.6; }
-.mdc-empty { font-size: 11px; color: #c0bbd0; }
-.mdc-raw { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px; font-size: 12px; color: #9a7b52; }
-.mdc-raw-line { font-family: Consolas, monospace; color: #b26a1d; }
-.mdc-raw-badge { flex: none; font-size: 10px; color: #d68a2e; background: #fff4e8; padding: 1px 7px; border-radius: 8px; }
-.mdc-empty-all { text-align: center; color: #b9b3c9; font-size: 12.5px; padding: 60px 0; }
-.md-format-tip { font-size: 11.5px; color: #9a94ab; line-height: 1.7; margin: 10px 0 0; }
-
-/* 系统提示词折叠面板 */
-.pe-sys { margin-top: 12px; }
-.sys-toggle { border: none; background: transparent; color: #6f63b8; font-size: 12.5px; cursor: pointer; padding: 4px 0; }
-.sys-toggle:hover { color: #5f54a3; }
-.sys-body {
-  margin: 6px 0 0; background: #241f38; color: #d8d2ec; border-radius: 12px; padding: 14px 16px;
-  font-size: 12px; line-height: 1.8; white-space: pre-wrap; word-break: break-word;
-  max-height: 40vh; overflow-y: auto; font-family: 'Cascadia Code', Consolas, monospace;
-}
-
+.p-side .p-item.on { background:#e6f4ee;color:#165b47 }
+.p-item img,.intro img { width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 20%;background:#f3f3f3 }
+.mdc-id,.mdc-cat,.mdc-heal,.mdc-3d { font-size:12px;color:#67588a;background:#f3f0fa;padding:3px 8px;border-radius:7px }
+.p-editor { padding:20px; container-type:inline-size }
+.sections { display:flex;gap:20px;border-bottom:1px solid #e8e6ee;flex-wrap:wrap;margin:4px 0 18px }
+.sections button,.strip button { cursor:pointer; border:none; background:none; font-size:13px; color:#666078; padding:10px 1px }
+.sections button.active { font-weight:650;color:#205e4b;box-shadow:0 2px #205e4b }
+.studio { display:grid;grid-template-columns:minmax(0,1.26fr) minmax(268px,1fr);gap:22px;align-items:start }
+.form { padding:0;min-width:0;border:0 }
+.form label,summary { display:block;font-size:13px;font-weight:600;color:#363348;margin-bottom:14px }
+summary { cursor:pointer; display:list-item }
+.form h3 { font-size:15px;color:#33284f;margin:8px 0 }
+.form small { margin-left:5px;color:#756f81;font-weight:400 }
+.form input,.form textarea,.studio select { display:block; width:100%; background:#fff; color:#343342; border:1px solid #dedde7; border-radius:9px; padding:9px 11px; font-family:inherit; font-size:14px; font-weight:400; line-height:1.65; margin-top:6px; resize:vertical; box-sizing:border-box }
+.form textarea { min-height:78px }
+.form .source { min-height:65vh; font:13px/1.8 Consolas,monospace }
+.studio :is(input,textarea,select):focus { outline:3px solid #e4f4ee;border-color:#43886d }
+.studio p { margin:0 0 12px;font-size:12px;color:#686777;line-height:1.65 }
+.move,.steps,.intro,.strip { display:flex;align-items:center;gap:10px }
+.move { margin:0 0 12px;color:#21624e }
+.move span { background:#e6f4ee;border-radius:50%;font-size:13px;padding:5px 10px }
+.move select { margin:0 }
+.pair { padding:12px 12px 1px;background:#f7f7fb;border-radius:12px;margin-bottom:10px }
+.preview { background:#f5f8f6;border:1px solid #e0ebe5;border-radius:15px;padding:10px 17px;position:sticky;top:80px;font-size:14px;color:#24473c;overflow-wrap:anywhere }
+.strip { justify-content:space-between;margin-bottom:6px }
+.strip button { color:#21624e }
+.preview .intro { margin:8px 0 }
+.intro img { width:48px;height:48px }
+.intro b { font-size:17px }
+.intro p { margin:0 }
+.preview small { color:#587065;font-size:12px }
+.steps { flex-wrap:wrap;gap:5px;margin:12px 0 20px }
+.steps span { background:#e4eee9;padding:4px 7px;font-size:12px;border-radius:5px }
+.steps span + span::before { content:'› ';color:#598372 }
+.bubble,.question { padding:10px 12px;border-radius:3px 13px 13px;background:white;line-height:1.65;font-size:14px;margin:5px 0 12px;color:#263f36;box-shadow:0 1px 3px #1538280d }
+.question { margin:12px 0 12px auto;width:fit-content;background:#276450;color:white;border-radius:13px 3px 13px 13px }
+.compare { border-top:1px solid #dde7e0;padding-top:13px }
+.compare select { width:auto;max-width:55%;margin:0;padding:4px 8px;font-size:13px }
+.sys-body { padding:12px;background:#fff;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.9;max-height:60vh;overflow:auto }
+@container (max-width:650px) { .studio { grid-template-columns:1fr }.preview{position:static}.sections{gap:10px} }
+@media(max-width:800px) { .p-flex {flex-direction:column}.p-side,.p-editor {width:100%;box-sizing:border-box}.p-side{position:static;max-height:180px}.p-editor{padding:12px}.bk-table{overflow:auto}.bk-row,.bk-head{min-width:520px} }
 /* 守则 */
 .p-guards { display: flex; flex-direction: column; gap: 16px; }
 .pg-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }

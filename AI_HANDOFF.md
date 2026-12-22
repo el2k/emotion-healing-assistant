@@ -5,7 +5,7 @@
 | 任务 | 先读 | 当前状态 |
 | --- | --- | --- |
 | A 继续精修晴夏，或制作新 3D 形象 | [建模、导出、接入和验收](docs/avatars/README.md) | 初遇、晴夏均已可选。晴夏是可交互的阶段版本，与设定图仍有差距 |
-| B 降低角色聊天的机械感 | [对话工程实施单](docs/role-dialogue.md) · [多轮测试数据](docs/dialogue-cases.json) | 行为决策与独立记忆已有未提交实现，实际完成度和复验结果以工作流记录为准 |
+| B 降低角色聊天的机械感 | [角色卡第二版与验收单](docs/role-cards-v2.md) · [模型池与试点记录](docs/roles-2026-12-22/README.md) | 30 张角色卡已接入会话决策和后台分区编辑。跨会话事件记忆只开小窝、柚子。下一步独立盲评 |
 | C 重构角色广场 UI | [多 AI 开发记录](AI_WORKLOG.md) · `frontend/src/views/Personas.vue` | 本次按精细原画图鉴方向重构；不改变聊天创建、3D 跳转和角色数据 |
 
 本机项目根目录为 `C:\Users\hmx\Desktop\emotion-healing-assistant`。先运行 `git status --short`，区分已有改动与本次工作。若只收到一份文档且不能访问仓库，需要先取得项目文件。换电脑时参考建模文档恢复便携版，本机绝对路径不会跟随仓库迁移。
@@ -20,7 +20,7 @@
 
 ## 复制给负责对话的 AI
 
-> 在 emotion-healing-assistant 仓库读取 AI_HANDOFF.md、docs/role-dialogue.md 和 docs/dialogue-cases.json。先执行 D0、D1，用柚子 yui 和小窝 nuan 试点。把拒绝建议、继续倾诉、重新求助、纠正、换话题和结束聊天做成可测试的决策，统一普通回复、SSE、模板降级、工具卡和知识检索。保留安全分支和原有计费事务。先写会失败的测试，再实现并复测。交付前后对话、测试结果、回退方式和未验证项。D1 验收后按文档推进角色记忆、情境示范和盲测。真实聊天记录不作为默认训练数据。
+> 先读 docs/role-cards-v2.md 和 docs/dialogue-cases.json，运行 backend/tests/test_card_studio.py。用虚构场景对照角色，重点检查主语错位、凭空补写、拒绝建议后的行为与角色辨识度。保留安全处置、原有计费事务和角色事件记忆范围。先独立盲评再调整，记录样本规模、失败示例和回退方法。
 
 ## 两项工作如何衔接
 

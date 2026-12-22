@@ -8,6 +8,34 @@ from app.config import settings
 from app.services import dialog_policy, llm_client, llm_reply, role_card
 
 
+def test_pool_preview_and_idempotent_import(tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from app.models import LLMModel
+    from app.services.llm_models import MODEL_SEED_PATH, resolve_model
+    from apply_model_pool import sync
+
+    engine = create_engine("sqlite://")
+    LLMModel.__table__.create(engine)
+    with Session(engine) as db:
+        db.add(LLMModel(model_id="qwen-plus", enabled=True, is_default=True))
+        db.add(LLMModel(model_id="local-custom", enabled=False, free_quota_tokens=123))
+        db.commit()
+        changes = sync(db, MODEL_SEED_PATH)
+        assert "qwen-plus" in changes and resolve_model(db) == "qwen-plus"
+        assert sync(db, MODEL_SEED_PATH, apply=True) == changes
+        assert sync(db, MODEL_SEED_PATH) == []
+        assert resolve_model(db, "qwen-plus", "qwen-flash") == "qwen4-max"
+        assert resolve_model(db, None, "kimi-k3.1-pro") == "kimi-k3.1-pro"
+        assert db.query(LLMModel).filter_by(model_id="local-custom").one().free_quota_tokens == 123
+        bad = tmp_path / "bad.json"
+        bad.write_text("[]", encoding="utf8")
+        with pytest.raises(ValueError):
+            sync(db, bad, apply=True)
+        assert resolve_model(db) == "qwen4-max"
+    engine.dispose()
+
+
 @pytest.mark.parametrize("text,act,expected", [
     ("我今天买了车票。", "chat", "chat"),
     ("我刚才其实在说反话。", "celebrate", "repair"),
@@ -34,7 +62,11 @@ def test_night_greeting():
                                     risks=[], emotion_type="中性", trajectory={})
     role_card.plan("nuan", "晚安", None, d, state)
     assert "晚安" in role_card.direction(d["card"], [])
-    assert "晚安" in role_card.fallback(d["card"], [], lambda _: False)
+    recent = []
+    for _ in range(4):
+        reply = role_card.fallback(d["card"], recent, lambda _: False)
+        assert "晚安" in reply and reply not in recent
+        recent.append(reply)
 
 
 def test_detail_after_disappointment_is_not_a_new_celebration():
@@ -91,7 +123,7 @@ def test_card_turns_across_transports(client):
 
 
 @pytest.mark.parametrize("pid,risks,image", [
-    ("yui", ["high"], False), ("nuan", [], True), ("hinata", [], False)])
+    ("yui", ["high"], False), ("nuan", [], True), ("missing", [], False), ("hinata", ["high"], False)])
 def test_card_scope(pid, risks, image):
     d, state = dialog_policy.decide(text="静一静", persona_id=pid, intent="倾诉",
                                     risks=risks, emotion_type="悲伤", trajectory={}, image_only=image)

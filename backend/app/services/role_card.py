@@ -6,15 +6,16 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from .. import personas
 from ..config import settings
 from .dialog_policy import PILOT_PERSONAS, _without_quotes
 
 log = logging.getLogger(__name__)
 _DIR = Path(__file__).with_name("role_cards")
 _MOVES = {
-    "notice": "从本轮一句具体的话接起，点出最牵动对方的细节。",
-    "side": "像朋友一样接一句对这件事的直观感受，不猜测其他人的动机。",
-    "reflect": "轻声复述对方刚补充的感受，不替对方下结论。",
+    "notice": "只挑一个细节，点出它为何刺人，少做概括。",
+    "side": "只给一句你自己听完后的第一反应，用第一人称说你对这件事的感受，不转述用户心情，不补分析。",
+    "reflect": "只回应对方已说出的感受，轻声点出让人为难的地方，给对方留些余地。",
     "connect": "将新细节与同一话题前文联系起来，只回应新出现的变化。",
     "space": "少说一句，给对方留白。不催着继续讲。",
     "quiet": "只用一句简短确认，随后留白。",
@@ -25,7 +26,7 @@ _MOVES = {
     "chat": "自然回应问候，不臆测时段或对方心情。",
     "answer": "直接给所需内容，保持当前角色的措辞，省去惯用的开场白。",
 }
-_QUIET = re.compile(r"(?:只想|想|让我|需要|先|就|陪我)(?:自己|一个人)?(?:静一静|安静|静静|待一会|待着)|别说话|不用说话|不用回我")
+_QUIET = re.compile(r"(?:只想|想|让我|需要|先|就|陪我)(?:自己|一个人)?(?:静一静|安静|静静|待一会|待着)|别说话|不用说话|不用回我|(?:^|[，。！,!\s]|我)(?:现在|今天|有点)?(?:不太想|不想|不愿意)说话")
 _HELLO = re.compile(r"(?:你好|嗨|哈[喽啰]|早安?|晚上好|下午好|在吗|hi|hello)[呀啊哦嘛吗!！~～。？? ]*", re.I)
 _RECALL = re.compile("记得|记住|之前说|上次说|接下来要")
 _SPLIT = re.compile(r"[！!。~～，,、\s…]+")
@@ -38,7 +39,7 @@ def _lines(group):
 
 
 @lru_cache(maxsize=2)
-def _load(pid):
+def _legacy(pid):
     try:
         data = json.loads((_DIR / f"{pid}.json").read_text(encoding="utf-8-sig"))
         if (data["id"] != pid or data["version"] != 1
@@ -49,7 +50,7 @@ def _load(pid):
             raise ValueError("unsupported card settings")
         r = data["responses"]
         groups = [r["listen"][s] for s in ("first", "continued", "quiet")]
-        groups.extend(r[s] for s in ("repair", "celebrate", "close", "chat"))
+        groups.extend(r[s] for s in ("repair", "celebrate", "close", "goodnight", "chat"))
         if not all(_lines(g) for g in groups):
             raise ValueError("invalid response bank")
         return data
@@ -58,10 +59,37 @@ def _load(pid):
         return None
 
 
-def plan(pid, text, previous, decision, state):
+_SHARED = {
+    "repair": ["抱歉，刚才我听岔了。", "嗯，我收回刚才那句。"],
+    "close": ["好，回头见。", "那就先聊到这儿。"],
+    "goodnight": ["晚安，好梦。", "嗯，晚安。"],
+    "listen": {"quiet": ["好，我不打扰。", "嗯，安静一会儿。"]},
+}
+
+
+def _load(pid):
+    # 仅缓存旧版补充语料。可编辑部分每轮从同一张热加载的卡读取。
+    p = personas.get(pid) if pid else None
+    legacy = _legacy(pid) if pid in PILOT_PERSONAS else None
+    if not p or not p.get("rhythm"):
+        return legacy
+    voice = p["voice"]
+    extra = legacy["responses"] if legacy else _SHARED
+    return {
+        "id": pid, "version": 2, "cooldown_turns": 3,
+        "signature_phrases": p["catchphrases"], "listen_sequence": p["rhythm"],
+        "responses": {
+            **extra, "listen": {**extra["listen"], "first": voice["neg"],
+                                "continued": extra["listen"].get("continued", voice["neg"])},
+            "chat": voice["neu"], "celebrate": voice["pos"],
+        },
+    }
+
+
+def plan(pid, text, previous, decision, state, *, profile=None, frame=None):
     """Specialize an existing decision, never relax its permissions or tools."""
     behavior = decision["behavior"]
-    if (not settings.ROLE_CARDS_ENABLED or pid not in PILOT_PERSONAS
+    if (not settings.ROLE_CARDS_ENABLED
             or behavior in ("crisis", "image")):
         return
     data = _load(pid)
@@ -75,7 +103,10 @@ def plan(pid, text, previous, decision, state):
     if _RECALL.search(message):
         pass  # keep event evidence and the original missing-memory response
     elif behavior == "listen":
-        if _QUIET.search(message) and not re.search("不想静|不想安静|别让我静", message):
+        quiet = _QUIET.search(message) and not re.search("不想静|不想安静|别让我静", message)
+        if frame and frame.subject.kind.value == "other" and not frame.silence_requested:
+            quiet = False
+        if quiet or (frame and frame.silence_requested):
             bank = move = "quiet"
             decision["motion"] = "still"
         else:
@@ -85,7 +116,11 @@ def plan(pid, text, previous, decision, state):
                     and type(count) is int and 0 < count < 10000):
                 turn = count
             bank = "continued" if turn else "first"
-            move = seq[0] if not turn else seq[1 + (turn - 1) % (len(seq) - 1)]
+            if profile and frame:
+                from .dialogue_engine import choose_move
+                move = choose_move(profile, frame, message, prior, bool(turn), seq)
+            else:
+                move = seq[0] if not turn else seq[1 + (turn - 1) % (len(seq) - 1)]
             turn += 1
             if move == "space":
                 decision["motion"] = "still"
@@ -94,7 +129,7 @@ def plan(pid, text, previous, decision, state):
         if behavior == "close" and "晚安" in message:
             move = "goodnight"
         if behavior != "repair" or not state.get("correction"):
-            bank = behavior
+            bank = move
     elif behavior == "chat" and _HELLO.fullmatch(message):
         bank = move = "chat"
     decision["card"] = {"id": pid, "version": data["version"], "move": move, "bank": bank}
@@ -113,6 +148,8 @@ def select_demo(rows, card, previous, state):
 
 def direction(card, recent):
     data = _load(card["id"])
+    if not data:
+        return _MOVES[card["move"]]
     seen = "\n".join(recent[-data["cooldown_turns"]:])
     used = [s for s in data["signature_phrases"] if s in seen]
     return _MOVES[card["move"]] + (" 本轮略去已出现的口头禅：" + "、".join(used) if used else "")
@@ -122,16 +159,18 @@ def fallback(card, recent, violates):
     """Only generic social moves use the bank. Help, recall and factual corrections bypass it."""
     if not card or not card["bank"]:
         return None
-    if card["move"] == "goodnight":
-        return "晚安啦，做个好梦。" if card["id"] == "yui" else "嗯，晚安。"
     data = _load(card["id"])
+    if not data:
+        return None
     key = card["bank"]
     bank = data["responses"]
     if key in ("first", "continued", "quiet"):
         bank = bank["listen"]
     valid = [line for line in bank[key] if not violates(line)]
     pool = [line for line in valid if line not in recent[-data["cooldown_turns"]:]]
-    return random.choice(pool or valid) if valid else None
+    if pool:
+        return random.choice(pool)
+    return next((x for x in valid if x not in recent[-1:]), valid[0] if valid else None)
 
 
 def edit_repetition(text, card, recent):
@@ -139,6 +178,8 @@ def edit_repetition(text, card, recent):
     if not card or not recent or not card["bank"]:
         return text
     data = _load(card["id"])
+    if not data:
+        return text
     history = recent[-data["cooldown_turns"]:]
     if text.strip() in history:
         return ""

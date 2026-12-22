@@ -1030,6 +1030,12 @@ class PersonaPromptPatchIn(BaseModel):
     color: str | None = None
     personality: str | None = None
     speech: str | None = None
+    relationship: str | None = None
+    scenario: str | None = None
+    boundary: str | None = None
+    greetings: list[str] | None = None
+    examples: list[str] | None = None
+    rhythm: list[str] | None = None
     catchphrases: list[str] | None = None
     cares: str | None = None
     voice: dict[str, list[str]] | None = None
@@ -1056,10 +1062,10 @@ def prompts_overview():
         "file": {"path": src["path"], "updated_at": src["updated_at"],
                  "personas": src["personas"], "source_mode": personas._SOURCE_MODE},
         "guards": personas.guards_text(),
-        "backups": personas.list_prompt_backups()[:20],
+        "backups": personas.list_prompt_backups(),
         "personas": [{"id": p["id"], "name": p["name"], "emoji": p.get("emoji", ""),
                       "category": p["category"], "tag": p.get("tag", ""),
-                      "heal_target": p.get("heal_target", "")}
+                      "heal_target": p.get("heal_target", ""), "examples": p.get("examples", [])}
                      for p in personas.PERSONAS],
     }
 
@@ -1091,6 +1097,16 @@ def persona_markdown(pid: str):
 
 class PersonaMarkdownIn(BaseModel):
     markdown: str = Field(..., min_length=10)
+
+
+@router.post("/prompts/persona/{pid}/preview")
+def persona_markdown_preview(pid: str, data: PersonaMarkdownIn):
+    try:
+        return personas.preview_persona_markdown(pid, data.markdown)
+    except KeyError:
+        raise HTTPException(404, "角色不存在")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 @router.put("/prompts/persona/{pid}/markdown")

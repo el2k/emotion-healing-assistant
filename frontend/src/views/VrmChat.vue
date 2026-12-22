@@ -74,7 +74,7 @@
           <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="crisis" class="crisis">⚠️ {{ crisis }}</div>
           <div v-if="!messages.length && !typing" class="hello">
-            <strong>今天想聊些什么？</strong>
+            <strong>{{ yui.greetings?.length ? yui.greetings[sessionId % yui.greetings.length] : '今天想聊些什么？' }}</strong>
             <p>发一条消息，或者选个话题开始。</p>
           </div>
         </div>

@@ -26,6 +26,8 @@ _REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|�
 _QUOTE_RE = re.compile(r"[“「『\"](.*?)[”」』\"]")
 _DOUBLE_NEG_ADVICE_RE = re.compile(r"并不是不想听建议|不是不需要建议|并非不想听建议")
 _FRUSTRATION_RE = re.compile(r"倒霉|被说|被骂|被批|被怼|搞砸|失败|难过|委屈|烦|累|惨|吐槽|不顺")
+_CONTINUING_RE = re.compile(r"我(?:最|更|真正|其实|一直)?在意的|让我(?:在意|难受|介意)的|尤其是|更让人|还有一点|更何况|偏偏|明明|光是.{1,12}就")
+_NEW_RESULT_RE = re.compile(r"好消息|好开心|好高兴|终于成功|通过[啦了]|拿到[了]?\s*offer|解决了|搞定了", re.I)
 
 # 位置也参与决策：同一句里以最后一项明确意愿为准。
 _ADVICE_ALLOW = (
@@ -39,7 +41,8 @@ _ADVICE_DECLINE = (
     r"不要.{0,5}建议", r"不想听建议", r"不想.{0,3}建议", r"别.{0,3}支招",
     r"不要.{0,3}支招", r"不想知道怎么办", r"不想.{0,6}怎么办", r"不需要.{0,6}办法",
     r"不用.{0,6}办法", r"只想.{0,4}吐槽", r"就想.{0,4}吐槽", r"只想说说",
-    r"只想静一静", r"想静一静", r"只想安静", r"想一个人待着",
+    r"只想静一静", r"(?<!不)想静一静", r"(?<!不)想安静", r"想一个人待着",
+    r"(?<!不)想静静", r"别说话", r"不用说话", r"让我静一静",
     r"先听我说", r"听我说就好", r"听我说", r"算了",
 )
 _QUESTION_DECLINE = (
@@ -206,6 +209,10 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "listen", "topic_advice_declined"
     elif _FRUSTRATION_RE.search(own_text):
         behavior, reason = "listen", "frustration_overrides_positive_tone"
+    elif (state["last_behavior"] == "listen" and _CONTINUING_RE.search(own_text)
+          and not _NEW_RESULT_RE.search(own_text) and intent != "求助"):
+        # 对方可能只是在补述前一轮投入的心力；单句情绪分类看不到这层上下文。
+        behavior, reason = "listen", "continuing_detail"
     elif intent == "分享" or emotion_type in ("喜悦", "感恩"):
         behavior, reason = "celebrate", "positive_share"
     elif intent == "求助" and own_text == text:

@@ -22,7 +22,7 @@ from ..emotion import intent as intent_mod
 from ..models import ChatSession, EmotionRecord, Message
 from ..timeutil import utcnow
 from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
-from . import demonstration_service
+from . import demonstration_service, role_card
 from . import knowledge_retrieval
 from . import persona_memory_service
 from .healing_templates import get_reply as crisis_reply
@@ -301,14 +301,16 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         decision = None
         next_policy_state = None
         if pilot:
+            previous = _latest_policy_state(db, session_id)
             decision, next_policy_state = dialog_policy.decide(
                 text=content, persona_id=persona_id, intent=intent,
                 risks=emotion.get("high_risk") or (["high_risk"] if high_risk else []),
                 emotion_type=emotion.get("emotion_type"), trajectory=trajectory,
-                previous_state=_latest_policy_state(db, session_id),
+                previous_state=previous,
                 recent_replies=trajectory["recent_replies"],
                 image_only=msg_type == "image" and not content.strip(),
             )
+            role_card.plan(persona_id, content, previous, decision, next_policy_state)
         if decision is None:
             action = dialog_flow.pick_action(trajectory, emotion)
         elif decision.get("action_kind") == "crisis":
@@ -320,8 +322,12 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             if article:
                 action["article_ref"] = article
         strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion, decision=decision)
+        if decision and decision.get("card"):
+            strategy_text += "\n" + role_card.direction(decision["card"], trajectory["recent_replies"])
         length_text = dialog_flow.length_hint(
             intent, decision.get("behavior") if decision else None)
+        if decision and decision.get("card", {}).get("move") == "quiet":
+            length_text = "只需一句，最多 12 字。"
         span.output = {"level": trajectory["level"], "label": trajectory["label"],
                        "consecutive_neg": trajectory["consecutive_neg"],
                        "dominant_emotion": trajectory["dominant_emotion"],
@@ -354,6 +360,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
     if decision is not None:
         demonstration_rows = demonstration_service.retrieve(
             persona_id, decision["behavior"], content, decision)
+        if decision.get("card"):
+            demonstration_rows = role_card.select_demo(
+                demonstration_rows, decision["card"], previous, next_policy_state)
     demonstration_text = demonstration_service.build_prompt(demonstration_rows)
     with tracer.span(NODE_MEMORY, input_data={"scope": "persona_demonstrations",
                                               "persona": persona_id}) as demo_span:
@@ -388,6 +397,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             "allow_question": decision["allow_question"],
             "policy_version": decision["version"],
         })
+        if decision.get("card"):
+            flow["role_move"] = decision["card"]["move"]
+            flow["card_version"] = decision["card"]["version"]
     db.rollback()
 
     # 4) 下发 meta 事件（流式模式：让前端先展示情绪标签与行动卡片）

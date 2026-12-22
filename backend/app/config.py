@@ -124,6 +124,7 @@ class Settings:
 
     # --- 对话工程试点：白名单外角色继续走原有策略 ---
     DIALOG_POLICY_ENABLED = _bool("DIALOG_POLICY_ENABLED", True)
+    ROLE_CARDS_ENABLED = _bool("ROLE_CARDS_ENABLED", True)
     DIALOG_POLICY_PERSONAS = [
         item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "yui,nuan").split(",")
         if item.strip()

@@ -105,7 +105,7 @@
 emotion-healing-assistant/
 ├── assets/
 │   └── personas/
-│       └── raw/              # 30 位角色立绘原图备份（2048×2048，AI 生成）
+│       └── raw/              # 30 位角色高清立绘（1254×1254，AI 生成）
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI 入口（托管前端 dist 与 /uploads 静态资源）
@@ -454,9 +454,9 @@ python -m tests.test_api         # 端到端 API 测试
 
 ## 角色立绘说明
 
-- 23 位角色的立绘均为 **AI 绘制的原创同人形象**，仅参考角色的发色、瞳色、服饰配色与气质进行原创演绎，**不使用、不复制版权方官方美术素材**。
+- [30 位角色立绘总览](assets/personas/overview.jpg)覆盖广场 23 位角色和疗愈室 7 位专家。全套采用清透日系动画风格，由 AI 逐张绘制，详见[生成提示词](assets/personas/prompts.md)。
 - 动漫 / 游戏角色为**同人演绎**，人设描述与台词均为原创，不代表官方设定；如相关权利方提出异议，可替换为纯原创角色。
-- 立绘使用版位于 `backend/uploads/personas/{角色ID}.jpg`（640×640，供前台与后台页面加载）；**2048×2048 原图备份**统一存放在 `assets/personas/raw/{角色ID}.jpg`。
+- 网页使用 `backend/uploads/personas/{角色ID}.jpg`（640×640）。高清版存放在 `assets/personas/raw/{角色ID}.jpg`（1254×1254）。
 - 更换形象：直接覆盖 `backend/uploads/personas/` 下的同名文件即可（建议 640×640）；如需重新裁切或换尺寸，从 `assets/personas/raw/` 取原图处理。
 
 ## 管理平台入口

@@ -848,21 +848,22 @@ def _check_llm_model_pool(client, snapshot):
     token = _token(client, "13977770000")
     h = {"Authorization": f"Bearer {token}"}
 
-    # 1) 用户端：可选模型列表（种子 4 个通义千问）
+    # 1) 用户端：可选模型列表（仅开放通过普通和流式验证的五个文本模型）
     r = client.get("/api/chat/models", headers=h)
     assert r.status_code == 200, r.text
     data = r.json()
     ids = [m["id"] for m in data["models"]]
     assert len(ids) >= 5, ids
-    assert {"qwen-plus", "qwen-flash", "qwen-max", "qwen-long", "deepseek-v3"} <= set(ids), ids
+    assert {"qwen4-max", "qwen4-35b-a3b", "kimi-k3.1-pro", "deepseek-v4.1-flash-1214", "glm-5.4"} == set(ids), ids
+    assert data["current"] == "qwen4-max"
     assert data["current"] in ids, (data["current"], ids)
     assert any(m["is_default"] for m in data["models"])
     assert all(m["name"] for m in data["models"])
 
     # 2) 选择模型并持久化
     assert client.post("/api/chat/model", headers=h,
-                       json={"model": "qwen-flash"}).status_code == 200
-    assert client.get("/api/chat/models", headers=h).json()["current"] == "qwen-flash"
+                       json={"model": "qwen4-35b-a3b"}).status_code == 200
+    assert client.get("/api/chat/models", headers=h).json()["current"] == "qwen4-35b-a3b"
     # 非法模型拒绝
     assert client.post("/api/chat/model", headers=h,
                        json={"model": "no-such-model"}).status_code == 400
@@ -885,16 +886,16 @@ def _check_llm_model_pool(client, snapshot):
         assert m["remaining"] == max(0, m["free_quota_tokens"] - m["used_total"]), m
 
     # 5) 改额度 → 剩余同步
-    target = next(m for m in ov["models"] if m["model_id"] == "qwen-flash")
+    target = next(m for m in ov["models"] if m["model_id"] == "qwen4-35b-a3b")
     old_quota = target["free_quota_tokens"]
     assert client.put(f"/api/admin/llm/models/{target['id']}", headers=ah,
                       json={"free_quota_tokens": 5_000_000}).status_code == 200
     t2 = next(m for m in client.get("/api/admin/llm/models", headers=ah).json()["models"]
-              if m["model_id"] == "qwen-flash")
+              if m["model_id"] == "qwen4-35b-a3b")
     assert t2["free_quota_tokens"] == 5_000_000
     assert t2["remaining"] == max(0, 5_000_000 - t2["used_total"])
     exported = json.loads(snapshot.read_text(encoding="utf-8"))
-    assert next(m for m in exported if m["model_id"] == "qwen-flash")["free_quota_tokens"] == 5_000_000
+    assert next(m for m in exported if m["model_id"] == "qwen4-35b-a3b")["free_quota_tokens"] == 5_000_000
     assert client.put(f"/api/admin/llm/models/{target['id']}", headers=ah,
                       json={"free_quota_tokens": old_quota}).status_code == 200
 
@@ -951,7 +952,7 @@ def test_llm_usage_recorded(client):
     async def fake_analyze(text, model=None):
         return {"emotion_type": "焦虑", "polarity": "negative", "score": 0.7,
                 "heal_score": 0.6, "high_risk": [], "suggestion": "",
-                "source": "llm", "model": model or "qwen-plus",
+                "source": "llm", "model": model or "qwen4-max",
                 "usage": {"prompt_tokens": 80, "completion_tokens": 20,
                           "total_tokens": 100}}
 
@@ -967,7 +968,7 @@ def test_llm_usage_recorded(client):
         emotion_llm.analyze = fake_analyze
         llm_client.chat = fake_chat
         r = client.post(f"/api/chat/sessions/{sid}/messages",
-                        json={"content": "压力大睡不着", "model": "qwen-flash"},
+                        json={"content": "压力大睡不着", "model": "qwen4-35b-a3b"},
                         headers=h)
         assert r.status_code == 200, r.text
         body = r.json()
@@ -978,7 +979,7 @@ def test_llm_usage_recorded(client):
         emotion_llm.analyze = orig_analyze
         llm_client.chat = orig_chat
 
-    # 两条用量：analyze(100) + reply(250)，模型为请求指定的 qwen-flash
+    # 两条用量：analyze(100) + reply(250)，模型为请求指定的 qwen4-35b-a3b
     db = SessionLocal()
     try:
         rows = (db.query(LLMUsageLog)
@@ -987,7 +988,7 @@ def test_llm_usage_recorded(client):
         assert len(rows) == 2, [(r.scene, r.total_tokens) for r in rows]
         assert {r.scene for r in rows} == {"analyze", "reply"}
         assert sum(r.total_tokens for r in rows) == 350
-        assert all(r.model == "qwen-flash" for r in rows), [r.model for r in rows]
+        assert all(r.model == "qwen4-35b-a3b" for r in rows), [r.model for r in rows]
     finally:
         db.close()
 
@@ -995,7 +996,7 @@ def test_llm_usage_recorded(client):
     a = client.post("/api/auth/login", json={"phone": "13800000000", "password": "admin123"})
     ah = {"Authorization": "Bearer " + a.json()["token"]}
     ov = client.get("/api/admin/llm/models", headers=ah).json()
-    flash = next(m for m in ov["models"] if m["model_id"] == "qwen-flash")
+    flash = next(m for m in ov["models"] if m["model_id"] == "qwen4-35b-a3b")
     assert flash["used_total"] >= 350, flash
     assert flash["calls_total"] >= 2, flash
 

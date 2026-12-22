@@ -15,3 +15,9 @@ SHA-256 `f04f0585aa73d47843ffe1a3042e776d679e345a3d7301c349f4d81e641b19bd`
 `classic.webp` is a rendered portrait of the original model. Yui Summer (晴夏), distributed as `yui-summer.vrm`, adapts Alice Chan (Uniform ver.) by edisonlee55. The adaptation changes the face and expressions, iris materials, arms, hair and secondary movement, outfit, skinning, textures and shading. It retains parts of the original geometry, textures, rig and expression targets.
 
 The adapted model, its portrait `summer.webp`, the turnaround `docs/avatars/summer-vrm.png`, the original model portrait and the editable scene `docs/avatars/summer-studio.blend` are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No endorsement by the original creator is implied.
+
+The procedural candidate `docs/avatars/candidates/yui-summer-v2.vrm` and its comparison screenshots are also derived from Alice Chan (Uniform ver.) by edisonlee55 and distributed under CC BY-SA 4.0. It was initially produced as a candidate before formal replacement.
+
+On 2026-12-22, after user confirmation, the formal `yui-summer.vrm` was overwritten with the v2 candidate content. The previous formal file is backed up at `docs/avatars/backups/yui-summer-formal-80c2dfa0.vrm`. Both versions remain under CC BY-SA 4.0 with the same original attribution.
+
+> AI生成

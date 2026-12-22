@@ -177,8 +177,94 @@ git show --format=fuller --name-status --shortstat <commit>
 - 后端 pytest 329 通过，1 条警告。前端 npm run build 通过，有大文件警告。临时 SQLite 与 Playwright 验证普通聊天入口、3D 跳转、形象切换、草稿保留与拍手。对话普通及 SSE 均有独立反例。外部模型、真实扣费和线上环境未复验。命令、原始输出、资产哈希及优先级见报告。
 - 广场主要流程通过，人数口径待修。晴夏在用文件与交接基线相同。对话暂缓全量发布，后续先处理事件误写与拒绝建议失效，再验证试点范围、用量记录和盲测。
 
+### 2026-12-22 · TeleAgent · Codex 独立验收返工
+
+- 记录 ID：20261222-acceptance-rework-01
+- AI 产品／客户端：TeleAgent
+- 底层模型与版本：未知（按台账口径不记录路由名）
+- 会话证据：当前用户会话；无导出文件
+- 操作者／交接人：用户提出按 Codex 报告逐项返工
+- 开始／结束时间：2026-12-22（本机时间）
+- 基准分支与 commit：开工基准 main / `52b7bf2`；收尾期间出现并发提交 `768c64d`，其中已包含多数返工文件与新增回归。该提交不是本会话单独创建，归属未确认；当前工作区仍有本条台账、`backend/app/personas.py`、`backend/app/services/llm_reply.py`、`backend/prompts/personas.md` 等未提交差异，以及他人图片资源改动。
+- 开工 `git status --short` 摘要：存在大量他人/历史未提交改动；本次只认领下列返工文件
+- 目标：优先修复两个 P0（事件误写/误召回、拒绝建议失效），再返工试点白名单、降级用量、记忆读取开关、会话人数文案；保留原有验收条件
+- 非目标：不发布全量角色，不做 3D 模型精修，不伪造人工盲评，不改动线上部署或真实用户数据
+- 输入文档：`AI_WORKLOG.md`、`docs/acceptance-2026-12-22/README.md`、`dialogue.txt`、Codex 临时探针 `.temp/accept_dialogue.py`、`.temp/accept_browser.py`
+- 归属证据等级：B（当前会话实际修改与验证）
+- 实际修改文件：`backend/app/services/persona_memory_service.py`、`backend/app/services/dialog_policy.py`、`backend/app/services/llm_reply.py`、`backend/app/personas.py`、`backend/app/config.py`、`backend/app/services/chat_service.py`、`backend/.env.example`、`backend/prompts/personas.md`、`frontend/src/views/Personas.vue`、`AI_WORKLOG.md`；新增回归 `backend/tests/test_acceptance_p0.py`、`backend/tests/test_acceptance_followup.py`；恢复/调整既有测试 `backend/tests/test_features.py`、`backend/tests/test_dialog_policy.py`、`backend/tests/test_persona_memory.py`
+- 新 commit：本会话未主动提交；并发提交 `768c64d` 已纳入多数返工文件，Author/Committer 归属按 Git 元数据另行核对，不在此猜测
+- 先失败证据：P0 原始反例回归首轮 21 failed / 3 passed；后续项首轮 8 failed / 1 passed，包含雏田第三轮工具卡和疗愈角色原语料断言
+- 修复后验证：P0 回归 26 passed；后续项 9 passed；完整后端 `.\.venv\Scripts\python.exe -X utf8 -m pytest -q --disable-warnings --tb=short` 为 362 passed / 1 warning；前端 `npm run build` 通过，保留大 chunk 警告；Codex 原始浏览器探针复跑通过，23 张立绘、6 张热门卡、桌面/移动布局、搜索/分类/重试、普通聊天与 3D 跳转、形象切换草稿保留、拍手动作均正常，同一用户两个会话显示“2 次会话”，页面脚本错误 0
+- 前后行为对照：朋友/否定/假设/引述面试不再写入事件；“我没有取消面试”不再覆盖有效安排；问猫名不再召回面试；“别给我建议”等由 help/允许建议改为 listen/禁止建议与追问；“帮我写一句道歉的话”改为 help 且给出道歉句；“他没跟我说晚安”不再 close；“哈哈真倒霉”不再 celebrate；换话题讲天文不再固定小猫笑话；“你先去喝杯水”“要不你先去散步”“告诉我你现在在哪里”均被输出检查拦截；降级回复保留模型与 token 用量，普通/SSE 各只记录一次
+- 安全与计费影响：危机固定模板、积分不足、断连不提交、并发只扣一次等既有回归保留并通过；未复验真实外部模型扣费或线上支付
+- 已知缺陷／未覆盖场景：20 组独立盲评未执行，自然度仍未验收；3D 模型文件未变，精修未验收；记忆抽取仍保守，主要覆盖面试/工作等明确事实，复杂长句可能跳过；输出检查仍为规则启发式，可能误伤或漏判；受限流式仍缓冲完整正文，首字延迟代价保留；PostgreSQL、Docker、线上服务、实体手机和语音未复测
+- 回退方法：只反向应用本次列出的返工差异；不要整仓检出。若需恢复全量试点，可单独把 `DIALOG_POLICY_PERSONAS`/`PERSONA_MEMORY_PERSONAS` 设为 `*`，但必须重新验收非试点角色
+- 下一步／接收人：先由维护者确认是否发布柚子/小窝试点；随后补 20 组未用于示范的固定模型盲评，再决定全量推广；3D 精修另开任务
+- 收尾 `git status --short` 摘要：仍有大量并发改动；本次未提交，未触碰其他 AI 的 3D、全站 UI、部署和数据基础设施文件
+
+### 2026-12-22 · TeleAgent · 晴夏 v2 程序化候选
+
+- 记录 ID：20261222-summer-v2-candidate-01
+- AI 产品／客户端：TeleAgent
+- 底层模型与版本：未知（按台账口径不记录路由名）
+- 会话证据：当前用户会话；无导出文件
+- 操作者／交接人：用户确认“可以”后开始程序化候选
+- 开始／结束时间：2026-12-22（本机时间）
+- 基准分支与 commit：main / `768c64d` 后工作区；正式 VRM 基线哈希 `80c2dfa0…`
+- 目标：在不覆盖正式 VRM、不安装 VRM 扩展的前提下，产出可网页试装的晴夏 v2 候选、同机位对照和交接记录
+- 非目标：不替换线上默认形象，不声称手工精修最终通过，不做人工美术雕刻，不改动对话/计费逻辑
+- 输入文档与素材：`docs/avatars/README.md`、`tools/avatars/rebuild_summer.py`、`frontend/public/models/alice-chan-uniform.vrm`、Alice Chan CC BY-SA 4.0 许可
+- 归属证据等级：B（当前会话实际生成与验证）
+- 实际修改/新增文件：`tools/avatars/rebuild_summer_v2.py`、`docs/avatars/candidates/yui-summer-v2.vrm`、`docs/avatars/candidates/*.png`、`docs/avatars/README.md`、`frontend/public/models/alice-chan-LICENSE.md`、`AI_WORKLOG.md`
+- 新 commit：未提交
+- 候选哈希：`7e7b83e98d92ad77ba74fe01bb9d19dfcbafd4ff7494614fb58b4c2a2301d6dc`；大小 13,244,420 字节；正式 `yui-summer.vrm` 哈希未变
+- 结构校验：196 节点、2 skin、192 关节、57 面部形态键、5 弹簧骨组、54 humanoid 骨骼、13 材质、14 图片，与正式版一致
+- 网页试装：临时路由拦截 `avatar.vrm`，未写入正式 public；正式/候选近景、全身、挥手、拍手、跳跃、转身、切换后截图已生成；候选拍手/跳跃/转身/切回晴夏再切回候选通过，草稿保留，页面脚本错误 0；调试显示 18 表情、左右各 15 指骨、idle/talk/wave 资源
+- 视觉复核：近景未见面部崩坏、眼嘴缺失、头发黑块或领口严重错位；全身未见四肢缺失、穿肩/穿领、裙装破面或鞋袜异常。该结论仅为严重可用性检查
+- 已知缺陷／未覆盖场景：标准正/侧/背三视图未单独导出；眨眼、眼神、口型、语音未逐项实测；加载时间、帧率、内存未测；脸部拓扑、发束自然度、侧面领口仍需人工美术判断；候选未接入正式 builtInLooks
+- 回退方法：候选独立存放于 `docs/avatars/candidates/`，删除或忽略即可；正式模型和页面加载逻辑未改。正式发布前必须同步署名、缩略图、白名单和回退版本
+- 下一步／接收人：维护者决定是否进入手工精修或外部优质授权模型路径；若继续程序化迭代，应补标准三视图、表情/口型实测和性能记录
+- 收尾 `git status --short` 摘要：仍有并发图片资源改动；本次只认领上述候选、脚本、文档和台账
+
+### 2026-12-22 · TeleAgent · 晴夏 v2 覆盖正式模型与回退备份
+
+- 记录 ID：20261222-summer-v2-formal-overwrite-01
+- AI 产品／客户端：TeleAgent
+- 底层模型与版本：未知（按台账口径不记录路由名）
+- 会话证据：当前用户会话；用户先要求“覆盖之后试试，原先的版本备份一下”，随后在确认问题中选择“确认覆盖并复测”
+- 操作者／交接人：用户
+- 开始／结束时间：2026-12-22（本机时间）
+- 基准分支与 commit：main / `768c64d` 后工作区
+- 目标：备份原版正式晴夏 VRM，经确认后用 v2 候选覆盖正式文件，并复测正式入口
+- 非目标：不改页面加载逻辑、不更新缩略图、不声称表情/口型/语音/性能已逐项验收
+- 实际修改/新增文件：`frontend/public/models/yui-summer.vrm`、`docs/avatars/backups/yui-summer-formal-80c2dfa0.vrm`、`docs/avatars/candidates/formal-v2-*.png`、`docs/avatars/README.md`、`frontend/public/models/alice-chan-LICENSE.md`、`AI_WORKLOG.md`
+- 新 commit：未提交
+- 覆盖前备份：`docs/avatars/backups/yui-summer-formal-80c2dfa0.vrm`，SHA-256 `80c2dfa0408cc3638dcf02fc0403042a6751d63a50b928a2a7d65d5f9046583c`
+- 覆盖后正式文件：SHA-256 `7e7b83e98d92ad77ba74fe01bb9d19dfcbafd4ff7494614fb58b4c2a2301d6dc`，大小 13,244,420 字节
+- 复测：重建 `.temp/accept-ui` 后，网络请求确认 `yui-summer.vrm` 返回 13,244,420 字节；晴夏入口、近景/全身、挥手/拍手/跳跃/转身、切到初遇再切回、刷新后选中态和草稿保留通过；页面脚本错误 0；调试显示 18 表情、左右各 15 指骨、idle/talk/wave 资源
+- 已知缺陷／未覆盖场景：`summer.webp` 缩略图未更新；标准三视图、眨眼/眼神/口型/语音、加载时间/帧率/内存仍未逐项实测；美术精修最终通过仍需人工判断
+- 回退方法：`Copy-Item -LiteralPath '.\docs\avatars\backups\yui-summer-formal-80c2dfa0.vrm' -Destination '.\frontend\public\models\yui-summer.vrm' -Force`，随后重新构建/刷新并复测晴夏与初遇
+- 下一步／接收人：若继续迭代，补缩略图、标准三视图、表情/口型实测和性能记录；若效果不达标，按备份回退
+- 收尾 `git status --short` 摘要：仍有并发二维立绘/图片资源改动；本次只认领正式 VRM、备份、覆盖后截图、3D 文档、许可和台账
+
 ---
 
 本文件是协作台账，不是成果宣传页。宁可写「归属未确认」「未复验」「进行中」，也不要用推测补齐历史。
 
 > AI生成
+
+### 2026-12-22 · Codex · 角色立绘重绘（B，当前会话）
+
+- 开工基准 main / `768c64d`。范围为二维角色图片、展示验证及相关文档。已有台账、人设与对话代码、3D 文档与候选、旧概念图及根目录图片删除等差异均保留，不归入本次成果。
+
+> AI生成
+ 
+### 2026-12-22 · Codex · 角色卡工程与 VRM 协同开发
+
+- 开工基准 main / `768c64d`。先验收返工基线，再分配独立文件给 TeleAgent。保留已有立绘、台账、对话、VRM 等未提交差异。负责角色卡运行时、联调、专业建模评估和验收。
+
+### 2026-12-22 · Codex · 二维角色立绘重绘收尾
+
+- 用户看过四格风格样图后选定清透日系动画，授权重绘全部 30 位。使用内置 imagegen 逐张生成。更新 `assets/personas/raw/*.jpg`（1254×1254）和 `backend/uploads/personas/*.jpg`（640×640）各 30 张，新增 `assets/personas/overview.jpg`、`assets/personas/prompts.md`，同步 README 与本台账。未提交。
+- 验证：PowerShell 检查两套文件名及各 30 个不同哈希。运行 `py -3.12 -X utf8 .temp/portrait-redesign-check.py`（本地临时脚本，Vite 5197 代理本机后端图片，隔离登录及角色数据），Edge 1440×1050、390×844 均成功解码广场 23 张、热门 6 张、疗愈室 7 张和确认框头像，广场无横向溢出，搜索、分类、重试入口和键盘聚焦通过，无页面脚本错误。已核对总览和页面截图，未实测登录后的真实聊天、管理后台及线上环境。
+- 收尾工作区仍有并发 VRM、角色卡、台账等差异，及既有旧图删除。回退可从 `768c64d` 仅取回上述两组同名 JPG，撤销本次说明和总览、提示词文件，保留其他工作流修改。

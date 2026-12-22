@@ -19,6 +19,7 @@ import json
 import logging
 import time
 from typing import AsyncIterator
+from urllib.parse import urlparse
 
 import httpx
 
@@ -70,6 +71,12 @@ def _payload(model: str | None, messages: list[dict], temperature: float,
              stream: bool) -> dict:
     p = {"model": model or settings.LLM_MODEL, "messages": messages,
          "temperature": temperature}
+    # 百炼的同一兼容端点按模型校验参数。其他供应商保留原有协议。
+    if urlparse(settings.LLM_BASE_URL).hostname == "dashscope.aliyuncs.com":
+        if p["model"] in {"qwen4-max", "qwen4-35b-a3b", "deepseek-v4.1-flash-1214"}:
+            p["enable_thinking"] = False
+        elif p["model"] in {"kimi-k3.1-pro", "glm-5.4"}:
+            p.pop("temperature")
     if stream:
         p["stream"] = True
         p["stream_options"] = {"include_usage": True}  # 末尾 chunk 返回 token 用量

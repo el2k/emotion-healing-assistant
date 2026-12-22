@@ -8,13 +8,17 @@ from contextlib import aclosing
 import re
 
 from .. import personas
-from . import llm_client
+from . import llm_client, role_card
 
 
 def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
               policy: dict | None, user_message: str = "",
               memory_events: list[dict] | None = None) -> str:
     if policy:
+        choice = role_card.fallback(policy.get("card"), recent_replies,
+                                    lambda line: _policy_violation(line, policy))
+        if choice:
+            return choice
         return personas.policy_fallback_reply(
             persona_id, emotion, policy, recent_replies=recent_replies,
             user_message=user_message, memory_events=memory_events)
@@ -38,7 +42,7 @@ def _policy_violation(text: str, policy: dict | None) -> str:
             "建议", "办法", "步骤", "试试", "练习", "深呼吸", "要不要", "不妨",
             "不如", "应该", "先做", "先吃", "先休息", "一步一步", "可以写", "可以说",
             "先去", "去喝", "去走", "散步", "喝杯水", "出去走", "要不", "你可以",
-            "试着", "休息一下", "睡一觉", "吃点",
+            "试着", "休息一下", "睡一觉", "吃点", "松开", "放松", "吸气", "呼气",
         )
         for marker in advice_markers:
             for match in re.finditer(re.escape(marker), text):
@@ -99,6 +103,9 @@ async def generate(emotion: dict, user_message: str = "",
     非 LLM 来源时为空 dict。include_messages=True 时附 "messages"（发给 LLM 的
     完整消息数组，仅供链路追踪展示；llm_usage.record 只读 token 字段，不会落库）。
     """
+    if (policy or {}).get("card", {}).get("move") == "quiet":
+        return _fallback(persona_id, emotion, recent_replies or [], policy,
+                         user_message, persona_memory_events), "template", {}
     if llm_client.configured():
         used_model = model or llm_client.settings.LLM_MODEL
         messages = _build_messages(emotion, user_message, history, profile_text,
@@ -107,7 +114,8 @@ async def generate(emotion: dict, user_message: str = "",
         reply, usage = await llm_client.chat(messages, scene="reply",
                                              model=used_model, temperature=0.75)
         if reply:
-            violation = _policy_violation(reply, policy)
+            reply = role_card.edit_repetition(reply, (policy or {}).get("card"), recent_replies)
+            violation = not reply or _policy_violation(reply, policy)
             extra = {"messages": messages} if include_messages else {}
             if violation:
                 return (_fallback(persona_id, emotion, recent_replies or [], policy,
@@ -147,7 +155,7 @@ async def generate_stream(emotion: dict, user_message: str = "",
 
     断路器 OPEN 或 LLM 未配置时直接 yield 模板回复（一次性）。
     """
-    if not llm_client.configured():
+    if (policy or {}).get("card", {}).get("move") == "quiet" or not llm_client.configured():
         reply = _fallback(persona_id, emotion, recent_replies or [], policy,
                           user_message, persona_memory_events)
         yield {"type": "chunk", "content": reply}
@@ -186,7 +194,10 @@ async def generate_stream(emotion: dict, user_message: str = "",
                "model": used_model, "usage": usage, **extra}
         return
 
-    violation = _policy_violation(full_content, policy)
+    if buffered:
+        full_content = role_card.edit_repetition(
+            full_content, (policy or {}).get("card"), recent_replies)
+    violation = not full_content or _policy_violation(full_content, policy)
     if violation:
         reply = _fallback(persona_id, emotion, recent_replies or [], policy,
                           user_message, persona_memory_events)

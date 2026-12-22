@@ -24,7 +24,7 @@ def _token(client, phone="13966660000"):
     return r.json()["token"]
 
 
-def test_personas(client):
+def test_personas(client, monkeypatch):
     token = _token(client)
     h = {"Authorization": f"Bearer {token}"}
     r = client.get("/api/chat/personas", headers=h)
@@ -89,6 +89,15 @@ def test_personas(client):
                     json={"title": "和柚子的3D时光", "persona_id": "yui"})
     assert r.status_code == 200
     yui_sid = r.json()["id"]
+    from app.config import settings
+    from app.services.role_card import _load
+    card_reply = client.post(f"/api/chat/sessions/{yui_sid}/messages",
+                             json={"content": "今天好难过"}, headers=h).json()
+    assert card_reply["flow"]["role_move"] == "side"
+    assert card_reply["reply"]["content"] in _load("yui")["responses"]["listen"]["first"]
+    assert card_reply["reply"]["content"] not in _load("nuan")["responses"]["listen"]["first"]
+    # 同一会话关闭角色卡，原有语料仍可回退。
+    monkeypatch.setattr(settings, "ROLE_CARDS_ENABLED", False)
     r3 = client.post(f"/api/chat/sessions/{yui_sid}/messages",
                      json={"content": "今天好难过"}, headers=h).json()
     assert r3["reply"]["content"] in persona_mod.get("yui")["voice"]["neg"]

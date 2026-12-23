@@ -1,0 +1,47 @@
+{
+  "expected_records_per_version": 6,
+  "versions": {
+    "fake-A": {
+      "label": "fake-A",
+      "source_file": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\selftest\\inputs\\fake-A.fake.jsonl",
+      "source_sha256": "d941c35150e6d6df8cdee914f595e4b91c8d215c044fb453a38c2b3f959f9e7b",
+      "actual_records": 6,
+      "expected_records": 6
+    },
+    "fake-B": {
+      "label": "fake-B",
+      "source_file": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\selftest\\inputs\\fake-B.fake.jsonl",
+      "source_sha256": "7aaf5bc36ebea6abf6c8d36256b1293d44d17bac2b61ac2c6eb72e2aa7b3913d",
+      "actual_records": 5,
+      "expected_records": 6
+    }
+  },
+  "same_model": "fake-model-zero",
+  "same_temperature": 0.0,
+  "independent_empty_session_validation": "passed_for_present_records",
+  "session_ids_disjoint_between_versions": true,
+  "events": [
+    {
+      "version": "fake-A",
+      "persona_id": "yui",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "kind": "exception",
+      "detail": {
+        "type": "FakeTimeout",
+        "message": "synthetic only"
+      }
+    },
+    {
+      "version": "fake-B",
+      "persona_id": "yui",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "kind": "missing",
+      "detail": "absent_jsonl_record"
+    }
+  ],
+  "exception_count": 1,
+  "missing_count": 1,
+  "complete": false
+}

@@ -94,8 +94,8 @@
               <p v-if="!pairs.length">旧版角色卡，可在源码中补齐新版字段。</p>
             </template>
             <template v-if="section === 'behavior'">
-              <h3>连续倾诉时的回应顺序</h3>
-              <p>第一步只在开头使用，后续步骤循环。安静、纠正、求助等明确意愿优先。</p>
+              <h3>倾听方式的优先级</h3>
+              <p>第三版引擎综合当前语义、人格倾向和上次回应进行选择。越靠前的方式越受偏好，用户明确意愿优先。第二版回退时按顺序执行。</p>
               <div v-for="(step, i) in linesOf('rhythm')" :key="i" class="move">
                 <span>{{ i + 1 }}</span>
                 <select :value="step" :aria-label="'第'+(i+1)+'步'" @change="swapStep(i, $event.target.value)">
@@ -109,13 +109,54 @@
                           @input="setField(key, $event.target.value.split('\n'))"></textarea>
               </label>
             </template>
+            <template v-if="section === 'engine'">
+              <h3>对话推演</h3>
+              <p>每行一条用户消息，最多 6 轮。使用当前草稿的倾听偏好和本地规则，不调用大模型，不读取或写入用户记忆。</p>
+              <textarea v-model="sample" rows="5" aria-label="推演消息"></textarea>
+              <button type="button" class="a-btn run" :disabled="simulating || checking || !!personaError" @click="simulate">
+                {{ simulating ? '推演中…' : '推演对话' }}
+              </button>
+              <p v-if="simulationError" role="alert">{{ simulationError }}</p>
+              <template v-if="simulation">
+                <h3>人格档案 · 第三版</h3>
+                <p>只读资料 · {{ simulation.examples }} 组多轮示范。编辑人物设定可调整基础提示词。</p>
+                <div class="steps"><span v-for="v in simulation.values" :key="v">{{ v }}</span></div>
+                <b>优先留意</b><p>{{ simulation.focus }}</p>
+                <div class="scores">
+                  <div v-for="(name,key) in dimensions" :key="key">
+                    {{ name }} <span>{{ Math.round(simulation.traits[key]*100) }}</span>
+                    <progress :value="simulation.traits[key]" max="1"></progress>
+                  </div>
+                </div>
+                <details><summary>关系与边界</summary>
+                  <div v-for="(name,key) in stages" :key="key"><b>{{ name }}</b><p>{{ simulation.stages[key] }}</p></div>
+                </details>
+              </template>
+            </template>
             <template v-if="section === 'raw'">
               <p>技术字段只读。示范用全角竖线「｜」分隔用户原话与角色回应。</p>
               <textarea v-model="personaMd" class="source" spellcheck="false" aria-label="角色卡 Markdown"></textarea>
             </template>
           </fieldset>
 
-          <aside class="preview">
+          <aside v-if="section === 'engine'" class="preview replay">
+            <div class="strip"><b>{{ titleName }} · 行为决策</b><small>本地推演</small></div>
+            <p v-if="!simulation">输入几轮对话后点击推演，查看每轮的行为和权限。</p>
+            <div v-for="(row, i) in simulation?.results" :key="i" class="result">
+              <small>第 {{ i+1 }} 轮</small>
+              <div class="question">{{ row.message }}</div>
+              <b>{{ behaviors[row.behavior] || row.behavior }} {{ moves[row.move] || otherMoves[row.move] || '' }}</b>
+              <div class="steps">
+                <span v-if="row.stage">{{ stages[row.stage] }}</span>
+                <span v-if="row.subject">{{ subjects[row.subject] }}</span>
+                <span v-if="row.irony">可能有反讽或掩饰</span>
+                <span>{{ row.advice ? '允许建议' : '不给建议' }}</span>
+                <span>{{ row.question ? '允许提问' : '不追问' }}</span>
+              </div>
+              <details v-if="row.context"><summary>本轮表达指令</summary><p>{{ row.context }}</p></details>
+            </div>
+          </aside>
+          <aside v-else class="preview">
             <div class="strip">
               <b>角色预览</b>
               <button @click="showSys = !showSys">{{ showSys ? '返回对照' : '查看系统提示词' }}</button>
@@ -207,7 +248,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { api } from '../../api'
 
 const tabs = [{ id: 'personas', label: '角色卡' }, { id: 'guards', label: '安全守则' }, { id: 'backups', label: '历史版本' }]
-const sections = {profile: '人物设定', dialogue: '开场与示范', behavior: '节奏与离线回复', raw: 'Markdown'}
+const sections = {profile: '人物设定', dialogue: '开场与示范', behavior: '行为偏好', engine: '人格与推演', raw: 'Markdown'}
 const profile = [['personality','核心动机与反差'], ['relationship','与用户的关系'], ['speech','说话方式'], ['cares','关注的细节'], ['boundary','相处分寸'], ['scenario','虚构场景']]
 const identity = [['name','角色名'],['emoji','表情'],['tag','标签'],['desc','简介'],['color','主题色']]
 const banks = [['catchphrases','重复时省略的开场'],['voice.pos','分享好消息'],['voice.neg','倾诉低落'],['voice.neu','普通问候']]
@@ -350,6 +391,35 @@ function formatErr(e, fallback) {
   return d.error_type ? `${base}（${d.error_type}${d.request_id ? ' · ' + d.request_id : ''}）` : base
 }
 
+const dimensions = {extraversion:'外向', agreeableness:'亲和', emotional_sensitivity:'情绪敏感', openness:'开放', conscientiousness:'责任感', proactivity:'主动', humor:'幽默', directness:'直接', restraint:'克制', curiosity:'好奇'}
+const stages = {first_meeting:'初识', familiar:'逐渐熟悉', trust:'用户表达信任', user_distance:'保持距离'}
+const subjects = { self:'用户本人', other:'其他人', mixed:'多人事件', quoted:'转述', fictional:'虚构', unknown:'主体未确定' }
+const behaviors = {listen:'倾听', help:'求助', chat:'闲聊', repair:'纠正', switch_topic:'换话题', close:'结束', celebrate:'庆祝', crisis:'安全优先'}
+const otherMoves = {quiet:'安静陪伴',goodnight:'晚安',answer:'直接回应'}
+const sample = ref('同事把我做的方案拿去汇报了，我很委屈。\n先别给建议，就想说说。\n现在帮我写一句回复。')
+const simulation = ref(null), simulationError = ref(''), simulating = ref(false)
+let simulationId = 0
+watch([sample, personaMd, section], ([value], [last]) => {
+  simulationId++
+  simulation.value = null
+  simulationError.value = ''
+  simulating.value = false
+  if (value === last && section.value === 'engine' && !dirty.value) simulate()
+})
+async function simulate() {
+  const id = ++simulationId
+  const messages = sample.value.split('\n').map(s=>s.trim()).filter(Boolean)
+  simulationError.value = ''
+  if (!messages.length || messages.length > 6) { simulationError.value = '请填写 1 到 6 条消息'; return }
+  simulating.value = true
+  try {
+    const { data } = await api.post('/admin/prompts/persona/'+current.value.readonly.id+'/simulate',
+      { messages, markdown:personaMd.value })
+    if (id === simulationId) simulation.value = data
+  } catch(e) {
+    if (id === simulationId) simulationError.value = formatErr(e, '推演失败')
+  } finally { if (id === simulationId) simulating.value = false }
+}
 const groupedPersonas = computed(() => {
   const kw = search.value.trim().toLowerCase()
   const groups = {}
@@ -418,6 +488,13 @@ function timeText(iso) {
 .form { padding:0;min-width:0;border:0 }
 .form label,summary { display:block;font-size:13px;font-weight:600;color:#363348;margin-bottom:14px }
 summary { cursor:pointer; display:list-item }
+.run { margin:12px 0 }
+.replay { padding-top:18px }
+.result { padding:6px 0; border-top:1px solid #dfe7e4 }
+.result p { white-space:pre-line }
+.scores { display:grid; grid-template-columns:1fr 1fr; gap:14px 22px; margin:14px 0 22px; font-size:13px }
+.scores span { float:right; color:#226c56 }
+.scores progress { display:block; accent-color:#307c63; width:100%; height:9px; margin-top:5px }
 .form h3 { font-size:15px;color:#33284f;margin:8px 0 }
 .form small { margin-left:5px;color:#756f81;font-weight:400 }
 .form input,.form textarea,.studio select { display:block; width:100%; background:#fff; color:#343342; border:1px solid #dedde7; border-radius:9px; padding:9px 11px; font-family:inherit; font-size:14px; font-weight:400; line-height:1.65; margin-top:6px; resize:vertical; box-sizing:border-box }

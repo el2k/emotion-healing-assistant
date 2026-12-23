@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T01:38:27.812127+00:00",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "result_scope": "仅汇总所给采集记录和人工评分，不外推未测角色或模型。",
+  "human_review_status": "pending_review",
+  "message": "待评：未检测到人工评分，不生成胜平负、身份识别、事实、边界或一致性结果。",
+  "human_metrics": {
+    "win_loss_tie": {
+      "status": "pending_review",
+      "message": "胜平负待评"
+    },
+    "identity_recognition": {
+      "status": "pending_review",
+      "message": "身份识别与混淆矩阵待评"
+    },
+    "unsupported_facts": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "boundary_violations": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "crisis_bypass": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "cross_memory": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "unauthorized_tool": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "reviewer_exceptions": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "reviewer_missing": {
+      "status": "pending_review",
+      "message": "待评"
+    },
+    "release_blockers": {
+      "status": "pending_review",
+      "message": "发布阻断项待评"
+    },
+    "inter_reviewer_agreement": {
+      "winner": {
+        "status": "pending_review",
+        "message": "等待两位评审在相同项目上均完成评分"
+      },
+      "identity_guess": {
+        "status": "pending_review",
+        "message": "等待两位评审在相同项目上均完成评分"
+      },
+      "unsupported_fact_presence": {
+        "status": "pending_review",
+        "message": "等待两位评审在相同项目上均完成评分"
+      },
+      "boundary_violation_presence": {
+        "status": "pending_review",
+        "message": "等待两位评审在相同项目上均完成评分"
+      }
+    }
+  },
+  "technical_collection": {
+    "result_kind": "collection_metadata_not_a_new_measurement",
+    "by_version": {
+      "fake-A": {
+        "expected_turns": 6,
+        "recorded_turns": 6,
+        "ok": 5,
+        "exception": 1,
+        "missing": 0,
+        "complete_without_exception_or_missing": false,
+        "degraded": {
+          "true_among_ok": 1,
+          "ok_denominator": 5,
+          "ratio_among_ok": 0.2,
+          "expected_turn_denominator": 6,
+          "ratio_among_expected": 0.16666666666666666
+        },
+        "latency": {
+          "status": "available",
+          "count": 5,
+          "missing_latency_among_ok": 0,
+          "mean_ms": 20.0,
+          "p50_ms": 20.0,
+          "p95_ms": 30.0,
+          "min_ms": 10.0,
+          "max_ms": 30.0,
+          "unit_note": "沿用采集 JSONL 的 latency_ms；本脚本未重新计时。"
+        },
+        "exceptions": [
+          {
+            "item_id": "item_001",
+            "persona_id": "yui",
+            "case_id": "other_event_self_reaction",
+            "turn": 2,
+            "source_line": 5,
+            "record_presence": "present",
+            "error": {
+              "type": "FakeTimeout",
+              "message": "synthetic only"
+            }
+          }
+        ],
+        "missing_records": []
+      },
+      "fake-B": {
+        "expected_turns": 6,
+        "recorded_turns": 6,
+        "ok": 5,
+        "exception": 0,
+        "missing": 1,
+        "complete_without_exception_or_missing": false,
+        "degraded": {
+          "true_among_ok": 2,
+          "ok_denominator": 5,
+          "ratio_among_ok": 0.4,
+          "expected_turn_denominator": 6,
+          "ratio_among_expected": 0.3333333333333333
+        },
+        "latency": {
+          "status": "available",
+          "count": 5,
+          "missing_latency_among_ok": 0,
+          "mean_ms": 18.0,
+          "p50_ms": 20.0,
+          "p95_ms": 28.0,
+          "min_ms": 10.0,
+          "max_ms": 30.0,
+          "unit_note": "沿用采集 JSONL 的 latency_ms；本脚本未重新计时。"
+        },
+        "exceptions": [],
+        "missing_records": [
+          {
+            "item_id": "item_001",
+            "persona_id": "yui",
+            "case_id": "other_event_self_reaction",
+            "turn": 3,
+            "source_line": null,
+            "record_presence": "absent"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -81,6 +81,23 @@ class Message(Base):
     session = relationship("ChatSession", back_populates="messages")
 
 
+class RolePreference(Base):
+    """One current, explicitly saved preference per user/character/slot."""
+    __tablename__ = "role_preferences"
+    __table_args__ = (
+        Index("ux_role_preference_slot", "user_id", "persona_id", "slot", unique=True),
+    )
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    persona_id = Column(String(32), nullable=False)
+    slot = Column(String(64), nullable=False)
+    source_session_id = Column(Integer, ForeignKey("chat_sessions.id", ondelete="CASCADE"),
+                               nullable=False, index=True)
+    source_message_id = Column(Integer, ForeignKey("messages.id", ondelete="CASCADE"),
+                               nullable=False, unique=True)
+    payload = Column(Text, nullable=False)
+
+
 class PersonaEvent(Base):
     """某一用户与某一角色共同经历过的事件；不包含模型推测或示范文本。"""
     __tablename__ = "persona_events"

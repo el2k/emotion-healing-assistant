@@ -13,7 +13,7 @@ from .dialog_policy import PILOT_PERSONAS, _without_quotes
 log = logging.getLogger(__name__)
 _DIR = Path(__file__).with_name("role_cards")
 _MOVES = {
-    "notice": "只挑一个细节，点出它为何刺人，少做概括。",
+    "notice": "只挑一个用户明确给出的细节接话，少做概括。",
     "side": "只给一句你自己听完后的第一反应，用第一人称说你对这件事的感受，不转述用户心情，不补分析。",
     "reflect": "只回应对方已说出的感受，轻声点出让人为难的地方，给对方留些余地。",
     "connect": "将新细节与同一话题前文联系起来，只回应新出现的变化。",
@@ -86,7 +86,7 @@ def _load(pid):
     }
 
 
-def plan(pid, text, previous, decision, state, *, profile=None, frame=None):
+def plan(pid, text, previous, decision, state, *, profile=None, frame=None, rhythm=None):
     """Specialize an existing decision, never relax its permissions or tools."""
     behavior = decision["behavior"]
     if (not settings.ROLE_CARDS_ENABLED
@@ -100,7 +100,7 @@ def plan(pid, text, previous, decision, state, *, profile=None, frame=None):
     turn = 0
     bank = None
     move = "answer"
-    if _RECALL.search(message):
+    if _RECALL.search(message) and not (frame and frame.silence_requested):
         pass  # keep event evidence and the original missing-memory response
     elif behavior == "listen":
         quiet = _QUIET.search(message) and not re.search("不想静|不想安静|别让我静", message)
@@ -110,7 +110,7 @@ def plan(pid, text, previous, decision, state, *, profile=None, frame=None):
             bank = move = "quiet"
             decision["motion"] = "still"
         else:
-            seq = data["listen_sequence"]
+            seq = rhythm or data["listen_sequence"]
             count = prior.get("listen_turn", 0)
             if (prior.get("last_behavior") == "listen" and prior.get("topic") == state["topic"]
                     and type(count) is int and 0 < count < 10000):
@@ -147,6 +147,8 @@ def select_demo(rows, card, previous, state):
 
 
 def direction(card, recent):
+    if card.get("one_sentence"):
+        return "只输出一句可直接发送的正文，不加引导或解释。除非对方明确要求，保持中性陈述，避免自责和表态。"
     data = _load(card["id"])
     if not data:
         return _MOVES[card["move"]]

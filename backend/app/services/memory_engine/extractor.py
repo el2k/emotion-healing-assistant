@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from .schemas import (
     ChangeOperation,
+    utc_now,
     DialogueTurn,
     ExtractionRequest,
     MemoryCandidate,
@@ -381,7 +382,7 @@ def _preference_candidates(
     # 通用喜好放在沟通偏好后，避免“我不喜欢被追问”被写成普通物品偏好。
     if found and re.search(r"被追问|建议|绕弯子|直接说", clause):
         return found
-    match = re.search(r"^我(?:很|最|特别)?喜欢([^，。！？；]{1,30})$", clause)
+    match = re.search(r"^我(?:现在|很|最|特别)?喜欢([^，。！？；]{1,30}?)了?$", clause)
     if match and not re.search(r"我喜欢(?:你|你们)$", clause):
         value = match.group(1)
         found.append(_candidate(
@@ -396,6 +397,15 @@ def _preference_candidates(
             f"用户明确说不喜欢{value}", excerpt, importance=0.68, operation=operation,
         ))
     return found
+
+
+def explicit_preference(text: str) -> MemoryCandidate | None:
+    """One unquoted opt-in clause. Reuse the same filters as candidate extraction."""
+    if not _safe_clause(text) or _SENSITIVE_RE.search(text):
+        return None
+    operation = ChangeOperation.ASSERT
+    rows = _preference_candidates(text, operation) + _fact_candidates(text, [], utc_now(), operation)
+    return rows[0] if len(rows) == 1 else None
 
 
 def extract_candidates(request: ExtractionRequest) -> list[MemoryCandidate]:

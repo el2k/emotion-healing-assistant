@@ -61,6 +61,7 @@
             <ProfileAvatar v-if="m.role === 'assistant'" :src="yui.avatar" class="m-ava" />
             <div class="bubble">
               <div class="b-text">{{ m.content }}</div>
+              <button v-if="m.role === 'assistant' && m.trace_id" type="button" class="open-trace" @click="traceId = m.trace_id">处理链路</button>
               <div v-if="m.role === 'user' && m.emotion" class="b-emo">{{ emoIcon(m.emotion) }} {{ m.emotion }}</div>
               <button v-if="m.action" class="action-chip" type="button" @click="doAction(m.action)">
                 {{ m.action.label }}<span v-if="m.action.article_ref"> ›</span>
@@ -93,6 +94,7 @@
       </section>
     </div>
   </div>
+  <TraceDrawer :show="Boolean(traceId)" :trace-id="traceId" @close="traceId = ''" />
 </template>
 
 <script setup>
@@ -104,6 +106,9 @@ import ProfileAvatar from '../components/ProfileAvatar.vue'
 import { api } from '../api'
 import { sendMessage } from '../api/chat'
 
+import TraceDrawer from '../components/TraceDrawer.vue'
+
+const traceId = ref('')
 const girlEl = ref(null)
 const motionCredits = `${import.meta.env.BASE_URL}motions/CREDITS.txt`
 const closeUp = ref(true)
@@ -276,7 +281,7 @@ async function loadSession() {
   }
   const { data: msgs } = await api.get(`/chat/sessions/${id}/messages`)
   messages.value = msgs.map((m, i) => ({
-    key: `${m.id}-${i}`, role: m.role, content: m.content,
+    key: `${m.id}-${i}`, role: m.role, content: m.content, trace_id: m.trace_id,
     emotion: m.role === 'user' ? m.emotion_type : '', action: m.action,
   }))
   sessionId.value = id
@@ -303,7 +308,7 @@ async function send(preset) {
       emotion: data.emotion.emotion_type,
     }, {
       key: `a-${data.reply.id}`, role: 'assistant', content: data.reply.content,
-      action: data.action,
+      action: data.action, trace_id: data.reply.trace_id || data.trace_id,
     })
     const risky = Boolean(data.emotion.high_risk?.length)
     react(data.emotion.emotion_type, risky, data.flow)
@@ -344,6 +349,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.open-trace { display:block; background:none; border:0; padding:5px 0 0; font-size:11px; cursor:pointer; color:var(--primary-ink) }
 .vrm-page { min-height: 100%; background: var(--bg); padding: 22px clamp(13px, 3vw, 34px) 30px; }
 .vrm-header {
   max-width: 1240px; min-height: 52px; margin: 0 auto 14px; display: flex;

@@ -16,6 +16,7 @@ from contextlib import aclosing
 from sqlalchemy import case, func, update
 from sqlalchemy.orm import Session
 
+from .. import personas
 from ..config import settings
 from ..emotion import analyzer
 from ..emotion import intent as intent_mod
@@ -24,12 +25,13 @@ from ..timeutil import utcnow
 from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
 from . import demonstration_service, dialogue_engine, role_card
 from . import knowledge_retrieval
-from . import persona_memory_service
+from . import persona_memory_service, role_preferences
 from .healing_templates import get_reply as crisis_reply
 from .points_service import CHAT_COST, change_balance
 from .tracer import (NODE_FALLBACK, NODE_FLOW, NODE_INTENT, NODE_KNOWLEDGE,
                      NODE_LLM_EMOTION, NODE_LLM_REPLY, NODE_MEMORY, NODE_PERSIST,
-                     NODE_RULE_EMOTION, TraceRecorder)
+                     NODE_RULE_EMOTION, NODE_SEMANTIC, NODE_ROLE_MEMORY, NODE_ROLE_DEMO,
+                     TraceRecorder)
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +145,7 @@ def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str
              image_url: str, emotion: dict, intent: str, reply: str,
              trace_id: str, flow: dict, action: dict | None,
              policy_state: dict | None = None,
-             persona_id: str | None = None) -> tuple[Message, Message]:
+             persona_id: str | None = None, preference=None) -> tuple[Message, Message, str]:
     """准备一轮聊天的数据，调用方在组装响应后统一提交。"""
     balance = change_balance(db, uid, -CHAT_COST, "chat", f"会话 {session_id}")
     if balance is None:
@@ -190,10 +192,16 @@ def _persist(db: Session, uid: int, session_id: int, content: str, msg_type: str
     user_msg.emotion_record_id = record.id
     db.add_all([user_msg, assistant_msg])
     db.flush()
+    memory_write = "none"
     if persona_id and not emotion.get("high_risk") and content.strip():
-        persona_memory_service.record_from_message(
-            db, uid, persona_id, session_id, user_msg)
-    return user_msg, assistant_msg
+        if preference:
+            memory_write = role_preferences.save(db, uid, persona_id, session_id, user_msg, preference)
+        else:
+            event = persona_memory_service.record_from_message(
+                db, uid, persona_id, session_id, user_msg)
+            if event:
+                memory_write = "event"
+    return user_msg, assistant_msg, memory_write
 
 
 def _trigger_wiki_compile(db: Session, uid: int) -> None:
@@ -264,6 +272,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
     # 3) 多轮记忆上下文 + 长期画像（画像卡 + 记忆维基：让角色「记得你」）
     with tracer.span(NODE_MEMORY, input_data={"session": session_id,
                                               "history_limit": 12}) as span:
+        memory_pilot = False
         if high_risk or (msg_type == "image" and not content.strip()):
             history, emotion_summary, prompt_card, wiki_text = [], "", "", ""
         else:
@@ -291,11 +300,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         }
 
     # 3.1) 会话级情绪轨迹与陪伴策略（连续低落 → 升级深度陪伴 + 去重）
-    with tracer.span(NODE_FLOW,
-                     input_data={"emotion": emotion["emotion_type"],
-                                 "intent": intent}) as span:
-        trajectory = dialog_flow.compute_trajectory(db, session_id,
-                                                    current_emotion=emotion)
+    with tracer.span(NODE_SEMANTIC, input_data={"persona": persona_id}) as semantic_span:
         use_policy = (settings.DIALOG_POLICY_ENABLED
                       and settings.persona_enabled(persona_id, settings.DIALOG_POLICY_PERSONAS))
         decision = None
@@ -310,6 +315,23 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                     frame = dialogue_engine.interpret(content, history, previous, emotion)
                     if frame is None:
                         personality = None
+        if frame:
+            semantic_span.output = {
+                "subject": frame.subject.kind.value, "intent": frame.communicative_intent.value,
+                "source": frame.source, "relation": frame.context_relation.value,
+                "focus_shift": frame.focus_shift, "possible_irony": dialogue_engine.masked(frame),
+                "preference_shift": frame.preference_shift, "silence": frame.silence_requested,
+            }
+        else:
+            semantic_span.output = {"skipped": "crisis" if high_risk else
+                                    "image" if not content.strip() else "basic_policy"}
+    with tracer.span(NODE_FLOW,
+                     input_data={"emotion": emotion["emotion_type"],
+                                 "intent": intent}) as span:
+        trajectory = dialog_flow.compute_trajectory(db, session_id,
+                                                    current_emotion=emotion)
+        question_limited = False
+        if use_policy:
             decision, next_policy_state = dialog_policy.decide(
                 text=content, persona_id=persona_id, intent=intent,
                 risks=emotion.get("high_risk") or (["high_risk"] if high_risk else []),
@@ -319,6 +341,10 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 recent_replies=trajectory["recent_replies"],
                 image_only=msg_type == "image" and not content.strip(),
             )
+            if (decision["allow_question"] and next_policy_state.get("question_preference") != "allowed"
+                    and role_preferences.prefers_no_questions(db, uid, persona_id)):
+                decision["allow_question"] = False
+                question_limited = True
             role_card.plan(persona_id, content, previous, decision, next_policy_state,
                            profile=personality, frame=frame)
             if personality and decision.get("card"):
@@ -347,6 +373,21 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             intent, decision.get("behavior") if decision else None)
         if decision and decision.get("card", {}).get("move") == "quiet":
             length_text = "只需一句，最多 12 字。"
+        elif decision and decision.get("card", {}).get("one_sentence"):
+            length_text = "正文一句即可，不凑字数。"
+        card = (decision or {}).get("card", {})
+        span.detail = {
+            "persona": persona_id, "name": (personas.get(persona_id) or {}).get("name", persona_id),
+            "engine": card.get("engine"), "card_version": card.get("version"),
+            "stage": card.get("stage"), "move": card.get("move"),
+            "stage_reason": card.get("stage_reason"), "stage_changed": card.get("stage_changed"),
+            "behavior": (decision or {}).get("behavior"), "reason": (decision or {}).get("reason"),
+            "allow_advice": (decision or {}).get("allow_advice"),
+            "allow_question": (decision or {}).get("allow_question"),
+            "question_limited_by_memory": question_limited,
+            "one_sentence": card.get("one_sentence", False),
+            "trend": {"label": trajectory["label"], "consecutive_neg": trajectory["consecutive_neg"]},
+        }
         span.output = {"level": trajectory["level"], "label": trajectory["label"],
                        "consecutive_neg": trajectory["consecutive_neg"],
                        "dominant_emotion": trajectory["dominant_emotion"],
@@ -363,34 +404,45 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                         "behavior": decision.get("behavior") if decision else None,
                         "policy_reason": decision.get("reason") if decision else None}
 
-    persona_memory_events = []
-    if not high_risk and not (msg_type == "image" and not content.strip()):
-        persona_memory_events = persona_memory_service.retrieve(
-            db, uid, persona_id, content)
-    persona_memory_text = persona_memory_service.build_prompt(persona_memory_events)
-    with tracer.span(NODE_MEMORY, input_data={"scope": "persona_events",
+    with tracer.span(NODE_ROLE_MEMORY, input_data={"scope": "persona_events",
                                               "persona": persona_id}) as memory_span:
+        preference = role_preferences.command(content) if not high_risk else None
+        persona_memory_events = []
+        if not high_risk and not (msg_type == "image" and not content.strip()):
+            if not preference:
+                persona_memory_events = persona_memory_service.retrieve(db, uid, persona_id, content)
+                if not persona_memory_events and card.get("stage") != "user_distance":
+                    persona_memory_events = role_preferences.retrieve(db, uid, persona_id, content)
+        persona_memory_text = persona_memory_service.build_prompt(persona_memory_events)
         memory_span.output = {
             "event_ids": [event["event_id"] for event in persona_memory_events],
             "topics": [event["topic"] for event in persona_memory_events],
             "count": len(persona_memory_events),
+            "preferences": sum(bool(event.get("preference")) for event in persona_memory_events),
+            "preferences_withheld": card.get("stage") == "user_distance",
+            "skipped": "crisis" if high_risk else "save_request" if preference else
+                       "image" if not content.strip() else
+                       "disabled" if not memory_pilot else None,
         }
-    demonstration_rows = []
-    if decision is not None:
-        demonstration_rows = demonstration_service.retrieve(
-            persona_id, decision["behavior"], content, decision)
-        if decision.get("card"):
-            if (personality and settings.PERSONA_DEMO_ENABLED
-                    and settings.persona_enabled(persona_id, settings.PERSONA_DEMO_PERSONAS)):
-                if decision["card"]["masked"] or decision["card"]["move"] in ("space", "quiet"):
-                    demonstration_rows = []
-                elif not demonstration_rows:
-                    demonstration_rows = dialogue_engine.situation_examples(personality, decision, content)
-            demonstration_rows = role_card.select_demo(
-                demonstration_rows, decision["card"], previous, next_policy_state)
-    demonstration_text = demonstration_service.build_prompt(demonstration_rows)
-    with tracer.span(NODE_MEMORY, input_data={"scope": "persona_demonstrations",
+    with tracer.span(NODE_ROLE_DEMO, input_data={"scope": "persona_demonstrations",
                                               "persona": persona_id}) as demo_span:
+        demonstration_rows = []
+        if decision is not None:
+            demonstration_rows = demonstration_service.retrieve(
+                persona_id, decision["behavior"], content, decision)
+            if decision.get("card"):
+                if (personality and settings.PERSONA_DEMO_ENABLED
+                        and settings.persona_enabled(persona_id, settings.PERSONA_DEMO_PERSONAS)):
+                    card = decision["card"]
+                    if (card["masked"] or card["focus_shift"] or card["one_sentence"] or card.get("stage") == "user_distance"
+                            or card["move"] in ("space", "quiet")
+                            or card["subject"] in ("mixed", "quoted", "fictional", "other")):
+                        demonstration_rows = []
+                    elif not demonstration_rows:
+                        demonstration_rows = dialogue_engine.situation_examples(personality, decision, content)
+                demonstration_rows = role_card.select_demo(
+                    demonstration_rows, decision["card"], previous, next_policy_state)
+        demonstration_text = demonstration_service.build_prompt(demonstration_rows)
         demo_span.output = {"demo_ids": [row["id"] for row in demonstration_rows],
                             "count": len(demonstration_rows)}
 
@@ -462,6 +514,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             reply_source = "template"
             span.input = {"user_message": content, "model": model,
                           "persona": persona_id, "crisis": True}
+        elif preference:
+            reply = role_preferences.acknowledge(persona_id, preference)
+            reply_source = "template"
         elif msg_type == "image" and not content.strip():
             reply = IMAGE_ONLY_REPLY
             reply_source = "template"
@@ -488,7 +543,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                             reply, reply_source = event["content"], event["source"]
                             reply_usage = {"model": event.get("model", ""),
                                            "usage": event.get("usage") or {},
-                                           "messages": event.get("messages")}
+                                           "messages": event.get("messages"),
+                                           "revision": event.get("revision"),
+                                           "rejection": event.get("rejection")}
             else:
                 reply, reply_source, reply_usage = await llm_reply.generate(
                     emotion, content, **reply_options)
@@ -503,9 +560,21 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 "user_message": content, "model": model,
                 "persona": persona_id, "fallback": True}
         usage = reply_usage.get("usage") or {}
+        revision = reply_usage.get("revision")
+        if revision:
+            span.output["revision"] = revision["reason"]
+        route = ("crisis" if high_risk else "preference" if preference else
+                 "image" if not content.strip() else "quiet" if card.get("move") == "quiet" else
+                 "local" if reply_source == "template" else reply_source)
         span.detail = {"model": reply_usage.get("model", ""),
-                       "tokens": usage.get("total_tokens"),
-                       "source": reply_source}
+                       "tokens": usage.get("total_tokens"), "source": reply_source,
+                       "route": route, "rejection": reply_usage.get("rejection")}
+        if revision:
+            span.detail["revision"] = {
+                "duration_ms": revision.get("duration_ms"),
+                "tokens": (revision.get("usage") or {}).get("total_tokens"),
+                "accepted": reply_source == "llm",
+            }
     if high_risk and reply_source == "template":
         # 危机路径补一条降级节点，便于链路里看出回复来自安全模板而非 LLM
         with tracer.span(NODE_FALLBACK, input_data={"reason": "crisis_bottom_line"}) as sp:
@@ -514,6 +583,9 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
     # 5.1) 记录回复生成的 token 消耗
     if reply_usage.get("model"):
         try:
+            if revision:
+                llm_usage.record(db, uid, reply_usage["model"], "reply_revision",
+                                 revision["usage"], success=revision["success"], estimate_text=reply)
             scene = "reply_stream" if emit is not None else "reply"
             llm_usage.record(db, uid, reply_usage["model"], scene,
                              reply_usage.get("usage"), success=True, estimate_text=reply)
@@ -522,11 +594,12 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
 
     # 6) 落库：用户消息 + 助手回复 + 情绪档案
     with tracer.span(NODE_PERSIST, input_data={"session": session_id}) as persist_span:
-        user_msg, assistant_msg = _persist(db, uid, session_id, content, msg_type,
+        user_msg, assistant_msg, memory_write = _persist(db, uid, session_id, content, msg_type,
                                             image_url, emotion, intent, reply,
                                             tracer.trace_id, flow, action, next_policy_state,
-                                            persona_id)
-        persist_span.output = {"user_msg_id": user_msg.id, "reply_msg_id": assistant_msg.id}
+                                            persona_id, preference=preference)
+        persist_span.output = {"user_msg_id": user_msg.id, "reply_msg_id": assistant_msg.id,
+                               "memory_write": memory_write}
 
     result = {
         "user_message": {

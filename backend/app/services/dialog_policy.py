@@ -77,6 +77,11 @@ def _clean_state(previous_state: dict | None) -> dict:
                 if value not in ("unknown", "allowed", "declined"):
                     continue
             state[key] = value
+        # Crisis and image turns bypass enrichment. Keep existing boundaries.
+        if isinstance(previous_state.get("relationship"), dict):
+            state["relationship"] = deepcopy(previous_state["relationship"])
+        if previous_state.get("distance") == "reserved":
+            state["distance"] = "reserved"
     return state
 
 
@@ -175,6 +180,9 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         return decision, state
 
     own_text = _without_quotes(text)
+    if frame is not None:
+        from .semantic_understanding.rules import mask_quotes, mask_reported_wills
+        own_text = mask_reported_wills(mask_quotes(text)[0])
     advice_now, advice_pos = _last_preference(own_text, _ADVICE_ALLOW, _ADVICE_DECLINE)
     question_now, question_pos = _last_preference(
         own_text, _QUESTION_ALLOW, _QUESTION_DECLINE)
@@ -190,6 +198,9 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
                 advice_now, advice_pos = will.polarity, will.position
             if will.kind == "question" and will.position > question_pos:
                 question_now, question_pos = will.polarity, will.position
+        if ("建议" in text and "建议" not in own_text
+                and re.search(r"(?:但|可|而|可是|但是|不过)我(?:现在|却|倒)?想听[。！! ]*$", own_text)):
+            advice_now, advice_pos = "allowed", own_text.rfind("想听")
         if frame.silence_requested and advice_now != "allowed":
             advice_now = question_now = "declined"
         if re.search("我(?:一直)?不喜欢被追问|别再追问", own_text) and question_now != "allowed":
@@ -215,6 +226,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
 
     if is_close:
         behavior, reason = "close", "explicit_close"
+    elif frame and frame.silence_requested and advice_now != "allowed":
+        behavior, reason = "listen", "explicit_quiet"
     elif is_switch:
         behavior, reason = "switch_topic", "explicit_topic_switch"
     elif is_repair:
@@ -229,10 +242,20 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "listen", "explicit_listen"
     elif question_now == "declined":
         behavior, reason = "listen", "explicit_no_question"
+    elif (frame and question_now == "allowed"
+          and re.search(r"(?:你可以问我|问我一个|你问吧)", own_text)):
+        behavior, reason = "chat", "invited_question"
     elif state["advice_preference"] == "declined" and intent == "求助":
         behavior, reason = "listen", "topic_advice_declined"
+    elif frame and re.search("还记得|记住|上次说|之前说", own_text):
+        behavior, reason = "chat", "memory_context"
     elif ironic:
         behavior, reason = "listen", "possible_irony"
+    elif (frame and not re.search(r"没(?!想到)|未能|不曾|如果|要是|希望|万一|[?？]|吗|难过|失望|但是|并不", own_text)
+          and (re.search(r"(?:考试|查成绩|考核|面试|答辩|审核|考评).{0,14}(?:通过了|过啦|合格了)", own_text)
+               or (state["last_behavior"] == "celebrate"
+                   and re.search(r"高[了出]?.{0,6}分|真的成了|超出.{0,6}分", own_text)))):
+        behavior, reason = "celebrate", "positive_share"
     elif _FRUSTRATION_RE.search(own_text):
         behavior, reason = "listen", "frustration_overrides_positive_tone"
     elif (state["last_behavior"] == "listen" and _CONTINUING_RE.search(own_text)

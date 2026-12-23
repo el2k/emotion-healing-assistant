@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """第三代角色人格引擎（P0-C）。
 
-独立的人格数据定义、加载与校验，不接入正式聊天流程。
+人格数据定义、加载与校验，供 dialogue_engine 进行逐轮决策。
 对外接口：
     load_personality(persona_id) -> PersonalityCard
     validate_personality(data)   -> PersonalityCard

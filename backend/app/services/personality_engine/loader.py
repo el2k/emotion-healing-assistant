@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v3 人格卡加载器：从 backend/prompts/personas_v3_drafts/ 读取独立 JSON。
 
-独立运行，不接入正式聊天流程。目录可用环境变量 PERSONALITY_V3_DIR 覆盖
+聊天引擎和后台推演共用。目录可用环境变量 PERSONALITY_V3_DIR 覆盖
 （供测试与离线评测使用）。带简单缓存，文件修改后可调用 clear_cache()。
 """
 from __future__ import annotations

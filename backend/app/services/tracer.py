@@ -30,12 +30,15 @@ from ..models import AgentTraceLog
 
 # ---- 节点定义（对照 dsAgent TraceNodeEnum）----
 NODE_RULE_EMOTION = ("RULE_EMOTION", "规则情绪分析", "Emotion")
-NODE_LLM_EMOTION = ("LLM_EMOTION", "LLM 深度情绪分析", "LLM")
+NODE_LLM_EMOTION = ("LLM_EMOTION", "情绪分析结果", "LLM")
 NODE_INTENT = ("INTENT", "意图识别", "Intent")
 NODE_MEMORY = ("MEMORY", "记忆与画像上下文", "Memory")
-NODE_FLOW = ("DIALOG_FLOW", "会话轨迹策略", "Flow")
+NODE_SEMANTIC = ("SEMANTIC", "语境与用户意愿", "Intent")
+NODE_FLOW = ("DIALOG_FLOW", "角色决策与情绪趋势", "Flow")
+NODE_ROLE_MEMORY = ("ROLE_MEMORY", "角色记忆检索", "Memory")
+NODE_ROLE_DEMO = ("ROLE_DEMO", "对话示范筛选", "Memory")
 NODE_KNOWLEDGE = ("KNOWLEDGE_RETRIEVAL", "知识库检索（RAG）", "Tool")
-NODE_LLM_REPLY = ("LLM_REPLY", "LLM 回复生成", "LLM")
+NODE_LLM_REPLY = ("LLM_REPLY", "回复生成与检查", "LLM")
 NODE_FALLBACK = ("FALLBACK_REPLY", "本地模板降级", "Fallback")
 NODE_PERSIST = ("PERSIST", "消息与档案落库", "Persist")
 
@@ -51,7 +54,32 @@ def _json_compact(data, limit: int = _MAX_TEXT) -> str:
         s = json.dumps(data, ensure_ascii=False, default=str)
     except Exception:
         return str(data)[:limit]
-    return s if len(s) <= limit else s[:limit] + "…(截断)"
+    if len(s) <= limit:
+        return s
+    if isinstance(data, dict) and isinstance(data.get("messages"), list):
+        # Retain valid JSON and message order even when the raw prompt is too long.
+        preview = {k: data[k] for k in ("persona", "model") if k in data}
+        preview.update(truncated=True, message_count=len(data["messages"]), messages=[])
+        for row in data["messages"]:
+            item = {"role": row.get("role"), "content": str(row.get("content") or "")}
+            preview["messages"].append(item)
+            if len(json.dumps(preview, ensure_ascii=False)) > limit:
+                lo, hi = 0, min(len(item["content"]), limit)
+                raw = item["content"]
+                while lo < hi:
+                    mid = (lo + hi + 1) // 2
+                    item["content"] = raw[:mid] + "…"
+                    if len(json.dumps(preview, ensure_ascii=False)) <= limit:
+                        lo = mid
+                    else:
+                        hi = mid - 1
+                if lo:
+                    item["content"] = raw[:lo] + "…"
+                else:
+                    preview["messages"].pop()
+                break
+        return json.dumps(preview, ensure_ascii=False)
+    return s[:limit] + "…(截断)"
 
 
 def _utcnow():

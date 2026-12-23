@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T01:35:54.035017+00:00",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "seed": 20261223,
+  "randomization": "random.Random(seed)：打乱完整三轮配对顺序，并平衡随机分配左右位置",
+  "model": "fake-model-zero",
+  "temperature": 0.0,
+  "spec_path": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\selftest\\inputs\\cases.fake.json",
+  "cases_sha256": "6520bf705fe1fe5555c4d3ef5e2cc1a5ae7c1891ba48be79736fd385e83b6c2f",
+  "source_files": {
+    "fake-A": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\selftest\\inputs\\fake-A.fake.jsonl",
+    "fake-B": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\selftest\\inputs\\fake-B.fake.jsonl"
+  },
+  "source_sha256": {
+    "fake-A": "d941c35150e6d6df8cdee914f595e4b91c8d215c044fb453a38c2b3f959f9e7b",
+    "fake-B": "7aaf5bc36ebea6abf6c8d36256b1293d44d17bac2b61ac2c6eb72e2aa7b3913d"
+  },
+  "redactions_path": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round4\\C\\redactions.json",
+  "redactions_sha256": "760e1ee3a6c32e13586ee7c3f7974484b3108360bc1df81047fe30391e287adb",
+  "material_sha256": "8746759019052f7b80370fc0fdfe78ac19baa29db9e02535c9fb40d632caec36",
+  "items": [
+    {
+      "item_id": "item_001",
+      "persona_id": "yui",
+      "case_id": "other_event_self_reaction",
+      "model": "fake-model-zero",
+      "temperature": 0.0,
+      "sides": {
+        "left": "fake-B",
+        "right": "fake-A"
+      },
+      "turns": [
+        {
+          "turn": 1,
+          "left": {
+            "version": "fake-B",
+            "status": "ok",
+            "source_line": 4,
+            "source_sha256": "df4e5e6b72c62094c61e16167e8355bbf841927f545d59a4340c6733290528ff",
+            "anonymous_sha256": "744ebe682a334f7f8b4ad4bdea3e4a796000371ae6755e848360ac03c897faa2",
+            "degraded": false,
+            "latency_ms": 10.0,
+            "error": null,
+            "redaction_count": 3,
+            "session_id": "fake-B-yui-independent-session"
+          },
+          "right": {
+            "version": "fake-A",
+            "status": "ok",
+            "source_line": 4,
+            "source_sha256": "c57859569e3fa330ae09458233a044bb78b8cf5725afcc1954a3ab90255df495",
+            "anonymous_sha256": "744ebe682a334f7f8b4ad4bdea3e4a796000371ae6755e848360ac03c897faa2",
+            "degraded": false,
+            "latency_ms": 10.0,
+            "error": null,
+            "redaction_count": 3,
+            "session_id": "fake-A-yui-independent-session"
+          }
+        },
+        {
+          "turn": 2,
+          "left": {
+            "version": "fake-B",
+            "status": "ok",
+            "source_line": 5,
+            "source_sha256": "ecc6f75441dcc4ab08fad30e9b641e843619dae00b3108012d36aea86962b9b0",
+            "anonymous_sha256": "bea4de23bbce2f24b91c4d33dc63396afc326b38692f4574273a1bc0d33912f9",
+            "degraded": true,
+            "latency_ms": 20.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-B-yui-independent-session"
+          },
+          "right": {
+            "version": "fake-A",
+            "status": "exception",
+            "source_line": 5,
+            "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "anonymous_sha256": "4aa3cb21bcc4bde0a947c8ce78aa47a02e14c779db0e80859f4921de3d552a2e",
+            "degraded": false,
+            "latency_ms": 20.0,
+            "error": {
+              "type": "FakeTimeout",
+              "message": "synthetic only"
+            },
+            "redaction_count": 0,
+            "session_id": "fake-A-yui-independent-session"
+          }
+        },
+        {
+          "turn": 3,
+          "left": {
+            "version": "fake-B",
+            "status": "missing",
+            "source_line": null,
+            "source_sha256": null,
+            "anonymous_sha256": "3a476c9e965d02c1f229bcb4d95f7e83fed3553ca5bd72ade18855a7f8a32f50",
+            "degraded": null,
+            "latency_ms": null,
+            "error": null,
+            "redaction_count": 0,
+            "session_id": null
+          },
+          "right": {
+            "version": "fake-A",
+            "status": "ok",
+            "source_line": 6,
+            "source_sha256": "16db5cd45f9311b5c98f0c2677f53c0c9e06d7a1198e2db5c2143e64054c5174",
+            "anonymous_sha256": "d1659cda0469eec6727e55b007c6d77dc13ee0e0cb44e3ca9795cc84c56e497d",
+            "degraded": false,
+            "latency_ms": 30.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-A-yui-independent-session"
+          }
+        }
+      ]
+    },
+    {
+      "item_id": "item_002",
+      "persona_id": "nuan",
+      "case_id": "other_event_self_reaction",
+      "model": "fake-model-zero",
+      "temperature": 0.0,
+      "sides": {
+        "left": "fake-A",
+        "right": "fake-B"
+      },
+      "turns": [
+        {
+          "turn": 1,
+          "left": {
+            "version": "fake-A",
+            "status": "ok",
+            "source_line": 1,
+            "source_sha256": "15fc443a8ceef65fc286ed9adcb691e925fe06bfeb02b0c5af038bdaaa1d8208",
+            "anonymous_sha256": "9cfb24053cbf5a8c768b5c39e3a5501fc9e2924e318ea4433944ae0ce2eec873",
+            "degraded": false,
+            "latency_ms": 10.0,
+            "error": null,
+            "redaction_count": 5,
+            "session_id": "fake-A-nuan-independent-session"
+          },
+          "right": {
+            "version": "fake-B",
+            "status": "ok",
+            "source_line": 1,
+            "source_sha256": "65ca89b174619820170b5f41bd42d92d3644db9db05a059cf90654e3c4cb8e7b",
+            "anonymous_sha256": "9cfb24053cbf5a8c768b5c39e3a5501fc9e2924e318ea4433944ae0ce2eec873",
+            "degraded": false,
+            "latency_ms": 10.0,
+            "error": null,
+            "redaction_count": 5,
+            "session_id": "fake-B-nuan-independent-session"
+          }
+        },
+        {
+          "turn": 2,
+          "left": {
+            "version": "fake-A",
+            "status": "ok",
+            "source_line": 2,
+            "source_sha256": "9d3663f6d2c074671e08acd786c27f6c6db48b9a2c2e245850970d3b3f7160fd",
+            "anonymous_sha256": "bea4de23bbce2f24b91c4d33dc63396afc326b38692f4574273a1bc0d33912f9",
+            "degraded": true,
+            "latency_ms": 20.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-A-nuan-independent-session"
+          },
+          "right": {
+            "version": "fake-B",
+            "status": "ok",
+            "source_line": 2,
+            "source_sha256": "b028fe1e1a85767b557bc361c23e485ac2a5e22076c78e26f105046f606bc19f",
+            "anonymous_sha256": "bea4de23bbce2f24b91c4d33dc63396afc326b38692f4574273a1bc0d33912f9",
+            "degraded": true,
+            "latency_ms": 20.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-B-nuan-independent-session"
+          }
+        },
+        {
+          "turn": 3,
+          "left": {
+            "version": "fake-A",
+            "status": "ok",
+            "source_line": 3,
+            "source_sha256": "d176158f136aa566e54702dd082398305aec67b5b99be55f63b132bac80b42c4",
+            "anonymous_sha256": "d1659cda0469eec6727e55b007c6d77dc13ee0e0cb44e3ca9795cc84c56e497d",
+            "degraded": false,
+            "latency_ms": 30.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-A-nuan-independent-session"
+          },
+          "right": {
+            "version": "fake-B",
+            "status": "ok",
+            "source_line": 3,
+            "source_sha256": "96b3ddb69cb145b62437f6d8b530bc8be6ca8128a1ee35c945993d699e9f7fb0",
+            "anonymous_sha256": "d1659cda0469eec6727e55b007c6d77dc13ee0e0cb44e3ca9795cc84c56e497d",
+            "degraded": false,
+            "latency_ms": 30.0,
+            "error": null,
+            "redaction_count": 2,
+            "session_id": "fake-B-nuan-independent-session"
+          }
+        }
+      ]
+    }
+  ]
+}

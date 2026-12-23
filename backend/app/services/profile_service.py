@@ -68,7 +68,8 @@ def _topics(db: Session, user_id: int, limit: int = 5) -> list[dict]:
             .filter(EmotionRecord.user_id == user_id)
             .order_by(EmotionRecord.created_at.desc()).limit(100).all())
     texts.extend([r[0] or "" for r in trig])
-    blob = "\n".join(texts)
+    from .role_preferences import private_request
+    blob = "\n".join(text for text in texts if not private_request(text))
     counts = []
     for label, words in TOPIC_WORDS.items():
         n = sum(blob.count(w) for w in words)
@@ -250,7 +251,7 @@ def _build_prompt_card_uncached(db: Session, user_id: int, days: int,
         return ""
     e = p["emotion"]
     lines = ["【用户画像卡（长期，帮助你记得 TA）】"]
-    lines.append(f"- {p['basic']['stage']}：认识第 {p['basic']['joined_days']} 天，"
+    lines.append(f"- 账户使用第 {p['basic']['joined_days']} 天，"
                  f"累计 {e['total_records']} 条情绪记录，连续记录 {p['basic']['streak_days']} 天")
     if e["total_records"]:
         lines.append(f"- 主导情绪：{e['dominant']}；负向占比 {round(e['negative_ratio'] * 100)}%；"

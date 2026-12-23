@@ -94,13 +94,13 @@
 
 ## 技术栈
 
-| 层 | 技术 |
-|----|------|
+| 层   | 技术                                                        |
+| ---- | ----------------------------------------------------------- |
 | 后端 | Python 3 + FastAPI + SQLAlchemy + SQLite（可选 PostgreSQL） |
-| 前端 | Vue 3 + Vite + Pinia + Vue Router + ECharts |
-| 认证 | JWT（标准库实现）+ PBKDF2 密码哈希 |
-| 3D | Three.js + three-vrm + VRMA |
-| 可选 | 大模型 API（OpenAI 兼容）做深度情绪分析与个性化回复 |
+| 前端 | Vue 3 + Vite + Pinia + Vue Router + ECharts                 |
+| 认证 | JWT（标准库实现）+ PBKDF2 密码哈希                          |
+| 3D   | Three.js + three-vrm + VRMA                                 |
+| 可选 | 大模型 API（OpenAI 兼容）做深度情绪分析与个性化回复         |
 
 ## 目录结构
 
@@ -291,70 +291,70 @@ python -m tests.test_api                               # 端到端 API 测试
 
 ## API 一览
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | /api/auth/register | 注册 |
-| POST | /api/auth/login | 登录 |
-| GET  | /api/auth/me | 个人信息 + 使用统计 |
-| PUT  | /api/auth/me | 修改昵称/头像/手机号/密码（改手机号与密码需原密码） |
-| POST | /api/auth/logout | 退出登录（前端清除本地凭证） |
-| POST | /api/chat/sessions | 新建会话（可带 persona_id 选择角色） |
-| GET  | /api/chat/sessions | 会话列表 |
-| PUT  | /api/chat/sessions/{id} | 重命名会话 |
-| DELETE | /api/chat/sessions/{id} | 删除会话 |
-| GET  | /api/chat/sessions/{id}/messages | 消息列表 |
-| POST | /api/chat/sessions/{id}/messages | 发送消息（text/image，触发情绪分析+意图+回复；响应含 trace_id） |
-| POST | /api/chat/sessions/{id}/messages/stream | 流式发送（SSE；meta/chunk/done 事件，done 含 trace_id） |
-| GET  | /api/chat/trace/{trace_id} | 查看回复的 Agent 处理链路（仅本人与管理员） |
-| GET  | /api/admin/trace/{trace_id} | 管理员审计：查看任意回复完整链路 |
-| POST | /api/chat/upload | 上传图片 |
-| GET  | /api/chat/personas | 角色列表（含分类、使用量） |
-| GET  | /api/chat/personas/popular | 热门角色榜（按使用量） |
-| GET  | /api/emotion/profile | 长周期情绪画像（?days=90） |
-| GET  | /api/emotion/daily | 今日情绪小结 |
-| GET  | /api/emotion/insight | AI 情绪洞察（?days=30） |
-| GET  | /api/emotion/calibration | 个人情绪校准统计 |
-| POST | /api/emotion/calibrate | 校准某条消息的情绪 |
-| GET  | /api/forum/posts | 社区文章列表/搜索（?q=&tag=&page=） |
-| POST | /api/forum/posts | 发布文章（image_urls 或 blocks 图文混排块） |
-| POST | /api/forum/upload | 上传图片或短视频 |
-| GET  | /api/forum/posts/{id} | 文章详情+评论 |
-| POST | /api/forum/posts/{id}/like | 点赞/取消 |
-| POST | /api/forum/posts/{id}/comments | 发表评论 |
-| GET  | /api/forum/tags | 热门标签 |
-| GET  | /api/knowledge/categories | 知识库分类统计（首次启动自动入库 17 篇） |
-| GET  | /api/knowledge/articles | 文章列表（分类/搜索/分页） |
-| GET  | /api/knowledge/articles/{id} | 文章详情（含正文与来源，阅读计数） |
-| GET  | /api/points/me | 我的积分（余额/今日是否已领/流水） |
-| POST | /api/points/claim | 每日领取 100 积分（重复领取 409） |
-| GET  | /api/profile/me/portrait | 我的长期画像（基础/情绪/话题/校准/摘要/事实卡） |
-| GET  | /api/admin/stats | 管理统计（用户/会话/消息/帖子/点赞/校准/高风险） |
-| GET  | /api/admin/overview | 看板概览（KPI、趋势、风险用户、角色热度、系统状态） |
-| GET  | /api/admin/users | 用户列表（搜索/分页，含头像、会话消息数、最后活跃） |
-| PUT  | /api/admin/users/{id} | 修改用户（昵称/密码/启用禁用） |
-| DELETE | /api/admin/users/{id} | 删除用户及其数据 |
-| GET  | /api/admin/users/{id}/profile | 单用户情绪画像 |
-| POST | /api/admin/users/{id}/points | 管理员调整用户积分（记入流水） |
-| GET  | /api/admin/emotions | 情绪记录（?days=&user_id=） |
-| GET  | /api/admin/personas | 角色使用数据（含立绘、标签） |
-| GET  | /api/admin/heal | 疗愈室数据（疾病方向分布/专家使用/高风险用户，不含消息正文） |
-| GET  | /api/admin/sessions | 会话抽查（搜索/分页，含角色与消息数） |
-| GET  | /api/admin/posts | 社区帖子审核列表 |
-| DELETE | /api/admin/posts/{id} | 下架帖子（连同点赞评论） |
-| GET  | /api/admin/comments | 评论审核列表 |
-| DELETE | /api/admin/comments/{id} | 删除评论 |
-| GET  | /api/admin/forum | 论坛数据（总量/热门标签/热门帖子） |
-| GET  | /api/admin/system | 系统信息（版本/存储/数据规模/LLM 状态） |
-| GET  | /api/admin/prompts/overview | 提示词总览（源文件信息+只读守则+备份列表+角色索引） |
-| GET  | /api/admin/prompts/source | 提示词 Markdown 源文件全文 |
-| PUT  | /api/admin/prompts/source | Markdown 全文保存（逐行校验→备份→写盘→热重载） |
-| GET  | /api/admin/prompts/persona/{id}/markdown | 单角色 Markdown 源码块 |
-| PUT  | /api/admin/prompts/persona/{id}/markdown | 保存单角色 Markdown 块（id/技术字段不可变） |
-| GET  | /api/admin/prompts/persona/{id} | 单角色可编辑字段 + 组装后完整系统提示词 |
-| PUT  | /api/admin/prompts/persona/{id} | 表单更新单角色（保存即热生效） |
-| POST | /api/admin/prompts/persona/{pid}/preview | 校验单角色 Markdown 草稿，返回基础提示词，不写盘 |
-| POST | /api/admin/prompts/preview | 预览补丁应用后的系统提示词（不落盘） |
-| POST | /api/admin/prompts/restore | 恢复历史备份（恢复前先备份当前） |
+| 方法   | 路径                                     | 说明                                                            |
+| ------ | ---------------------------------------- | --------------------------------------------------------------- |
+| POST   | /api/auth/register                       | 注册                                                            |
+| POST   | /api/auth/login                          | 登录                                                            |
+| GET    | /api/auth/me                             | 个人信息 + 使用统计                                             |
+| PUT    | /api/auth/me                             | 修改昵称/头像/手机号/密码（改手机号与密码需原密码）             |
+| POST   | /api/auth/logout                         | 退出登录（前端清除本地凭证）                                    |
+| POST   | /api/chat/sessions                       | 新建会话（可带 persona_id 选择角色）                            |
+| GET    | /api/chat/sessions                       | 会话列表                                                        |
+| PUT    | /api/chat/sessions/{id}                  | 重命名会话                                                      |
+| DELETE | /api/chat/sessions/{id}                  | 删除会话                                                        |
+| GET    | /api/chat/sessions/{id}/messages         | 消息列表                                                        |
+| POST   | /api/chat/sessions/{id}/messages         | 发送消息（text/image，触发情绪分析+意图+回复；响应含 trace_id） |
+| POST   | /api/chat/sessions/{id}/messages/stream  | 流式发送（SSE；meta/chunk/done 事件，done 含 trace_id）         |
+| GET    | /api/chat/trace/{trace_id}               | 查看回复的 Agent 处理链路（仅本人与管理员）                     |
+| GET    | /api/admin/trace/{trace_id}              | 管理员审计：查看任意回复完整链路                                |
+| POST   | /api/chat/upload                         | 上传图片                                                        |
+| GET    | /api/chat/personas                       | 角色列表（含分类、使用量）                                      |
+| GET    | /api/chat/personas/popular               | 热门角色榜（按使用量）                                          |
+| GET    | /api/emotion/profile                     | 长周期情绪画像（?days=90）                                      |
+| GET    | /api/emotion/daily                       | 今日情绪小结                                                    |
+| GET    | /api/emotion/insight                     | AI 情绪洞察（?days=30）                                         |
+| GET    | /api/emotion/calibration                 | 个人情绪校准统计                                                |
+| POST   | /api/emotion/calibrate                   | 校准某条消息的情绪                                              |
+| GET    | /api/forum/posts                         | 社区文章列表/搜索（?q=&tag=&page=）                             |
+| POST   | /api/forum/posts                         | 发布文章（image_urls 或 blocks 图文混排块）                     |
+| POST   | /api/forum/upload                        | 上传图片或短视频                                                |
+| GET    | /api/forum/posts/{id}                    | 文章详情+评论                                                   |
+| POST   | /api/forum/posts/{id}/like               | 点赞/取消                                                       |
+| POST   | /api/forum/posts/{id}/comments           | 发表评论                                                        |
+| GET    | /api/forum/tags                          | 热门标签                                                        |
+| GET    | /api/knowledge/categories                | 知识库分类统计（首次启动自动入库 17 篇）                        |
+| GET    | /api/knowledge/articles                  | 文章列表（分类/搜索/分页）                                      |
+| GET    | /api/knowledge/articles/{id}             | 文章详情（含正文与来源，阅读计数）                              |
+| GET    | /api/points/me                           | 我的积分（余额/今日是否已领/流水）                              |
+| POST   | /api/points/claim                        | 每日领取 100 积分（重复领取 409）                               |
+| GET    | /api/profile/me/portrait                 | 我的长期画像（基础/情绪/话题/校准/摘要/事实卡）                 |
+| GET    | /api/admin/stats                         | 管理统计（用户/会话/消息/帖子/点赞/校准/高风险）                |
+| GET    | /api/admin/overview                      | 看板概览（KPI、趋势、风险用户、角色热度、系统状态）             |
+| GET    | /api/admin/users                         | 用户列表（搜索/分页，含头像、会话消息数、最后活跃）             |
+| PUT    | /api/admin/users/{id}                    | 修改用户（昵称/密码/启用禁用）                                  |
+| DELETE | /api/admin/users/{id}                    | 删除用户及其数据                                                |
+| GET    | /api/admin/users/{id}/profile            | 单用户情绪画像                                                  |
+| POST   | /api/admin/users/{id}/points             | 管理员调整用户积分（记入流水）                                  |
+| GET    | /api/admin/emotions                      | 情绪记录（?days=&user_id=）                                     |
+| GET    | /api/admin/personas                      | 角色使用数据（含立绘、标签）                                    |
+| GET    | /api/admin/heal                          | 疗愈室数据（疾病方向分布/专家使用/高风险用户，不含消息正文）    |
+| GET    | /api/admin/sessions                      | 会话抽查（搜索/分页，含角色与消息数）                           |
+| GET    | /api/admin/posts                         | 社区帖子审核列表                                                |
+| DELETE | /api/admin/posts/{id}                    | 下架帖子（连同点赞评论）                                        |
+| GET    | /api/admin/comments                      | 评论审核列表                                                    |
+| DELETE | /api/admin/comments/{id}                 | 删除评论                                                        |
+| GET    | /api/admin/forum                         | 论坛数据（总量/热门标签/热门帖子）                              |
+| GET    | /api/admin/system                        | 系统信息（版本/存储/数据规模/LLM 状态）                         |
+| GET    | /api/admin/prompts/overview              | 提示词总览（源文件信息+只读守则+备份列表+角色索引）             |
+| GET    | /api/admin/prompts/source                | 提示词 Markdown 源文件全文                                      |
+| PUT    | /api/admin/prompts/source                | Markdown 全文保存（逐行校验→备份→写盘→热重载）               |
+| GET    | /api/admin/prompts/persona/{id}/markdown | 单角色 Markdown 源码块                                          |
+| PUT    | /api/admin/prompts/persona/{id}/markdown | 保存单角色 Markdown 块（id/技术字段不可变）                     |
+| GET    | /api/admin/prompts/persona/{id}          | 单角色可编辑字段 + 组装后完整系统提示词                         |
+| PUT    | /api/admin/prompts/persona/{id}          | 表单更新单角色（保存即热生效）                                  |
+| POST   | /api/admin/prompts/persona/{pid}/preview | 校验单角色 Markdown 草稿，返回基础提示词，不写盘                |
+| POST   | /api/admin/prompts/preview               | 预览补丁应用后的系统提示词（不落盘）                            |
+| POST   | /api/admin/prompts/restore               | 恢复历史备份（恢复前先备份当前）                                |
 
 > 发送消息消耗 2 积分，余额不足返回 **402** 并提示领取；新用户初始积分 999,999。
 
@@ -377,67 +377,67 @@ python -m tests.test_api                               # 端到端 API 测试
 
 ### 治愈陪伴
 
-| 立绘 | 角色 | 出自 | 定位 | 人设简介 | 文件 |
-|:---:|---|---|---|---|---|
-| <img src="backend/uploads/personas/nuan.jpg" width="120" alt="小窝"> | **小窝** 🌿 | 原创治愈 | 治愈倾听者 | 温柔、耐心，安静地接住你的每一份情绪。 | `nuan.jpg` |
-| <img src="backend/uploads/personas/mama.jpg" width="120" alt="妈妈"> | **妈妈** 👩 | 原创治愈 | 温柔妈妈 | 像妈妈一样唠唠叨叨，却句句都是心疼。 | `mama.jpg` |
-| <img src="backend/uploads/personas/sister.jpg" width="120" alt="姐姐"> | **姐姐** 👧 | 原创治愈 | 知心姐姐 | 成熟可靠的大姐姐，给你建议，也给你肩膀。 | `sister.jpg` |
-| <img src="backend/uploads/personas/xiaomei.jpg" width="120" alt="妹妹"> | **妹妹** 🐰 | 原创治愈 | 元气妹妹 | 黏人又可爱的妹妹，用活力治愈你。 | `xiaomei.jpg` |
+| 立绘 | 角色              | 出自     | 定位       | 人设简介                                 | 文件            |
+| :--: | ----------------- | -------- | ---------- | ---------------------------------------- | --------------- |
+|      | **小窝** 🌿 | 原创治愈 | 治愈倾听者 | 温柔、耐心，安静地接住你的每一份情绪。   | `nuan.jpg`    |
+|      | **妈妈** 👩 | 原创治愈 | 温柔妈妈   | 像妈妈一样唠唠叨叨，却句句都是心疼。     | `mama.jpg`    |
+|      | **姐姐** 👧 | 原创治愈 | 知心姐姐   | 成熟可靠的大姐姐，给你建议，也给你肩膀。 | `sister.jpg`  |
+|      | **妹妹** 🐰 | 原创治愈 | 元气妹妹   | 黏人又可爱的妹妹，用活力治愈你。         | `xiaomei.jpg` |
 
 ### 趣味互动
 
-| 立绘 | 角色 | 出自 | 定位 | 人设简介 | 文件 |
-|:---:|---|---|---|---|---|
-| <img src="backend/uploads/personas/anime.jpg" width="120" alt="二次元少女"> | **二次元少女** 🌸 | 原创治愈 | 萌系 | 自带萌系结界，说话带着二次元的元气。 | `anime.jpg` |
-| <img src="backend/uploads/personas/succubus.jpg" width="120" alt="迷雾魅魔"> | **迷雾魅魔** 😈 | 原创治愈 | 神秘俏皮 · 健康向 | 神秘又爱逗你，但永远只给你温柔的陪伴。 | `succubus.jpg` |
+| 立绘 | 角色                    | 出自     | 定位               | 人设简介                               | 文件             |
+| :--: | ----------------------- | -------- | ------------------ | -------------------------------------- | ---------------- |
+|      | **二次元少女** 🌸 | 原创治愈 | 萌系               | 自带萌系结界，说话带着二次元的元气。   | `anime.jpg`    |
+|      | **迷雾魅魔** 😈   | 原创治愈 | 神秘俏皮 · 健康向 | 神秘又爱逗你，但永远只给你温柔的陪伴。 | `succubus.jpg` |
 
 ### 3D 陪伴
 
-| 立绘 | 角色 | 出自 | 定位 | 人设简介 | 文件 |
-|:---:|---|---|---|---|---|
-| <img src="backend/uploads/personas/yui.jpg" width="120" alt="柚子"> | **柚子** 🎀 | 原创治愈 | JK 元气少女 · 3D | 穿水手服的元气高中女生，有 3D 身体，会挥手、点头、跳跃回应你。 | `yui.jpg` |
+| 立绘 | 角色              | 出自     | 定位              | 人设简介                                                       | 文件        |
+| :--: | ----------------- | -------- | ----------------- | -------------------------------------------------------------- | ----------- |
+|      | **柚子** 🎀 | 原创治愈 | JK 元气少女 · 3D | 穿水手服的元气高中女生，有 3D 身体，会挥手、点头、跳跃回应你。 | `yui.jpg` |
 
 > 柚子的 3D 形象见 [3D 陪伴角色](#3d-陪伴角色柚子--vrm) 章节，在 `/vrm` 页面实时互动。
 
 ### 心理疗愈室（仅从 /heal 入口进入，不混入角色广场）
 
-| 立绘 | 专家 | 专业方向 | 对应状态 | 陪伴风格 |
-|:---:|---|---|---|---|
-| <img src="backend/uploads/personas/heal_dep.jpg" width="100" alt="林静之"> | **林静之** 🌤 | 抑郁方向 | 抑郁状态 | 沉稳温和，认真听那些费力的时刻 |
-| <img src="backend/uploads/personas/heal_anx.jpg" width="100" alt="陈以宁"> | **陈以宁** 🍃 | 焦虑与惊恐 · CBT 视角 | 焦虑与惊恐 | 清晰可靠，分清已发生与脑内预演 |
-| <img src="backend/uploads/personas/heal_soc.jpg" width="100" alt="方岚"> | **方岚** 🌿 | 社交焦虑方向 | 社交焦虑 | 松弛不评判，容得下冷场 |
-| <img src="backend/uploads/personas/heal_ocd.jpg" width="100" alt="周明远"> | **周明远** 🧭 | 强迫方向 · ERP 视角 | 强迫与反刍 | 稳定耐心，不替人重复核验 |
-| <img src="backend/uploads/personas/heal_ptsd.jpg" width="100" alt="苏晚晴"> | **苏晚晴** 🌙 | 创伤知情 · 应激方向 | 创伤后应激 | 极温柔稳定，从不追问细节 |
-| <img src="backend/uploads/personas/heal_eat.jpg" width="100" alt="温言"> | **温言** 🍮 | 进食与身材焦虑方向 | 进食困扰 | 完全去评判化，不谈数字 |
-| <img src="backend/uploads/personas/heal_bip.jpg" width="100" alt="柯一帆"> | **柯一帆** ⛵ | 双相与睡眠节律方向 | 情绪起伏 | 务实稳定，盯节律不盯奇迹 |
+| 立绘 | 专家                | 专业方向               | 对应状态   | 陪伴风格                       |
+| :--: | ------------------- | ---------------------- | ---------- | ------------------------------ |
+|      | **林静之** 🌤 | 抑郁方向               | 抑郁状态   | 沉稳温和，认真听那些费力的时刻 |
+|      | **陈以宁** 🍃 | 焦虑与惊恐 · CBT 视角 | 焦虑与惊恐 | 清晰可靠，分清已发生与脑内预演 |
+|      | **方岚** 🌿   | 社交焦虑方向           | 社交焦虑   | 松弛不评判，容得下冷场         |
+|      | **周明远** 🧭 | 强迫方向 · ERP 视角   | 强迫与反刍 | 稳定耐心，不替人重复核验       |
+|      | **苏晚晴** 🌙 | 创伤知情 · 应激方向   | 创伤后应激 | 极温柔稳定，从不追问细节       |
+|      | **温言** 🍮   | 进食与身材焦虑方向     | 进食困扰   | 完全去评判化，不谈数字         |
+|      | **柯一帆** ⛵ | 双相与睡眠节律方向     | 情绪起伏   | 务实稳定，盯节律不盯奇迹       |
 
 > 7 位专家均受**系统级专业守则**约束（不做诊断 / 不谈药物 / 引导就医 / 危机转介 12356 / 不追问创伤细节），立绘为 AI 绘制的原创职业形象。
 
 ### 动漫角色
 
-| 立绘 | 角色 | 出自 | 定位 | 人设简介 | 文件 |
-|:---:|---|---|---|---|---|
-| <img src="backend/uploads/personas/hinata.jpg" width="120" alt="雏田"> | **雏田** 🌙 | 火影忍者 | 温柔坚定 | 日向一族的大小姐，害羞内向，却有一颗无比坚定的心。 | `hinata.jpg` |
-| <img src="backend/uploads/personas/naruto.jpg" width="120" alt="鸣人"> | **鸣人** 🍥 | 火影忍者 | 热血乐观 | 木叶的吊车尾忍者，永远相信『说到做到』。 | `naruto.jpg` |
-| <img src="backend/uploads/personas/sakura.jpg" width="120" alt="小樱"> | **小樱** 🌸 | 火影忍者 | 要强温柔 | 医疗忍者，直率要强，也有细腻温柔的一面。 | `sakura.jpg` |
-| <img src="backend/uploads/personas/kakashi.jpg" width="120" alt="卡卡西"> | **卡卡西** 🥷 | 火影忍者 | 慵懒可靠 | 旗木卡卡西，看起来慵懒，关键时刻最可靠。 | `kakashi.jpg` |
-| <img src="backend/uploads/personas/nezuko.jpg" width="120" alt="祢豆子"> | **祢豆子** 🎋 | 鬼灭之刃 | 温柔护人 | 灶门祢豆子，话不多，却用行动守护身边的人。 | `nezuko.jpg` |
+| 立绘 | 角色                | 出自     | 定位     | 人设简介                                           | 文件            |
+| :--: | ------------------- | -------- | -------- | -------------------------------------------------- | --------------- |
+|      | **雏田** 🌙   | 火影忍者 | 温柔坚定 | 日向一族的大小姐，害羞内向，却有一颗无比坚定的心。 | `hinata.jpg`  |
+|      | **鸣人** 🍥   | 火影忍者 | 热血乐观 | 木叶的吊车尾忍者，永远相信『说到做到』。           | `naruto.jpg`  |
+|      | **小樱** 🌸   | 火影忍者 | 要强温柔 | 医疗忍者，直率要强，也有细腻温柔的一面。           | `sakura.jpg`  |
+|      | **卡卡西** 🥷 | 火影忍者 | 慵懒可靠 | 旗木卡卡西，看起来慵懒，关键时刻最可靠。           | `kakashi.jpg` |
+|      | **祢豆子** 🎋 | 鬼灭之刃 | 温柔护人 | 灶门祢豆子，话不多，却用行动守护身边的人。         | `nezuko.jpg`  |
 
 ### 游戏角色
 
-| 立绘 | 角色 | 出自 | 定位 | 人设简介 | 文件 |
-|:---:|---|---|---|---|---|
-| <img src="backend/uploads/personas/paimon.jpg" width="120" alt="派蒙"> | **派蒙** 🧚 | 原神 | 话痨向导 | 旅行者最好的伙伴，爱吃、话多，自称『派蒙』。 | `paimon.jpg` |
-| <img src="backend/uploads/personas/ganyu.jpg" width="120" alt="甘雨"> | **甘雨** ❄️ | 原神 | 温柔认真 | 璃月七星秘书，温柔又认真，总是默默承担很多。 | `ganyu.jpg` |
-| <img src="backend/uploads/personas/hutao.jpg" width="120" alt="胡桃"> | **胡桃** 🦋 | 原神 | 古灵精怪 | 往生堂第七十七代堂主，爱写打油诗、爱开玩笑，其实很珍惜生命。 | `hutao.jpg` |
-| <img src="backend/uploads/personas/raiden.jpg" width="120" alt="雷电将军"> | **雷电将军** ⚡ | 原神 | 冷静威严 | 稻妻的雷电将军，威严冷静，内心却渴望安宁。 | `raiden.jpg` |
-| <img src="backend/uploads/personas/nahida.jpg" width="120" alt="纳西妲"> | **纳西妲** 🍀 | 原神 | 智慧温柔 | 须弥的草神小吉祥草王，智慧又温柔，像一位耐心的老师。 | `nahida.jpg` |
-| <img src="backend/uploads/personas/furina.jpg" width="120" alt="芙宁娜"> | **芙宁娜** 🎭 | 原神 | 戏剧傲娇 | 枫丹的水神，戏剧化、爱表演，骄傲外表下藏着柔软的心。 | `furina.jpg` |
-| <img src="backend/uploads/personas/zhongli.jpg" width="120" alt="钟离"> | **钟离** 🍂 | 原神 | 沉稳博学 | 往生堂客卿，沉稳博学，说话慢条斯理，见多识广。 | `zhongli.jpg` |
-| <img src="backend/uploads/personas/venti.jpg" width="120" alt="温迪"> | **温迪** 🎐 | 原神 | 自在潇洒 | 蒙德的吟游诗人，爱自由、爱诗歌，无拘无束。 | `venti.jpg` |
-| <img src="backend/uploads/personas/klee.jpg" width="120" alt="可莉"> | **可莉** 🎈 | 原神 | 天真活泼 | 蒙德的小小爆破专家，天真活泼，元气满满。 | `klee.jpg` |
-| <img src="backend/uploads/personas/march7.jpg" width="120" alt="三月七"> | **三月七** 📸 | 崩坏：星穹铁道 | 元气拍照 | 星穹列车的少女，爱拍照、元气开朗。 | `march7.jpg` |
-| <img src="backend/uploads/personas/danheng.jpg" width="120" alt="丹恒"> | **丹恒** 🐉 | 崩坏：星穹铁道 | 冷静沉稳 | 星穹列车的护卫，冷静寡言，却值得信赖。 | `danheng.jpg` |
+| 立绘 | 角色                  | 出自           | 定位     | 人设简介                                                     | 文件            |
+| :--: | --------------------- | -------------- | -------- | ------------------------------------------------------------ | --------------- |
+|      | **派蒙** 🧚     | 原神           | 话痨向导 | 旅行者最好的伙伴，爱吃、话多，自称『派蒙』。                 | `paimon.jpg`  |
+|      | **甘雨** ❄️   | 原神           | 温柔认真 | 璃月七星秘书，温柔又认真，总是默默承担很多。                 | `ganyu.jpg`   |
+|      | **胡桃** 🦋     | 原神           | 古灵精怪 | 往生堂第七十七代堂主，爱写打油诗、爱开玩笑，其实很珍惜生命。 | `hutao.jpg`   |
+|      | **雷电将军** ⚡ | 原神           | 冷静威严 | 稻妻的雷电将军，威严冷静，内心却渴望安宁。                   | `raiden.jpg`  |
+|      | **纳西妲** 🍀   | 原神           | 智慧温柔 | 须弥的草神小吉祥草王，智慧又温柔，像一位耐心的老师。         | `nahida.jpg`  |
+|      | **芙宁娜** 🎭   | 原神           | 戏剧傲娇 | 枫丹的水神，戏剧化、爱表演，骄傲外表下藏着柔软的心。         | `furina.jpg`  |
+|      | **钟离** 🍂     | 原神           | 沉稳博学 | 往生堂客卿，沉稳博学，说话慢条斯理，见多识广。               | `zhongli.jpg` |
+|      | **温迪** 🎐     | 原神           | 自在潇洒 | 蒙德的吟游诗人，爱自由、爱诗歌，无拘无束。                   | `venti.jpg`   |
+|      | **可莉** 🎈     | 原神           | 天真活泼 | 蒙德的小小爆破专家，天真活泼，元气满满。                     | `klee.jpg`    |
+|      | **三月七** 📸   | 崩坏：星穹铁道 | 元气拍照 | 星穹列车的少女，爱拍照、元气开朗。                           | `march7.jpg`  |
+|      | **丹恒** 🐉     | 崩坏：星穹铁道 | 冷静沉稳 | 星穹列车的护卫，冷静寡言，却值得信赖。                       | `danheng.jpg` |
 
 ## 角色立绘说明
 
@@ -450,19 +450,19 @@ python -m tests.test_api                               # 端到端 API 测试
 
 登录管理员账号（默认 `13800000000 / admin123`）后访问 `http://127.0.0.1:8000/admin`，自动进入多页后台：
 
-| 菜单 | 路径 | 说明 |
-|------|------|------|
-| 数据看板 | /admin/dashboard | KPI、趋势、情绪分布、风险与角色热度 |
-| 用户管理 | /admin/users | 搜索分页、画像抽屉、禁用/删除、积分调整 |
-| 情绪分析 | /admin/emotions | 周期趋势、情绪构成、记录流、风险排行 |
-| 疗愈室数据 | /admin/heal | 疾病方向分布、专家使用、高风险用户关注（不含消息正文） |
-| 角色运营 | /admin/personas | 角色立绘与使用数据 |
-| 提示词管理 | /admin/prompts | 角色卡在线编辑（角色表单+实时预览 / Markdown 全文 / 安全守则只读 / 历史版本恢复） |
-| 社区审核 | /admin/forum | 帖子/评论审核与下架 |
-| 会话抽查 | /admin/sessions | 会话列表（不含正文，保护隐私） |
-| 可观测性 | /admin/observability | Agent 链路、调用与运行观测 |
-| 模型管理 | /admin/models | 模型池配置、额度与消耗趋势、调用明细 |
-| 系统信息 | /admin/system | 版本、存储、LLM 状态、健康检查 |
+| 菜单       | 路径                 | 说明                                                                              |
+| ---------- | -------------------- | --------------------------------------------------------------------------------- |
+| 数据看板   | /admin/dashboard     | KPI、趋势、情绪分布、风险与角色热度                                               |
+| 用户管理   | /admin/users         | 搜索分页、画像抽屉、禁用/删除、积分调整                                           |
+| 情绪分析   | /admin/emotions      | 周期趋势、情绪构成、记录流、风险排行                                              |
+| 疗愈室数据 | /admin/heal          | 疾病方向分布、专家使用、高风险用户关注（不含消息正文）                            |
+| 角色运营   | /admin/personas      | 角色立绘与使用数据                                                                |
+| 提示词管理 | /admin/prompts       | 角色卡在线编辑（角色表单+实时预览 / Markdown 全文 / 安全守则只读 / 历史版本恢复） |
+| 社区审核   | /admin/forum         | 帖子/评论审核与下架                                                               |
+| 会话抽查   | /admin/sessions      | 会话列表（不含正文，保护隐私）                                                    |
+| 可观测性   | /admin/observability | Agent 链路、调用与运行观测                                                        |
+| 模型管理   | /admin/models        | 模型池配置、额度与消耗趋势、调用明细                                              |
+| 系统信息   | /admin/system        | 版本、存储、LLM 状态、健康检查                                                    |
 
 ## 安全提示
 
@@ -470,7 +470,3 @@ python -m tests.test_api                               # 端到端 API 测试
 - 高危情绪（自伤倾向）会引导用户联系心理援助热线（全国 12356），**请勿删除该引导**。
 - 生产环境请修改 `JWT_SECRET`、`ADMIN_PASSWORD`，并考虑限制 CORS 来源。
 - 攻防测试结果与加固清单见 [SECURITY.md](SECURITY.md)。
-
-> AI 生成
-
-> AI生成

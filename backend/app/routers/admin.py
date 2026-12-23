@@ -1099,6 +1099,26 @@ class PersonaMarkdownIn(BaseModel):
     markdown: str = Field(..., min_length=10)
 
 
+class PersonaSimulationIn(PersonaMarkdownIn):
+    messages: list[str] = Field(min_length=1, max_length=6)
+
+
+@router.post("/prompts/persona/{pid}/simulate")
+def simulate_role(pid: str, data: PersonaSimulationIn):
+    from ..services import dialogue_engine
+    try:
+        draft = personas._parse_persona(pid, data.markdown)
+        if not draft.get("rhythm"):
+            raise ValueError("旧版卡需要先补齐倾听偏好")
+        if any(not line.strip() or len(line) > 400 for line in data.messages):
+            raise ValueError("每条模拟消息需填写 1 到 400 字")
+        return dialogue_engine.preview(pid, draft["rhythm"], data.messages)
+    except KeyError:
+        raise HTTPException(404, "角色不存在")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @router.post("/prompts/persona/{pid}/preview")
 def persona_markdown_preview(pid: str, data: PersonaMarkdownIn):
     try:

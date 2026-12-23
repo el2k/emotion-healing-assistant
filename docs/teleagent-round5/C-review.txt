@@ -1,0 +1,13 @@
+请在 C:\Users\hmx\Desktop\emotion-healing-assistant 的当前工作区独立完成第五轮任务。先运行 git status --short，阅读 AI_HANDOFF.md、docs/teleagent-round4/README.md。直接制作交付物，最后用中文简报。真人盲评尚未完成，所有第四轮规则回放、样例和自测文件都不能当真人评分。不要虚构结论。
+
+三个会话并行，Codex 负责生产引擎和集成。只写本任务指定的新目录，含临时文件、报告和测试。不动现有源码、正式卡、其他会话目录、AI_WORKLOG、Git 历史、Docker 和数据库。使用本地 Python backend\.venv\Scripts\python.exe -X utf8 -B。只用合成文本，不读取密钥、用户数据，不调用远程模型或付费服务。测试异常要保留，不能冒充成功。
+
+任务 C　制作本地真人盲评页面，让评审能直接点选、保存进度、继续评审和导出，不用手填 CSV。唯一写入目录 docs/teleagent-round5/C/。本任务只负责工具，不能代真人评分。
+
+先读 docs/teleagent-round4/C/REPORT.md、prepare_blind.py 的 SCORE_FIELDS、summarize_review.py 的 load_scores 和评分规则、selftest/package/reviewer_1/INSTRUCTIONS.txt。仅使用该 reviewer_1 下的 material.jsonl 和空白 scores.csv 验证导入，不读取 private/ 答案映射，不读取其他评审的分数。无需访问角色卡和 A/B 工作内容。
+
+1. 交付能直接双击打开的独立 index.html。纯本地 HTML、CSS、JS，无第三方服务、依赖下载、网络请求、构建或后端。用中文做清晰舒适的浅色评审界面，桌面左右等宽，手机按每轮对齐比较。每题展示连续三轮，用户原话只出现一次，左右顺序完全以材料为准。隐藏版本、角色身份、模型、文件路径、性能数据和解盲信息。材料始终以纯文本渲染。
+2. 用文件选择导入 material.jsonl，校验重复编号、三轮结构与必要字段。明显区分虚构演示与正式评审。默认不选任何分数。先选整体偏好左、右、持平或跳过，再分别猜两侧身份，天生不确定可选 unknown。正式候选是 nuan、yui、mama、sister、hinata、zhongli，展示中文名。自测候选按原说明。不要把身份提示提前展示在偏好选择阶段。
+3. 支持所有原有计数、备注和阻断项。空白、0、unknown、跳过必须区分。只有评审本人明确点击“确认其余未填计数均为零”才可批量置零，保留其他已填数。提供上一题、下一题、未完成筛选、进度、修改和带确认的清空。可选的自然度问题标签如机械复述、重复表态、强行追问、无依据补写只追加到 notes，不改标准列。不要暗示哪边更好。
+4. 提供本地导出和导入进度文件，校验材料指纹与评审编号，不能混用两份评审进度。不要依赖 file:// 下不稳定的 localStorage，不保存原文到远端。导出 UTF-8 CSV，准确保持原表头、全量 item_id 和未评分空值，正确处理中文、逗号、换行、双引号及表格公式前缀。每位评审只拿自己的空表和材料，禁止显示正确答案、即时胜率或其他评审意见。
+5. 在自己的目录交付 README.md、REPORT.md 和独立验证脚本。实际验证导入、跳过、撤改、进度恢复、跨材料拒绝、手机布局和导出。用第四轮 load_scores 只读校验导出格式。测试只能用虚构数据，在临时副本中操作，不覆盖原文件。给 Codex 列出已验证与未验证事项。

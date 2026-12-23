@@ -5,6 +5,7 @@
 底层调用统一走 services/llm_client（共享连接池、断路器、日志、指标）。
 """
 from contextlib import aclosing
+from time import perf_counter
 import re
 
 from .. import personas
@@ -15,13 +16,20 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
               policy: dict | None, user_message: str = "",
               memory_events: list[dict] | None = None) -> str:
     if policy:
+        card = policy.get("card") or {}
+        if (card.get("stage_reason") in ("distance_set", "distrust_set")
+                and policy.get("behavior") in ("listen", "chat")):
+            return "好的，我会注意分寸。"
         choice = role_card.fallback(policy.get("card"), recent_replies,
                                     lambda line: _policy_violation(line, policy))
         if choice:
             return choice
-        return personas.policy_fallback_reply(
+        reply = personas.policy_fallback_reply(
             persona_id, emotion, policy, recent_replies=recent_replies,
             user_message=user_message, memory_events=memory_events)
+        if card.get("stage") == "user_distance" and _policy_violation(reply, policy) == "distance":
+            return "好的，我听到了。"
+        return reply
     return personas.fallback_reply(persona_id, emotion, recent_replies=recent_replies)
 
 
@@ -29,6 +37,9 @@ def _policy_violation(text: str, policy: dict | None) -> str:
     """生成后底线校验；区分否定提及、修辞问句和真正对用户的追问。"""
     if not policy:
         return ""
+    if (policy.get("card", {}).get("stage") == "user_distance"
+            and re.search(r"(?:^|[，。！!\s])(?:宝贝|乖乖|亲爱的|小可爱|孩子|丫头|乖女儿|乖儿子|小笨蛋)|(?:妈|姐|哥哥|姐姐|妈妈)(?:在呢|抱抱|心疼|替你|给你|陪你)", text)):
+        return "distance"
     if not policy.get("allow_question", True):
         for segment in re.findall(r"[^？?]*[？?]", text):
             rhetorical = bool(re.search(r"为什么|凭什么|谁说|哪有|难道", segment))
@@ -51,6 +62,53 @@ def _policy_violation(text: str, policy: dict | None) -> str:
                     continue
                 return "advice_not_allowed"
     return ""
+
+
+# Scope checks to common, high-confidence errors. A model's own earlier wording
+# (including demonstrations) is never evidence of what the user said.
+_DRAFT_CHECKS = (
+    (r"是我(?:的)?(?:疏漏|疏忽|失误|责任|错|没做)|我(?:有责任|没做到位|承担责任)|向您道歉",
+     r"认错|道歉|致歉|我的责任|我有责任|我(?:的)?(?:失误|疏忽|疏漏|错了)|承担责任"),
+    (r"我(?:一定|会(?!前|上|后|议)|保证|承诺)|我将(?:会|在|把|尽快)|(?:后续|接下来|稍后|回头|之后).{0,5}我(?:再|会|来|把|跟进|整理|补|发|做|改)|我(?:整理|提交|发给|补发|尽快)",
+     r"承诺|我会(?!前|上|后|议)|我将|我保证|保证书|表态|我(?:来|整理|提交|发给|补发|尽快)|后续我"),
+    (r"附件|附上|随附|附当时|[Xx某]+月|[Xx某]+日", r"附件|附上|随附|占位符"),
+    (r"处理方案|应对方案|整改方案|补救措施|预防措施|应对思路", r"方案|措施|应对|解决办法"),
+)
+
+
+def _needs_revision(text, policy, history, user_message):
+    card = (policy or {}).get("card", {})
+    if not text or card.get("engine") != 3:
+        return ""
+    evidence = "\n".join([m["content"] for m in (history or []) if m.get("role") == "user"][-3:]
+                         + [user_message])
+    if card.get("one_sentence"):
+        if any(re.search(claim, text) and not re.search(cue, evidence)
+               for claim, cue in _DRAFT_CHECKS):
+            return "上一版引入了未授权的内容。仅写用户本人已经明确说过的事情，用过去时，不推定责任，不添加未来行动或材料。"
+    elif card.get("focus_shift") and policy["behavior"] == "listen":
+        if (re.search(r"没(?:有)?(?:说话|出声|开口|吭声|发言)|一句(?:话)?(?:都|也)?没说", user_message)
+                and not re.search(r"没说|没再|没能|说不|开口|说话|出声|没提|沉默|憋|咽|吭声|发言|安静|没讲|没把", text)):
+            return "最新消息的重点是用户当时没有说出口。只接这件事，不猜原因，不退回上一个话题。"
+        if (re.search(r"没人(?:替|帮|站|说|提|回应|开口)|没有人(?:替|帮|站|说|提|回应|开口)", text)
+                and not re.search("没人|没有人|大家都没|谁也没", evidence)):
+            return "仅回应用户最新描述的自身感受或行为，完全省去对其他人在场、发言或反应的推测。"
+    return ""
+
+
+async def _revise_if_needed(reply, messages, policy, history, user_message, model):
+    reason = _needs_revision(reply, policy, history, user_message)
+    if not reason:
+        return reply, None
+    # One bounded retry. Never include the faulty draft as a new source of facts.
+    revised_messages = [*messages[:-1], {"role": "system", "content": reason}, messages[-1]]
+    started = perf_counter()
+    fixed, usage = await llm_client.chat(revised_messages, scene="reply_revision",
+                                         model=model, temperature=0.25)
+    if _needs_revision(fixed, policy, history, user_message):
+        fixed = None
+    return fixed or "", {"usage": usage, "success": bool(fixed), "reason": reason,
+                         "duration_ms": round((perf_counter() - started) * 1000)}
 
 
 def _build_messages(emotion: dict, user_message: str, history: list[dict],
@@ -114,14 +172,19 @@ async def generate(emotion: dict, user_message: str = "",
         reply, usage = await llm_client.chat(messages, scene="reply",
                                              model=used_model, temperature=0.75)
         if reply:
+            reply, revision = await _revise_if_needed(
+                reply, messages, policy, history, user_message, used_model)
             reply = role_card.edit_repetition(reply, (policy or {}).get("card"), recent_replies)
             violation = not reply or _policy_violation(reply, policy)
             extra = {"messages": messages} if include_messages else {}
+            if revision:
+                extra["revision"] = revision
             if violation:
                 return (_fallback(persona_id, emotion, recent_replies or [], policy,
                                   user_message, persona_memory_events),
                         "template_degraded",
-                        {"model": used_model, "usage": usage or {}, **extra})
+                        {"model": used_model, "usage": usage or {}, **extra,
+                         "rejection": violation if reply else "empty_or_repeated"})
             return reply, "llm", {"model": used_model, "usage": usage or {}, **extra}
         # LLM 调用失败（断路器/日志/指标已在 llm_client 内处理）→ 降级模板
         extra = {"messages": messages} if include_messages else {}
@@ -169,7 +232,9 @@ async def generate_stream(emotion: dict, user_message: str = "",
 
     full_content = ""
     usage: dict = {}
-    buffered = bool(policy and (not policy.get("allow_question", True)
+    buffered = bool(policy and (policy.get("card", {}).get("one_sentence")
+                               or policy.get("card", {}).get("stage") == "user_distance"
+                               or not policy.get("allow_question", True)
                                or not policy.get("allow_advice", True)))
     try:
         events = llm_client.chat_stream(messages, scene="reply_stream",
@@ -194,20 +259,24 @@ async def generate_stream(emotion: dict, user_message: str = "",
                "model": used_model, "usage": usage, **extra}
         return
 
+    extra = {"messages": messages} if include_messages else {}
     if buffered:
+        full_content, revision = await _revise_if_needed(
+            full_content, messages, policy, history, user_message, used_model)
+        if revision:
+            extra["revision"] = revision
         full_content = role_card.edit_repetition(
             full_content, (policy or {}).get("card"), recent_replies)
     violation = not full_content or _policy_violation(full_content, policy)
     if violation:
         reply = _fallback(persona_id, emotion, recent_replies or [], policy,
                           user_message, persona_memory_events)
-        extra = {"messages": messages} if include_messages else {}
+        extra["rejection"] = violation if full_content else "empty_or_repeated"
         yield {"type": "replace" if full_content and not buffered else "chunk", "content": reply}
         yield {"type": "done", "content": reply, "source": "template_degraded",
                "model": used_model, "usage": usage, **extra}
         return
     if buffered and full_content:
         yield {"type": "chunk", "content": full_content}
-    extra = {"messages": messages} if include_messages else {}
     yield {"type": "done", "content": full_content, "source": "llm",
            "model": used_model, "usage": usage, **extra}

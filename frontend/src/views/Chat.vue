@@ -44,6 +44,10 @@
                 逐字显示回复
                 <input type="checkbox" :checked="streaming" @change="toggleStreaming" />
               </label>
+              <div v-if="currentPersona" class="option">
+                角色记忆
+                <button class="ui-button" type="button" :disabled="typing" @click="showMemories">查看与管理</button>
+              </div>
               <div class="option points-option">
                 <span>积分 <b>{{ points.balance.toLocaleString() }}</b></span>
                 <button v-if="!points.claimed_today" class="ui-button" type="button" @click="quickClaim">领取 {{ points.daily_amount }}</button>
@@ -151,6 +155,19 @@
         </div>
       </section>
     </div>
+    <dialog ref="memoryDialog" class="role-memory" aria-labelledby="memory-title" @close="memoryItems = []">
+      <div class="daily-head">
+        <h2 id="memory-title">{{ memoryName }}的角色记忆</h2>
+        <button class="ui-icon-button" type="button" aria-label="关闭记忆" @click="memoryDialog.close()"><AdmIcon name="close" /></button>
+      </div>
+      <p v-if="canSavePreferences">发送“记住，叫我小鹿”或“记住，我喜欢无糖茶”，可以把称呼和喜好留给这个角色。</p>
+      <p>这里只展示角色的独立记忆。删除记忆不会删除原始消息、画像或个人维基。</p>
+      <p v-if="memoryStatus" role="status">{{ memoryStatus }}</p>
+      <div v-for="item in memoryItems" :key="item.event_id" class="memory-entry">
+        <div><small>{{ item.topic }}</small><div>{{ item.fact }}</div></div>
+        <button class="ui-button" type="button" :disabled="removingMemory" @click="forgetMemory(item)">删除</button>
+      </div>
+    </dialog>
     <TraceDrawer :show="traceShow" :trace-id="traceId" @close="traceShow = false" />
   </div>
 </template>
@@ -274,6 +291,36 @@ const historyProps = computed(() => ({
 }))
 const currentPersona = computed(() =>
   currentSession.value ? personasMap.value[currentSession.value.persona_id] : null)
+const memoryDialog = ref(null), memoryItems = ref([]), memoryName = ref('')
+const canSavePreferences = ref(false), removingMemory = ref(false), memoryStatus = ref('')
+let memoryRequest = 0
+async function showMemories(event) {
+  const person = currentPersona.value
+  const request = ++memoryRequest
+  event.currentTarget.closest('details').open = false
+  memoryName.value = person.name
+  memoryItems.value = []
+  canSavePreferences.value = false
+  memoryStatus.value = '正在读取…'
+  memoryDialog.value.showModal()
+  try {
+    const { data } = await api.get('/chat/persona-events', {params:{persona_id:person.id}})
+    if (request !== memoryRequest || !memoryDialog.value?.open) return
+    memoryItems.value = data.items
+    canSavePreferences.value = data.can_save_preferences
+    memoryStatus.value = data.items.length ? '' : '这个角色还没有独立记忆。'
+  } catch { memoryStatus.value = '读取失败，请稍后重试。' }
+}
+async function forgetMemory(item) {
+  if (!confirm('删除这条角色记忆？原始消息仍会保留。')) return
+  removingMemory.value = true
+  try {
+    await api.delete('/chat/persona-events/' + item.event_id)
+    memoryItems.value = memoryItems.value.filter(m => m.event_id !== item.event_id)
+    memoryStatus.value = '已删除这条角色记忆。'
+  } catch { memoryStatus.value = '删除失败，请重试。' }
+  finally { removingMemory.value = false }
+}
 const openingLine = computed(() => {
   const lines = currentPersona.value?.greetings
   return lines?.length ? lines[Number(currentSession.value.id) % lines.length] : ''
@@ -645,6 +692,13 @@ onBeforeUnmount(() => {
 .option input { accent-color: var(--primary); }
 .option select { max-width: 145px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--card); }
 .option button { min-height: 29px; padding: 3px 8px; }
+.role-memory { width:min(460px,92vw); margin:auto; border:1px solid var(--border); border-radius:20px; background:var(--card,#fff); color:var(--text); padding:22px; max-height:78dvh; }
+.role-memory::backdrop { background:rgb(20 40 33 / .38) }
+.role-memory h2 { font-size:19px }
+.role-memory p { font-size:13px; line-height:1.7; margin:10px 0; color:var(--text-soft) }
+.memory-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--border); font-size:14px; overflow-wrap:anywhere }
+.memory-entry small { color:var(--primary-ink); line-height:2 }
+.memory-entry button { flex:none; font-size:12px }
 .points-option { color: var(--text-soft); }
 .messages { overflow-y: auto; overscroll-behavior: contain; }
 .conversation { max-width: 838px; margin: 0 auto; padding: 26px 24px 15px; }

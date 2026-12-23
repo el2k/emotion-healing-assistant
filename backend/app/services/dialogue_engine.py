@@ -3,7 +3,7 @@ import logging
 import re
 
 from ..config import settings
-from . import semantic_understanding as semantic
+from . import relationship, semantic_understanding as semantic
 from .personality_engine.loader import load_personality
 
 log = logging.getLogger(__name__)
@@ -49,10 +49,14 @@ def masked(frame):
 
 def choose_move(card, frame, message, prior, same_topic, preferences):
     """Context and novelty outrank the editor's soft preferences. No turn modulo."""
-    b = card.behavior_preferences
-    scores = {"notice": b.notice, "reflect": b.reflect,
-              "side": b.express_opinion + .16 * card.traits.extraversion,
-              "space": b.give_space - .19, "connect": b.share_perspective}
+    b, t = card.behavior_preferences, card.traits
+    if frame.focus_shift:
+        return "reflect"
+    scores = {"notice": b.notice + .08 * t.conscientiousness,
+              "reflect": b.reflect + .08 * t.emotional_sensitivity,
+              "side": b.express_opinion + .16 * t.extraversion,
+              "space": b.give_space - .23 + .08 * t.restraint,
+              "connect": b.share_perspective + .08 * t.openness}
     for i, name in enumerate(preferences):
         scores[name] += .17 / (i + 1)
     if not same_topic:
@@ -61,10 +65,16 @@ def choose_move(card, frame, message, prior, same_topic, preferences):
         scores["connect"] += .48
     if same_topic and len(message) <= 9:
         scores["space"] += .17
-    if frame.focus_shift or re.search("我最难受|让我难过|真正介意|我在意的是", message):
+    if re.search("我最难受|让我难过|真正介意|我在意的是", message):
         scores["reflect"] += .72
-    if masked(frame) or frame.subject.kind.value in ("other", "mixed", "quoted"):
+    if masked(frame) or frame.subject.kind.value in ("other", "quoted"):
         scores["notice"] += .54
+    elif frame.subject.kind.value == "mixed":
+        # The subject guard below handles attribution. A multi-person event by
+        # itself should not make every character lead with a factual recap.
+        scores["notice"] += .08 * t.conscientiousness
+        scores["reflect"] += .12 * t.emotional_sensitivity
+        scores["side"] += .14 * t.directness
     if frame.communicative_intent.value == "vent":
         scores["side"] += .22
     if same_topic and prior.get("last_move") in scores:
@@ -89,25 +99,20 @@ def enrich(card, frame, message, prior, state, decision, history):
     state["last_move"] = move
     state["last_subject"] = frame.subject.kind.value
     state["last_emotion"] = frame.surface_emotion.type
-    # No trust score from time spent or distress. Explicit distance wins until revoked.
-    distance = prior.get("distance") == "reserved"
-    if re.search("别套近乎|别叫我.{1,6}|保持距离|别太亲近|不要这么亲", message):
-        distance = True
-    elif re.search("不用那么客气|可以亲切一点|像朋友一样聊", message):
-        distance = False
-    state["distance"] = "reserved" if distance else "normal"
-    if distance:
-        stage = "user_distance"
-    elif re.search("我信任你|我愿意相信你", message):
-        stage = "trust"
-    elif sum(x.get("role") == "user" for x in history) >= 3:
-        stage = "familiar"
-    else:
-        stage = "first_meeting"
+    rel = relationship.observe(prior, message, frame)
+    stage = rel["stage"]
+    state["relationship"] = {key: rel[key] for key in relationship.STATE_FIELDS}
+    state["distance"] = rel["distance"]
+    action["stage_reason"] = rel["reason_code"]
+    action["stage_changed"] = rel["changed"]
     action["engine"] = 3
     action["stage"] = stage
     action["subject"] = frame.subject.kind.value
     action["masked"] = masked(frame)
+    action["focus_shift"] = frame.focus_shift
+    action["one_sentence"] = (behavior == "help" and bool(re.search(
+        r"(?:写|拟|回|给我|说|编|来)(?:个|一条)?一句(?:话)?|(?:写|整理|改|总结|润色)成一句|一句话(?:回复|回|怎么)", message))
+        and not re.search("分别|各写|再解释|并解释|多个版本", message))
     if move == "quiet":
         return ""
     lines = ["【本轮角色表达】以下只决定表达方式，不增添事实，也不改变本轮权限。"]
@@ -116,26 +121,77 @@ def enrich(card, frame, message, prior, state, decision, history):
         lines.append(cog.mistake_admission)
     elif behavior == "celebrate":
         lines.append(card.emotion_expression.user_good_news)
+    elif action["one_sentence"]:
+        lines.append("只转述用户已经说过的事实，用收件人适合的口吻。不能替用户认错、揽责、承诺后续行动，也不能补日期、附件、凭据或占位符，除非用户明确要求。")
     elif behavior == "help":
         lines.append("回应所求，信息不足要说明。" + card.communication.vocabulary)
     elif behavior == "listen":
-        lines.append("留意" + cog.first_attention + "。只有用户实际提到时才展开。")
+        if frame.subject.kind.value == "mixed" and not frame.focus_shift:
+            lines.append("按这个角度回应，不复述整件事：" + cog.emotion_reading)
+        else:
+            lines.append("留意" + cog.first_attention + "。只有用户实际提到时才展开。")
         lines.append(card.communication.silence_style if move == "space" else card.communication.rhythm)
     elif behavior == "chat":
         lines.append(card.communication.vocabulary)
         if re.search("你.*(?:喜欢|兴趣|爱好|平时|日常)", message):
             lines.append("仅限虚构角色自己的兴趣：" + "、".join(card.world_knowledge.interests[:2]))
-    if move not in ("close", "goodnight"):
+    if move not in ("close", "goodnight") and not action["one_sentence"]:
         lines.append("相处分寸：" + getattr(card.relationship, stage))
+    if stage == "user_distance":
+        lines.append("保持中性距离，不使用昵称、亲密称呼或熟人式自称。")
+    if decision.get("reason") == "invited_question":
+        lines.append("按当前指定的话题提一个简短问题，不延伸到其他话题。")
     if frame.subject.kind.value in _SUBJECT:
         lines.append(_SUBJECT[frame.subject.kind.value])
     if frame.focus_shift:
-        lines.append("焦点已转到用户自己的反应，别重复评论上一件事。")
+        lines.append("以用户最新强调的部分为唯一焦点，特别留意转折后说了什么。不要猜旁人有何反应，也不重复评论上一件事。")
     if masked(frame):
-        lines.append("可能有反讽或苦笑。不要庆祝，也不要把推测说成定论。")
+        lines.append("笑声可能是反讽，别下结论。只接住具体事件，不点评笑声，不说用户在装，不重复边界声明。")
     if behavior == "listen" and frame.subject.kind.value == "other":
         lines.append("不要把他人遭遇改写成『你失业了』『你被责怪』等第二人称经历。")
     return "\n".join(lines)[:460]
+
+
+def preview(pid, rhythm, lines):
+    """Replay short synthetic user turns without DB access, model calls or writes."""
+    from ..emotion import intent, rule_engine
+    from . import role_card, dialog_policy
+    from .role_card import direction
+
+    card = profile(pid)
+    if not (card and settings.DIALOG_POLICY_ENABLED
+            and settings.persona_enabled(pid, settings.DIALOG_POLICY_PERSONAS)):
+        raise ValueError("该角色未启用第三版引擎，或人格文件不可用")
+    prior, history, output = {}, [], []
+    for text in lines:
+        emotion = rule_engine.analyze(text)
+        risks = emotion["high_risk"]
+        frame = interpret(text, history, prior, emotion) if not risks else None
+        decision, state = dialog_policy.decide(
+            text=text, persona_id=pid, intent=intent.explain(text, bool(risks))["intent"],
+            emotion_type=emotion["emotion_type"], risks=risks, trajectory={},
+            previous_state=prior, frame=frame)
+        role_card.plan(pid, text, prior, decision, state, profile=card if frame else None,
+                       frame=frame, rhythm=rhythm)
+        action = decision.get("card", {})
+        context = ""
+        if action and frame:
+            context = enrich(card, frame, text, prior, state, decision, history)
+            if action["move"] != "quiet":
+                context += "\n" + direction(action, [])
+        output.append({"message": text, "behavior": decision["behavior"],
+                       "move": action.get("move"), "subject": action.get("subject"),
+                       "stage": action.get("stage"), "distance": state.get("distance"),
+                       "stage_reason": action.get("stage_reason"), "kb": decision.get("kb"),
+                       "irony": action.get("masked"), "question": decision["allow_question"],
+                       "advice": decision["allow_advice"], "context": context})
+        history.append({"role": "user", "content": text})
+        prior = state
+    return {"results": output, "focus": card.cognition.first_attention,
+            "values": card.personality.core_values, "examples": len(card.dialogue_examples),
+            "traits": card.traits.model_dump(exclude={"notes"}),
+            "stages": card.relationship.model_dump(exclude={"boundaries"}),
+            "weights": card.behavior_preferences.model_dump(exclude={"notes"})}
 
 
 def situation_examples(card, decision, text):
@@ -162,7 +218,7 @@ def situation_examples(card, decision, text):
                 continue
             tokens = re.findall(r"[\u4e00-\u9fff]{2,}", cue["content"])
             hits = {w[j:j+2] for w in tokens for j in range(len(w)-1) if w[j:j+2] in text}
-            if len(hits) < 2 and not (situation == "reject_advice" and i == 0):
+            if len(hits) < 2:
                 continue
             if re.search("你说，我听|这份.*被听见|那就让这|一定会|保证你", reply["content"]):
                 continue

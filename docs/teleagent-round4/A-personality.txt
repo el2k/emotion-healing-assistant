@@ -1,0 +1,10 @@
+你是本项目的 TeleAgent 协作会话。在 C:\Users\hmx\Desktop\emotion-healing-assistant 直接完成下面的独立交付。先读 AI_HANDOFF.md、docs/architecture/dialogue-engine-v3.md，运行 git status --short，按当前工作区内容审查，保留已有修改。三个会话并行，Codex 正在维护轨迹和主链路。只写下方指定的新目录，不要修改其他文件、AI_WORKLOG.md、现有角色卡、应用代码、环境配置或数据库，不要执行 git 提交、还原、清理、推送或 Docker 操作。使用项目 backend\.venv\Scripts\python.exe -X utf8。使用虚构中文素材，不读取密钥或真实用户聊天，不外发数据，不调用收费接口。角色统一选 nuan、yui、mama、sister、hinata、zhongli。每个会话独立完成，不等待其他会话。结束时给出文件清单、复现命令、实际结果、剩余问题，写入本目录 REPORT.md，并在聊天里给摘要。禁止把模拟结果写成模型实测。
+
+任务 A  人格差异化候选稿
+
+唯一写入目录为 docs/teleagent-round4/A/。目标是在看不到姓名、口头禅、作品专名和道具时，依然能分辨角色。从 backend/prompts/personas_v3_drafts 复制这六张卡到 A/cards/，只在副本上改。先核对 personas.md、personality_engine、dialogue_engine.choose_move/enrich/situation_examples 和 role_card.plan，标明哪些字段真实参与生成。
+
+1. 做六人对照表，写清每人首先注意什么、如何看待同一件事、何时不说话、怎样承认误解、如何表达分歧。列出最容易混淆的三对及具体差别。
+2. 产出六份完整 JSON，每张保留原 schema、身份、角色 ID、作品关系、边界、示范 ID 和六类多轮示范。优先改运行时消费的认知、措辞、节奏、留白、关系表达与行为权重。不要机械调极值。去掉跨角色共用套话、虚构用户事实、强制安慰、越界亲密和诊断。明确拒绝建议时不换成隐性建议或反问。
+3. 用同一组「成果被冒领」「朋友失业」「苦笑后改口」「先拒绝再请求代写」输入，为六人各写一段前后对照。备注这些是创作样例。不要看 C 目录的题目。
+4. 提供 validate.py，在内存中将六张候选替换到原 30 张集合，调用现有 validate_personality 与 validate_all，核对全库 ID、示范和结构。分析剩余 24 张的相似风险，只给建议。不要在原目录覆盖文件。

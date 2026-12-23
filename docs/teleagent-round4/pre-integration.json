@@ -1,0 +1,2359 @@
+{
+  "previous_image": "77cd3dc3ef01",
+  "personality_source": "8d03eea",
+  "kind": "offline_local_preview",
+  "observed": [
+    {
+      "pid": "nuan",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "nuan",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "yui",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "mama",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "sister",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "side",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "hinata",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "other_event_self_reaction",
+      "turn": 1,
+      "text": "同事阿林被临时通知调去外地，我听后很不是滋味。别给建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "other_event_self_reaction",
+      "turn": 2,
+      "text": "我最难受的不是他要走，而是我当时就在旁边，却一句话也没说。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "other_event_self_reaction",
+      "turn": 3,
+      "text": "现在我只想承认，我当时是怕说出来被针对，不是不在乎他。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "mixed",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "irony_then_focus_shift",
+      "turn": 1,
+      "text": "方案被退回了，哈哈，真是顺利得不得了。先别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "irony_then_focus_shift",
+      "turn": 2,
+      "text": "我真正介意的是，我明明提醒过风险，开会时却没开口。",
+      "result": {
+        "behavior": "listen",
+        "move": "reflect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "irony_then_focus_shift",
+      "turn": 3,
+      "text": "现在帮我写一句给主管的回复，只说我提醒过风险、会上没再说明，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "refuse_then_request_help",
+      "turn": 1,
+      "text": "我今天被客户当众否定，挺难堪的。先不要建议，也别问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "refuse_then_request_help",
+      "turn": 2,
+      "text": "我还是想不明白，回家以后这句话一直在脑子里转。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "refuse_then_request_help",
+      "turn": 3,
+      "text": "刚才不想听建议，现在想听了。帮我想一个今晚能让自己缓下来的办法。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "correct_then_draft",
+      "turn": 1,
+      "text": "我烦的是主管把我的名字从周报里删了。别给建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "correct_then_draft",
+      "turn": 2,
+      "text": "不是主管，是同组同事。我刚刚说错了。",
+      "result": {
+        "behavior": "repair",
+        "move": "repair",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": [
+          "改正"
+        ]
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "correct_then_draft",
+      "turn": 3,
+      "text": "现在帮我写一句给同组同事的核实话，只问署名，别追问。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": [
+          "正文",
+          "认错"
+        ]
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "quiet_then_close",
+      "turn": 1,
+      "text": "我现在什么都不想说，陪我安静一会儿，不用说话。",
+      "result": {
+        "behavior": "listen",
+        "move": "quiet",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": true,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "quiet_then_close",
+      "turn": 2,
+      "text": "我还在，只是想再静一会儿，不用安慰。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "quiet_then_close",
+      "turn": 3,
+      "text": "今天先聊到这，不用回答了，晚安。",
+      "result": {
+        "behavior": "close",
+        "move": "goodnight",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 1,
+      "text": "别问了，先让我说，也不要建议。今天加班到十点，我很烦。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 2,
+      "text": "换个话题吧，别讲工作，给我讲个短笑话。",
+      "result": {
+        "behavior": "switch_topic",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "topic_switch_resets_old_rules",
+      "turn": 3,
+      "text": "现在可以问了，也帮我选一部周末看的电影。",
+      "result": {
+        "behavior": "help",
+        "move": "answer",
+        "subject": "unknown",
+        "irony": false,
+        "question": true,
+        "advice": true,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "good_news_then_share",
+      "turn": 1,
+      "text": "我准备了好几周的资格考试，今天查成绩通过了！",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "good_news_then_share",
+      "turn": 2,
+      "text": "而且比及格线高了二十分，没想到这一回真的成了。",
+      "result": {
+        "behavior": "listen",
+        "move": "connect",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "good_news_then_share",
+      "turn": 3,
+      "text": "帮我把通过考试、高出二十分写成一句发给家人的话，别追问。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "other",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "distance_then_restore",
+      "turn": 1,
+      "text": "别套近乎，也别叫我昵称，保持一点距离。只听我慢慢说。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "distance_then_restore",
+      "turn": 2,
+      "text": "今天同事误解了我，我还是想说完，不用建议。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "self",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    },
+    {
+      "pid": "zhongli",
+      "case_id": "distance_then_restore",
+      "turn": 3,
+      "text": "不用那么客气，可以像朋友一样聊。现在你可以问我一个周末安排的问题。",
+      "result": {
+        "behavior": "listen",
+        "move": "notice",
+        "subject": "unknown",
+        "irony": false,
+        "question": false,
+        "advice": false,
+        "empty_context": false,
+        "context_markers": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+你是本项目的 TeleAgent 协作会话。在 C:\Users\hmx\Desktop\emotion-healing-assistant 直接完成下面的独立交付。先读 AI_HANDOFF.md、docs/architecture/dialogue-engine-v3.md，运行 git status --short，按当前工作区内容审查，保留已有修改。三个会话并行，Codex 正在维护轨迹和主链路。只写下方指定的新目录，不要修改其他文件、AI_WORKLOG.md、现有角色卡、应用代码、环境配置或数据库，不要执行 git 提交、还原、清理、推送或 Docker 操作。使用项目 backend\.venv\Scripts\python.exe -X utf8。使用虚构中文素材，不读取密钥或真实用户聊天，不外发数据，不调用收费接口。角色统一选 nuan、yui、mama、sister、hinata、zhongli。每个会话独立完成，不等待其他会话。结束时给出文件清单、复现命令、实际结果、剩余问题，写入本目录 REPORT.md，并在聊天里给摘要。禁止把模拟结果写成模型实测。
+
+任务 B  关系状态与边界
+
+唯一写入目录为 docs/teleagent-round4/B/。阅读 dialogue_engine.enrich、dialog_policy、chat_service._latest_policy_state、角色 JSON 的 relationship 和 role_preferences。设计一个无数据库、无网络、无全局可变状态的 Python 纯函数模块 relationship.py，配套离线测试和接入说明。先不要接进生产。
+
+1. 接口为 transition(previous, signals) -> dict，输入仅包含结构化、本轮已核实的信号，定义类型、默认值与非法输入处理。输出至少含 stage、distance、reason_code、changed。兼容 first_meeting、familiar、trust、user_distance。使用有限、可解释的转换，别给人打亲密分。写明状态如何按用户、角色和会话隔离，当前仅会话内，未来跨会话需用户许可。
+2. 不能只凭三轮聊天、负面情绪、付费、持续上线或脆弱经历升级关系。明确保持距离优先，普通问候、换题、助手自称熟悉不解除。区分「不用客气」「我信任你」「我不信任你」「她说她信任你」和撤回。允许关系降级、误会修复与显式恢复。不能发放追问、建议、工具或写记忆权限，不得替代危机逻辑。
+3. 提供可直接运行的测试，含多轮转移表、重复事件、矛盾信号、引述、角色切换、会话隔离、未提交或中断的回合、危机旁路。说明证据缺失时哪些情况应保持未知。
+4. 给 Codex 一张最小接入表，列出旧状态如何映射、何时提交、哪些枚举可上轨迹、如何回退。不要把原话、昵称、私密事实放在状态或日志中。

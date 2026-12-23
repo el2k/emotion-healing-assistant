@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "count": 30,
+  "examples_total": 180,
+  "errors": [],
+  "warnings": [],
+  "preservation_problems": [],
+  "candidate_scores": {
+    "nuan": {
+      "notice": 0.6980000000000001,
+      "reflect": 0.968,
+      "side": 0.232,
+      "space": 0.742,
+      "connect": 0.39799999999999996
+    },
+    "yui": {
+      "notice": 0.79,
+      "reflect": 0.51,
+      "side": 0.9440000000000001,
+      "space": 0.24,
+      "connect": 0.556
+    },
+    "mama": {
+      "notice": 0.9139999999999999,
+      "reflect": 0.556,
+      "side": 0.596,
+      "space": 0.14799999999999996,
+      "connect": 0.532
+    },
+    "sister": {
+      "notice": 0.8640000000000001,
+      "reflect": 0.556,
+      "side": 0.854,
+      "space": 0.252,
+      "connect": 0.748
+    },
+    "hinata": {
+      "notice": 0.8640000000000001,
+      "reflect": 0.8220000000000001,
+      "side": 0.324,
+      "space": 0.5840000000000001,
+      "connect": 0.444
+    },
+    "zhongli": {
+      "notice": 0.772,
+      "reflect": 0.706,
+      "side": 0.5980000000000001,
+      "space": 0.5920000000000001,
+      "connect": 0.9139999999999999
+    }
+  }
+}

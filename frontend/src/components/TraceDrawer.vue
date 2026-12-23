@@ -1,18 +1,18 @@
 <template>
   <transition name="drawer">
     <div v-if="show" class="trace-mask" @click.self="$emit('close')">
-      <div class="trace-drawer">
+      <div ref="drawer" class="trace-drawer" role="dialog" aria-label="处理链路" tabindex="-1" @keydown.esc="$emit('close')">
         <div class="tr-head">
           <div>
-            <div class="tr-title">🔬 处理链路</div>
+            <div class="tr-title">处理链路</div>
             <div class="tr-sub">
-              这条回复是这样一步步生成的（全程透明，LLM 不再是黑盒）
+              本轮回复的判断与执行记录
               <template v-if="data">
-                · {{ data.node_count }} 个节点 · 总耗时 {{ data.total_ms }}ms
+                · {{ data.node_count }} 个节点 · 节点累计 {{ data.total_ms }}ms
               </template>
             </div>
           </div>
-          <button class="tr-close" @click="$emit('close')">✕</button>
+          <button aria-label="关闭链路" class="tr-close" @click="$emit('close')">✕</button>
         </div>
 
         <div class="tr-body">
@@ -21,16 +21,16 @@
           <template v-else-if="data">
             <!-- 左：节点路径 -->
             <div class="tr-left">
-              <div
+              <button type="button"
                 v-for="n in data.nodes" :key="n.order"
                 class="tr-node" :class="{ sel: active && active.order === n.order, fail: !n.result }"
-                @click="active = n"
+                :aria-pressed="active?.order === n.order" @click="selectNode(n)"
               >
                 <div class="tr-node-bar" :style="{ height: barHeight(n.duration_ms) + 'px' }"></div>
                 <div class="tr-node-main">
                   <div class="tr-node-line1">
                     <span class="tr-type" :class="typeClass(n.node_type)">{{ n.node_type }}</span>
-                    <b>{{ n.node_name }}</b>
+                    <b>{{ nodeTitle(n) }}</b>
                     <span class="tr-ms">{{ n.duration_ms }}ms</span>
                     <span v-if="!n.result" class="tr-fail">失败</span>
                   </div>
@@ -38,18 +38,19 @@
                     模型 {{ n.detail.model }}<template v-if="n.detail.tokens"> · {{ n.detail.tokens }} tokens</template>
                   </div>
                 </div>
-              </div>
+              </button>
             </div>
 
             <!-- 右：选中节点详情 -->
-            <div class="tr-right">
+            <div class="tr-right" ref="detailsPane">
               <template v-if="active">
                 <div class="tr-detail-hd">
-                  <b>{{ active.node_name }}</b>
+                  <b>{{ nodeTitle(active) }}</b>
                   <span class="tr-type" :class="typeClass(active.node_type)">{{ active.node_type }}</span>
                   <span class="tr-ms">{{ active.duration_ms }}ms</span>
                 </div>
                 <p v-if="active.error" class="tr-detail-err">⚠ {{ active.error }}</p>
+                <TraceDecision v-if="hasDecision && active.node_key === 'DIALOG_FLOW'" :nodes="data.nodes" />
                 <div class="tr-panel">
                   <div class="tr-panel-hd">
                     <span>{{ inputLabel(active) }}</span>
@@ -57,6 +58,7 @@
                   </div>
                   <!-- LLM 节点的入参是 messages 数组：逐条展示 role + 内容 -->
                   <template v-if="active.node_key === 'LLM_REPLY' && Array.isArray(active.input?.messages)">
+                    <div v-if="active.input.truncated" class="tr-msg-mini">上下文超过存储上限，以下为节选。原始消息共 {{ active.input.message_count }} 条。</div>
                     <div v-for="(m, i) in active.input.messages" :key="i" class="tr-msg">
                       <span class="tr-msg-role" :class="m.role">{{ m.role }}</span>
                       <div class="tr-msg-content">{{ m.content }}</div>
@@ -75,6 +77,10 @@
                   <pre v-if="hasText(active.output)" class="tr-json tr-json-out">{{ pretty(active.output) }}</pre>
                   <div v-else class="tr-none">—</div>
                 </div>
+                <div v-if="hasText(active.detail)" class="tr-panel">
+                  <div class="tr-panel-hd">执行详情</div>
+                  <pre class="tr-json">{{ pretty(active.detail) }}</pre>
+                </div>
               </template>
               <div v-else class="tr-empty">← 点击左侧节点查看详情</div>
             </div>
@@ -82,8 +88,7 @@
         </div>
 
         <div class="tr-foot">
-          轨迹为你自己的对话链路，仅你与管理员可见 ·
-          剧透提醒：LLM_REPLY 节点包含了发给模型的完整提示词与你的长期画像
+          仅本人和管理员可查看。执行记录可能含有聊天原文和个人画像，复制前请检查隐私。
         </div>
       </div>
     </div>
@@ -91,7 +96,8 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, computed, nextTick } from 'vue'
+import TraceDecision from './TraceDecision.vue'
 import { api } from '../api'
 
 const props = defineProps({
@@ -104,6 +110,22 @@ const loading = ref(false)
 const data = ref(null)
 const error = ref('')
 const active = ref(null)
+const detailsPane = ref(null)
+const drawer = ref(null)
+const decision = computed(() => data.value?.nodes?.find(n => n.node_key === 'DIALOG_FLOW' && n.detail?.persona))
+const hasDecision = computed(() => Boolean(decision.value))
+function selectNode(n) {
+  active.value = n
+  if (detailsPane.value) detailsPane.value.scrollTop = 0
+  nextTick(() => drawer.value?.querySelector('.tr-node.sel')?.scrollIntoView({ block: 'nearest', inline: 'center' }))
+}
+function nodeTitle(n) {
+  if (n.node_key === 'MEMORY') {
+    if (n.input?.scope === 'persona_events') return '角色记忆检索'
+    if (n.input?.scope === 'persona_demonstrations') return '对话示范筛选'
+  }
+  return n.node_name
+}
 
 async function load(traceId, signal) {
   loading.value = true
@@ -116,7 +138,7 @@ async function load(traceId, signal) {
       const { data: d } = await api.get(`/chat/trace/${traceId}`, { signal })
       if (signal.aborted) return
       data.value = d
-      active.value = d.nodes && d.nodes.length ? d.nodes[d.nodes.length - 2] || d.nodes[0] : null
+      selectNode(decision.value || d.nodes?.find(n => n.node_key === 'LLM_REPLY') || d.nodes?.[0])
       loading.value = false
       return
     } catch (e) {
@@ -138,6 +160,7 @@ watch(() => props.show ? props.traceId : '', (traceId, _, onCleanup) => {
   if (!traceId) return
   const controller = new AbortController()
   onCleanup(() => controller.abort())
+  nextTick(() => drawer.value?.focus())
   load(traceId, controller.signal)
 }, { immediate: true })
 
@@ -153,7 +176,7 @@ function barHeight(ms) {
   return Math.max(6, Math.round(ms / max * 44))
 }
 function inputLabel(n) {
-  return n.node_key === 'LLM_REPLY' ? '入参 · 发给模型的完整内容' : '入参'
+  return Array.isArray(n.input?.messages) ? '入参 · 首次生成请求' : '入参'
 }
 function hasText(v) {
   return v !== null && v !== undefined && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)
@@ -183,7 +206,7 @@ async function copy(v) {
 .tr-left { width: 300px; flex: none; overflow-y: auto; padding: 14px; border-right: 1px solid #f1ecfa; background: #f8f5fd; }
 .tr-right { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 18px; }
 
-.tr-node { display: flex; gap: 9px; padding: 7px 8px; border-radius: 10px; cursor: pointer; margin-bottom: 3px; align-items: stretch; }
+.tr-node { width:100%; border:0; background:none; text-align:left; font:inherit; display: flex; gap: 9px; padding: 7px 8px; border-radius: 10px; cursor: pointer; margin-bottom: 3px; align-items: stretch; }
 .tr-node:hover { background: #f1ecfa; }
 .tr-node.sel { background: #ece5fa; }
 .tr-node-bar { width: 4px; flex: none; border-radius: 2px; background: #d9d0ef; }
@@ -234,6 +257,17 @@ async function copy(v) {
 
 .tr-foot { flex: none; padding: 10px 22px; font-size: 11px; color: #9a94ab; background: #fff; border-top: 1px solid #efeaf8; line-height: 1.6; }
 
+@media (max-width: 760px) {
+  .trace-drawer { width:100% }
+  .tr-body { flex-direction:column }
+  .tr-left { display:flex; width:auto; overflow-x:auto; padding:8px; gap:4px; border-bottom:1px solid #eeeaf8 }
+  .tr-node { width:160px; flex:none; padding:6px 8px; margin:0 }
+  .tr-node-bar, .tr-node-line2, .tr-node-line1 .tr-type { display:none }
+  .tr-node-main { width:100% }
+  .tr-right { padding:12px }
+  .tr-head { padding:14px }
+  .tr-close { flex:none }
+}
 .drawer-enter-active, .drawer-leave-active { transition: opacity .18s ease; }
 .drawer-enter-active .trace-drawer, .drawer-leave-active .trace-drawer { transition: transform .22s ease; }
 .drawer-enter-from, .drawer-leave-to { opacity: 0; }

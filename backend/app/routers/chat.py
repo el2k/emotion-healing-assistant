@@ -17,7 +17,7 @@ from ..database import SessionLocal, get_db
 from ..deps import get_current_user
 from ..models import AgentTraceLog, ChatSession, User
 from ..schemas import MessageIn, SessionCreateIn, SessionRenameIn
-from ..services import chat_service, llm_models, persona_memory_service
+from ..services import chat_service, llm_models, persona_memory_service, role_preferences
 from ..services.media_service import save_upload
 from ..services.points_service import CHAT_COST
 from ..services.tracer import serialize_trace
@@ -116,7 +116,8 @@ def personas_popular(limit: int = Query(8, ge=1, le=20),
 def persona_events(persona_id: str = Query(..., min_length=1, max_length=32),
                    user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """当前用户在某一角色下的有效共同经历，供核对与删除。"""
-    return {"items": persona_memory_service.list_events(db, user.id, persona_id)}
+    return {"items": persona_memory_service.list_events(db, user.id, persona_id),
+            "can_save_preferences": role_preferences.enabled(persona_id, write=True)}
 
 
 @router.delete("/persona-events/{event_id}")

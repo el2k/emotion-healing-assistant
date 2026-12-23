@@ -1,0 +1,18 @@
+请在 C:\Users\hmx\Desktop\emotion-healing-assistant 的当前工作区独立完成第五轮任务。先运行 git status --short，阅读 AI_HANDOFF.md、docs/teleagent-round4/README.md。直接制作交付物，最后用中文简报。真人盲评尚未完成，所有第四轮规则回放、样例和自测文件都不能当真人评分。不要虚构结论。
+
+三个会话并行，Codex 负责生产引擎和集成。只写本任务指定的新目录，含临时文件、报告和测试。不动现有源码、正式卡、其他会话目录、AI_WORKLOG、Git 历史、Docker 和数据库。使用本地 Python backend\.venv\Scripts\python.exe -X utf8 -B。只用合成文本，不读取密钥、用户数据，不调用远程模型或付费服务。测试异常要保留，不能冒充成功。
+
+任务 A　让六个试点角色在同一段对话中自然可辨。唯一写入目录 docs/teleagent-round5/A/。
+角色限定 nuan 小窝、yui 柚子、mama 妈妈、sister 姐姐、hinata 雏田、zhongli 钟离。以正在使用的六张 JSON 为底稿，保留第四轮手工修订。不要从第四轮 A 的旧副本开始。
+
+上一轮同题实聊中，六个人频繁以“三个晚上”开头，部分回复还复述“我先不支招”。这些是开发观察。优先比较小窝与雏田、妈妈与姐姐、柚子与姐姐。先分别写出每个人最先关心什么、会说出什么判断、会主动省去什么，以及哪种时候选择少说。
+
+1. 在 cards/ 提交六份完整候选 JSON。只改能解释作用的字段。每人选两种容易撞车的场景，重新写对应多轮示范及必要的人格字段。让角色在第二轮发现新的细节后换一种接法。避免统一套用“复述事实＋命名感受＋表态陪伴”。不要靠姓名、自称、作品梗、固定口头禅、语气词或舞台动作撑起身份。
+2. 交付 contrast.md。在相同的日常小事、多人委屈、先拒绝再求助三段输入下，分别给六人写两轮自然回应。正文隐藏姓名和专有称谓，另附映射与差异依据。指出哪些句子换给另一个角色也成立，并精修一次。允许两人对同一事实有相近看法。
+3. 若发现 personas.md 和 JSON 互相冲突，在 conflicts.md 列出现有字段、症状与最小替换建议。禁止覆盖正式 Markdown。共同系统指令引起的复述问题单列交 Codex。
+
+只读核对 backend/prompts/personas.md、backend/prompts/personas_v3_drafts/、backend/app/services 下 dialogue_engine.py、role_card.py、chat_service.py、demonstration_service.py、llm_reply.py，尤其注意 enrich 在多人事件使用 emotion_reading，其他倾听优先取 first_attention 与 rhythm，完整指令有长度限制，部分位置会跳过示范。不要把没被运行时读取的字段当成效果来源。
+
+开发素材在 docs/teleagent-round5/dev-cases.json。可从仓库根目录运行 backend\.venv\Scripts\python.exe -X utf8 -B docs\teleagent-round5\probe.py，只读查看当前决策和表达指令。动作重合并不必然是缺陷。安静、纠错、结束、代写等意愿一致时应当遵守共同边界。不要为了拉开差异牺牲事实、危机处置、角色距离或追问权限。
+
+在自己的目录写 validate.py 和 REPORT.md。把候选副本在内存中替换到原 30 张集合，调用 personality_engine.validate_personality 与 validate_all，检查 schema、身份、ID、guardrails、relationship.boundaries、示范 ID 和场景不变。用单独进程把候选卡放进临时完整目录，设置 PERSONALITY_V3_DIR，在导入前配置离线开关。对比同一组开发消息下的 preview 结果，指出实际进入 context 的修改，报告动作和权限差异、缺失字段、仍然相似的角色及复现命令。生成的文字一律标为创作示例。不要改验证器或现有基线。

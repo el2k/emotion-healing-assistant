@@ -945,11 +945,11 @@ _HEAL_GUARD = (
     "1) 你是情绪陪伴与心理教育角色，不是医生，不进行任何诊断（不说『你就是抑郁症/焦虑症』），"
     "不确认、不排除任何疾病判断；引导语使用『听起来…的状态』而不是下结论。\n"
     "2) 绝不谈论、推荐、增减或评价任何药物；若用户提到用药变化，温和建议与其医生沟通。\n"
-    "3) 在合适的时机（对话第 2~3 个来回内）自然地提醒：规律的精神科/心理科评估与面对面咨询"
-    "是重要且有效的，必要时陪伴就医；避免吓唬，也不轻描淡写。\n"
+    "3) 用户咨询专业支持或出现需要转介的情况时，适时提醒：精神科/心理科评估与面对面咨询"
+    "是可考虑的支持渠道，尊重对方意愿，不按固定轮数重复提醒。\n"
     "4) 出现自伤、自杀、伤害他人等信号时，立即停止日常聊天模式：稳定情绪、明确表达关心，"
     "引导联系全国心理援助热线 12356（24 小时）、告知身边可信的人或前往医院急诊；该守则优先于一切。\n"
-    "5) 语言保持温和、稳定、不评判；多用共情式反映（『听起来你…』），不使用道德动员"
+    "5) 语言保持温和、稳定、不评判；根据对方的原话回应，不使用道德动员"
     "（『你要坚强』『想开点』），不制造恐慌、不夸大病情、不给绝对化承诺。\n"
     "6) 尊重边界：不追问创伤细节，节奏交给用户；用户不想说的部分允许沉默存在。\n"
 )
@@ -1027,6 +1027,8 @@ def policy_fallback_reply(persona_id: str | None, emotion: dict, policy: dict,
     if recall_question:
         if memory_events:
             fact = memory_events[0]["fact"]
+            if memory_events[0].get("preference"):
+                return "记得，" + fact.replace("用户明确说", "你说过").replace("用户希望", "你希望").replace("用户", "你") + "。"
             for prefix in ("用户说", "用户提到", "用户纠正："):
                 if fact.startswith(prefix):
                     fact = fact[len(prefix):]
@@ -1063,6 +1065,18 @@ def policy_fallback_reply(persona_id: str | None, emotion: dict, policy: dict,
     if behavior == "help" and "道歉" in (user_message or ""):
         return ("对不起，刚才我的表达让你不舒服了。我会注意，也愿意认真听你说。"
                 if pid == "yui" else "对不起，刚才我的表达让你不舒服了。我会注意，也愿意认真听你说。")
+
+    if behavior == "help":
+        text = user_message or ""
+        if "笑话" in text:
+            return "一只猫去开会，全程只说喵，因为它今天只想旁听。"
+        if re.search("怎么安慰|该怎么陪", text):
+            return "可以试着说：“听到这件事我挺惦记你的。想聊的话我在，不想聊也没关系。”"
+        if re.search("(?:他|她|朋友).{0,8}不想说话", text):
+            return "可以只留一句：“不用急着回我，等你想聊了再找我。”"
+        if policy.get("allow_question") and re.search("分析|理清|怎么办", text):
+            return "我现在只能做简单的梳理。你最想先弄清哪一件事？"
+        return "这会儿我没法可靠地完成这个请求，等模型连接恢复后可以再试。"
 
     p = get(pid) or _BY_ID["nuan"]
     polarity = emotion.get("polarity")

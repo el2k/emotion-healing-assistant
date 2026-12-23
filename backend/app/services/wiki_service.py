@@ -190,7 +190,8 @@ async def compile_wiki(db: Session, user_id: int, model: str | None = None) -> i
                 .filter(Message.role == "user", ChatSession.user_id == user_id)
                 .order_by(Message.created_at.desc(), Message.id.desc())
                 .limit(24).all())
-    messages.reverse()
+    from .role_preferences import private_request
+    messages = [m for m in reversed(messages) if not private_request(m.content)]
     if not messages:
         return 0
     dialog = "\n".join(m.content for m in messages if m.content)[:2400]

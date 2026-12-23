@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "data_kind": "synthetic_self_test_not_model_result",
+  "passed": true,
+  "fake_reply_slots": 12,
+  "actual_fake_records": 11,
+  "anonymous_pairs": 2,
+  "turns_per_pair": 3,
+  "source_mapping_restored_records": 11,
+  "redacted_ok_records_verified": 10,
+  "left_assignment_balanced": true,
+  "reviewer_materials_identical": true,
+  "reviewer_scores_prefilled": false,
+  "exception_preserved": true,
+  "missing_preserved": true,
+  "known_leak_scan_passed": true,
+  "note": "本结果只证明工具还原和脱敏流程，不是任何模型或版本的质量结果。"
+}

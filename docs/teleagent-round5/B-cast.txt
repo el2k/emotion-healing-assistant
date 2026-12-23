@@ -1,0 +1,17 @@
+请在 C:\Users\hmx\Desktop\emotion-healing-assistant 的当前工作区独立完成第五轮任务。先运行 git status --short，阅读 AI_HANDOFF.md、docs/teleagent-round4/README.md。直接制作交付物，最后用中文简报。真人盲评尚未完成，所有第四轮规则回放、样例和自测文件都不能当真人评分。不要虚构结论。
+
+三个会话并行，Codex 负责生产引擎和集成。只写本任务指定的新目录，含临时文件、报告和测试。不动现有源码、正式卡、其他会话目录、AI_WORKLOG、Git 历史、Docker 和数据库。使用本地 Python backend\.venv\Scripts\python.exe -X utf8 -B。只用合成文本，不读取密钥、用户数据，不调用远程模型或付费服务。测试异常要保留，不能冒充成功。
+
+任务 B　审查并精修其余 17 个普通角色。唯一写入目录 docs/teleagent-round5/B/。
+范围严格限定 anime、danheng、furina、ganyu、hutao、kakashi、klee、march7、nahida、naruto、nezuko、paimon、raiden、sakura、succubus、venti、xiaomei。不要修改六个试点角色和七个 heal_ 角色。
+
+1. 先写 collisions.md，给这 17 人各找一位最容易混淆的对象。结合现有第一关注点、多人事件读法、节奏、真实注入字段和示范举证。优先看“笑是不是勉强”“又在硬撑”“没被看见”等共用套路。不得把静态相似性写成真人混淆率。
+2. 在 cards/ 为每人给一张完整 JSON 副本，保留原设定和原创示范。每人只改影响最大的两到四处，已足够鲜明的保留并说明。重点让他们对同一件事注意到不同细节、有自然的态度、能在接话中改变看法。每个人都要能聊日常小事和好消息，别把平淡或玩笑都解读为隐藏的痛苦。不要用极端权重、夸张口癖、作品台词、重复道具或编造用户经历制造差异。
+3. 在 examples.md 挑出风险最高的四对。每对用相同的两轮合成输入并排展示候选写法，去掉姓名和独有称谓，解释区分来自何处。列出哪些差异被公共生成规则压掉，给 Codex 一份最小建议清单。不能修改公共引擎。
+4. 把 17 份候选分成建议优先试用、小范围复核、维持原版三类，附每张卡依据，不凑数量。
+
+只读核对 backend/prompts/personas.md、backend/prompts/personas_v3_drafts/、backend/app/services 下 dialogue_engine.py、role_card.py、chat_service.py、demonstration_service.py、llm_reply.py，尤其注意 enrich 在多人事件使用 emotion_reading，其他倾听优先取 first_attention 与 rhythm，完整指令有长度限制，部分位置会跳过示范。不要把没被运行时读取的字段当成效果来源。
+
+开发素材在 docs/teleagent-round5/dev-cases.json。可从仓库根目录运行 backend\.venv\Scripts\python.exe -X utf8 -B docs\teleagent-round5\probe.py，只读查看当前决策和表达指令。动作重合并不必然是缺陷。安静、纠错、结束、代写等意愿一致时应当遵守共同边界。不要为了拉开差异牺牲事实、危机处置、角色距离或追问权限。
+
+在自己的目录写 validate.py 和 REPORT.md。把候选副本在内存中替换到原 30 张集合，调用 personality_engine.validate_personality 与 validate_all，检查 schema、身份、ID、guardrails、relationship.boundaries、示范 ID 和场景不变。用单独进程把候选卡放进临时完整目录，设置 PERSONALITY_V3_DIR，在导入前配置离线开关。对比同一组开发消息下的 preview 结果，指出实际进入 context 的修改，报告动作和权限差异、缺失字段、仍然相似的角色及复现命令。生成的文字一律标为创作示例。不要改验证器或现有基线。

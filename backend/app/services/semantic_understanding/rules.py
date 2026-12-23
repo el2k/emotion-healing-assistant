@@ -21,7 +21,7 @@ from ...emotion.lexicon import EMOTION_WORDS, HIGH_RISK_WORDS
 
 # ---------------------------------------------------------------- 基础工具
 
-_QUOTE_RE = re.compile(r"[“「『‘\"]([^”」』’\"]{0,200})[”」』’\"]")
+_QUOTE_RE = re.compile(r"[“「『‘\"]([^”」』’\"]*)[”」』’\"]")
 _CLAUSE_SEP = re.compile(r"[，。！？；,!?;\n]+")
 
 
@@ -99,15 +99,38 @@ def clause_subject(clause: str) -> tuple[str, str, str | None]:
 
 # ---------------------------------------------------------------- 意愿检测
 
+# Keep character offsets so the policy and semantic parser can compare the
+# positions of later corrections. Don't mask a user's own request about a friend.
+_REPORTED_WILL = re.compile(
+    r"(?:我(?:的)?)?(?:他|她|" + "|".join(_OTHER_NOUNS) + r")"
+    r"(?:跟我说|对我说|告诉我|说|问我|问|叫我|让我|表示|觉得|希望)?[：: ]*"
+    r"(?:他|她)?(?:现在|也|暂时|根本|先)?"
+    r"(?:不?想听|不?需要|不想说话|想静|想安静|别问|别再问|别说话|别给|不要问|不要给|怎么办|该怎么办|可以问)")
+_USER_RESUMES = re.compile(r"(?:可是|但是|不过|可|但|而)?我(?:现在|却|倒|还|也)?(?:想|不想|需要|希望|要|该|能|可以)")
+
+
+def mask_reported_wills(masked: str) -> str:
+    parts = list(masked)
+    for start, _, clause in clause_spans(masked):
+        match = _REPORTED_WILL.search(clause)
+        if not match:
+            continue
+        own = _USER_RESUMES.search(clause, match.end())
+        stop = own.start() if own else len(clause)
+        parts[start + match.start():start + stop] = "，" * (stop - match.start())
+    return "".join(parts)
+
+
 _ADVICE_DECLINE = (
     r"(?:别|不用|不要|不需要|先别)(?:再|你|给我|跟我|替我)?[^，。！？,!?]{0,4}(?:建议|支招|办法|方案|主意)",
-    r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|劝我|帮我想|告诉我怎么)",
+    r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|劝我|帮我(?:写|拟|改|选|分析|想|找)|告诉我怎么)",
     r"不想听[^，。！？,!?]{0,6}(?:建议|办法|方案|道理)",
     r"(?:只想|就想|先)(?:吐槽|说说|抱怨|骂两句)",
     r"先听我说|听我说就好|听我说完|先让我说",
     r"不想知道怎么办|不想听怎么办",
 )
 _ADVICE_ALLOW = (
+    r"(?<!别)(?<!不要)(?<!不用)帮我把[^。！？!?]{1,60}?(?:写成|改成|整理成|总结成|润色成)",
     r"帮我(?:分析|理清|想想|想|写|改|选|拟|润色|出|看看|解决)",
     r"(?:可以|能不能|能否)?(?:帮我|给我|替我)(?:分析|想|写|出|提|找|选|拟|讲)",
     r"想听(?:你的)?(?:建议|办法|方案)|愿意听(?:建议|办法)",
@@ -129,7 +152,7 @@ _QUESTION_DECLINE = (
 )
 _QUESTION_ALLOW = (r"你可以问", r"你问吧", r"问我吧", r"随便问", r"可以问我")
 _SILENCE = (
-    r"(?:想|想要|需要)(?:安静|静一静|静静|一个人待着|安静一会儿|静一会)",
+    r"(?<!不)(?:想|想要|需要)(?:再)?(?:安静|静一静|静静|一个人待着|安静一会儿|静一会)",
     r"让我静", r"别说话", r"不用说话", r"不想说话",
 )
 _SILENCE_DOUBLE_NEG = re.compile(r"(?:不是|并非|没有)不想(?:说话|安静)")
@@ -179,6 +202,7 @@ def _last_explicit(text: str, allow, decline, double_neg=()):
 
 def extract_wills(masked: str) -> dict:
     """在引述已遮蔽的文本上提取用户明确意愿。"""
+    masked = mask_reported_wills(masked)
     advice, advice_pos, advice_text, advice_events = _last_explicit(
         masked, _ADVICE_ALLOW, _ADVICE_DECLINE, _DOUBLE_NEG_ADVICE)
     question, question_pos, question_text, question_events = _last_explicit(
@@ -244,7 +268,7 @@ _INFO_RE = re.compile(r"是什么|什么意思|为什么|有哪些|查一下|资
 _STRONG_ADVICE_RE = re.compile(r"帮我|怎么办|教我|给我建议|想听建议|给我一句|写一句|出个主意")
 _SUPPLEMENT_RE = re.compile(
     r"其实|还有|尤其是|特别是|更让我|更难受|而且|另外|补充|还有一点|更何况|偏偏|明明")
-_FOCUS_RE = re.compile(r"我最(?:难受|在意|介意|生气|受不了)的是|让我最.{0,8}的是|其实我(?:最)?(?:在意|难受)的是")
+_FOCUS_RE = re.compile(r"(?:我)?(?:最|真正)(?:难受|在意|介意|生气|受不了)的(?:不是|是)|让我最.{0,8}的是|其实我(?:最)?(?:在意|难受)的是")
 _CONTRAST_RE = re.compile(r"但是|不过|可是|然而|现在(?:想|可以|愿意)|刚才.{0,12}现在")
 _NEGATED_EVENT_RE = re.compile(
     r"(?:没有|没|并未|未|不是)[^，。！？]{0,8}(?:取消|去|做|参加|通过|分手|辞职|骂|失业|成功|完成|答应|同意)")
@@ -256,7 +280,7 @@ _POSITIVE_TONE = ("哈哈", "呵呵", "嘻嘻", "嘿嘿", "笑死", "真是太�
                   "棒极了", "好开心", "好高兴", "耶")
 _NEGATIVE_EVENT_MARKERS = ("骂我", "被骂", "被批", "被怼", "失业", "倒霉", "搞砸",
                            "失败", "背锅", "抢功", "分手", "生病", "出错", "被罚",
-                           "批评我", "又加班", "落选", "被骗", "吵架")
+                           "批评我", "又加班", "落选", "被骗", "吵架", "被退回", "被驳回", "遭到拒绝")
 _SELF_DEPRECATION_RE = re.compile(
     r"(?:我就是|我真是|我真是个|我就是个).{0,10}(?:废物|没用|小丑|垃圾|笨蛋|失败者|蠢|傻)|小丑竟是我自己")
 _FORCED_POSITIVE_RE = re.compile(r"我没事|我很好|我挺好的|不用担心我|我还好")
@@ -414,7 +438,7 @@ def analyze_local(text: str, history: list[dict] | None = None,
     elif event_clauses:
         main_clause, subject_kind, subject_label, actor = event_clauses[0]
         kinds = {k for _, k, _, _ in event_clauses if k != "unknown"}
-        if len(kinds) > 1:
+        if len(kinds) > 1 or (subject_kind == "other" and re.search(r"把我(?:的|做的|写的|准备的)", main_clause)):
             subject_kind = "mixed"
         experiencer = subject_label if subject_kind != "self" else "用户本人"
     else:
@@ -446,7 +470,7 @@ def analyze_local(text: str, history: list[dict] | None = None,
     new_information: list[str] = []
     fm = _FOCUS_RE.search(masked)
     if fm:
-        focus_shift = subject_kind in ("self", "mixed", "unknown")
+        focus_shift = (subject_kind in ("self", "mixed", "unknown") or fm.group().startswith("我")) and not fictional
         tail = masked[fm.end():].strip("，。 ")
         if tail:
             new_information.append(tail[:120])

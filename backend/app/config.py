@@ -130,6 +130,7 @@ class Settings:
         item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "*").split(",")
         if item.strip()
     ]
+    ROLE_PREFERENCES_ENABLED = _bool("ROLE_PREFERENCES_ENABLED", True)
     PERSONA_MEMORY_READ_ENABLED = _bool("PERSONA_MEMORY_READ_ENABLED", True)
     PERSONA_MEMORY_WRITE_ENABLED = _bool("PERSONA_MEMORY_WRITE_ENABLED", True)
     PERSONA_MEMORY_PERSONAS = [

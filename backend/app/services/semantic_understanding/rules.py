@@ -49,11 +49,11 @@ def clause_spans(text: str) -> list[tuple[int, int, str]]:
 
 # ---------------------------------------------------------------- 主体识别
 
-_OTHER_NOUNS = ("朋友", "同事", "领导", "主管", "老板", "老师", "同学", "室友",
+_OTHER_NOUNS = ("朋友", "同事", "领导", "主管", "老板", "老师", "同学", "同桌", "室友",
                 "家人", "父母", "爸爸", "妈妈", "客户", "闺蜜", "对方", "别人",
                 "恋人", "伴侣", "男朋友", "女朋友", "儿子", "女儿", "孩子")
 _POSSESSIVE_RE = re.compile(
-    r"我(?:的)?(" + "|".join(_OTHER_NOUNS) + r"|爸|妈|哥|姐|弟|妹|对象)")
+    r"我(?:的)?(?:(?:小学|初中|高中|大学|研究生)(?:时的)?)?(" + "|".join(_OTHER_NOUNS) + r"|爸|妈|哥|姐|弟|妹|对象)")
 _OTHER_RE = re.compile(r"(?<![其吉])他|她|" + "|".join(_OTHER_NOUNS))
 # 他人施事 + 动词 + 我 → 经历者是用户本人（"领导又骂我了"）
 _PASSIVE_SELF_RE = re.compile(
@@ -108,10 +108,33 @@ _REPORTED_WILL = re.compile(
     r"(?:不?想听|不?需要|不想说话|想静|想安静|别问|别再问|别说话|别给|不要问|不要给|怎么办|该怎么办|可以问)")
 _USER_RESUMES = re.compile(r"(?:可是|但是|不过|可|但|而)?我(?:现在|却|倒|还|也)?(?:想|不想|需要|希望|要|该|能|可以)")
 
+# A reported action can contain exactly the same verb as an imperative.
+# Mask the request cue only, keeping the original clause for event extraction.
+_ASSISTANCE = re.compile(r"帮我(?:写一句|想一句|分析|理清|润色|解决|看看|写|改|选|拟|想|找|讲|把)")
+_HELPER = re.compile(
+    r"(?:(?<![其吉])他|她|" + "|".join(_OTHER_NOUNS) + r")"
+    r"(?:[\u4e00-\u9fff]{2,3}(?=正?在|一直|已经|主动|愿意|答应))?"
+    r"(?:最近|之前|昨天|今天|刚|一直|正在|已经|还|又|也|在|主动|愿意|答应)*$")
+_DIRECT_ADDRESS = re.compile(r"你|您|请|麻烦|能不能|可不可以|能否|可以|希望|需要|想让|不要|不用|别")
+
+
+def _reported_help_spans(clause):
+    for cue in _ASSISTANCE.finditer(clause):
+        prefix = clause[:cue.start()]
+        actor = _HELPER.search(prefix, max(0, len(prefix) - 28))
+        if actor and not _DIRECT_ADDRESS.search(actor.group()):
+            yield cue.span()
+
+
+def reports_help(masked):
+    return any(any(_reported_help_spans(c)) for _, _, c in clause_spans(masked))
+
 
 def mask_reported_wills(masked: str) -> str:
     parts = list(masked)
     for start, _, clause in clause_spans(masked):
+        for left, right in _reported_help_spans(clause):
+            parts[start + left:start + right] = "，" * (right - left)
         match = _REPORTED_WILL.search(clause)
         if not match:
             continue
@@ -165,6 +188,13 @@ _CORRECTION_RE = re.compile(
 _REPAIR_RE = re.compile(
     r"(?:我|刚刚?|刚才)?说错了|更正一下|纠正一下|你(?:误会|理解错|听错|搞错)了|"
     r"我(?:说的)?(?:反讽|说反话)|你理解错了")
+
+
+def user_corrects_self(text):
+    """Only explicit first-person retractions in unquoted clauses."""
+    return bool(re.search(r"(?:^|[，。！？,!?；;\s])(?:是|其实)?我(?:刚才|刚刚|刚|之前)?"
+                          r"(?:说|写|记|打)错了(?=$|[，。！,!；;：:\s])", text)
+                and not re.search(r"你(?:理解|说|记|听|搞)错|你误会", text))
 
 
 def _collect_spans(text: str, patterns) -> list[tuple[int, int, str]]:
@@ -237,10 +267,10 @@ def extract_wills(masked: str) -> dict:
         break
 
     correction = None
-    cm = _CORRECTION_RE.search(masked)
+    cm = correction_match(masked)
     if cm:
         correction = {"from": cm.group(1).strip(), "to": cm.group(2).strip()}
-    is_repair = bool(correction) or bool(_REPAIR_RE.search(masked))
+    is_repair = bool(correction) or bool(_REPAIR_RE.search(masked)) or user_corrects_self(masked)
 
     return {
         "advice": advice, "advice_pos": advice_pos, "advice_text": advice_text,
@@ -268,7 +298,15 @@ _INFO_RE = re.compile(r"是什么|什么意思|为什么|有哪些|查一下|资
 _STRONG_ADVICE_RE = re.compile(r"帮我|怎么办|教我|给我建议|想听建议|给我一句|写一句|出个主意")
 _SUPPLEMENT_RE = re.compile(
     r"其实|还有|尤其是|特别是|更让我|更难受|而且|另外|补充|还有一点|更何况|偏偏|明明")
-_FOCUS_RE = re.compile(r"(?:我)?(?:最|真正)(?:难受|在意|介意|生气|受不了)的(?:不是|是)|让我最.{0,8}的是|其实我(?:最)?(?:在意|难受)的是")
+_FOCUS_RE = re.compile(r"(?:我)?(?:最|真正)(?:难受|在意|介意|生气|受不了|怕|害怕|担心)的(?:不是|是)|让我最.{0,8}的是|其实我(?:最)?(?:在意|难受)的是")
+
+
+def correction_match(text):
+    """A contrast inside a statement of personal emphasis is not a fact update."""
+    emphasis = {m.end() - 2 for m in _FOCUS_RE.finditer(text) if m.group().endswith("不是")}
+    return next((m for m in _CORRECTION_RE.finditer(text) if m.start() not in emphasis), None)
+
+
 _CONTRAST_RE = re.compile(r"但是|不过|可是|然而|现在(?:想|可以|愿意)|刚才.{0,12}现在")
 _NEGATED_EVENT_RE = re.compile(
     r"(?:没有|没|并未|未|不是)[^，。！？]{0,8}(?:取消|去|做|参加|通过|分手|辞职|骂|失业|成功|完成|答应|同意)")
@@ -419,7 +457,7 @@ def analyze_local(text: str, history: list[dict] | None = None,
                 or _QUESTION_CLAUSE_RE.search(clause) or _FOCUS_RE.search(clause)):
             continue
         # 用户意愿子句不作为事件（"我不知道怎么安慰他"是请求，不是遭遇）
-        if (_last_explicit(clause, _ADVICE_ALLOW, _ADVICE_DECLINE, _DOUBLE_NEG_ADVICE)[0]
+        if (_last_explicit(mask_reported_wills(clause), _ADVICE_ALLOW, _ADVICE_DECLINE, _DOUBLE_NEG_ADVICE)[0]
                 or _last_explicit(clause, _QUESTION_ALLOW, _QUESTION_DECLINE)[0]):
             continue
         if any(re.search(p, clause) for p in _SILENCE) and clause_subject(clause)[0] != "other":
@@ -564,6 +602,10 @@ def analyze_local(text: str, history: list[dict] | None = None,
     elif advice_now == "allowed":
         intent = "seek_info" if info and not strong_advice else "seek_advice"
         reason = "explicit_request"
+    elif focus_shift:
+        intent, reason = "listen", "focus_shift"
+    elif reports_help(masked):
+        intent, reason = "listen", "reported_assistance"
     elif _VALIDATION_RE.search(masked):
         intent, reason = "seek_validation", "validation_seeking"
     elif _REFUSE_RE.search(masked):

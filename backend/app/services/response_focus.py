@@ -5,7 +5,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from .semantic_understanding.rules import mask_quotes
+from .semantic_understanding.rules import clause_spans, correction_match, mask_quotes, user_corrects_self
 
 _SCENES = {"everyday": "日常分享", "setback": "遇到困难", "self_minimization": "淡化投入", "wish": "表达心愿",
            "good_news": "明确进展", "correction": "更正", "pending_news": "尚未确定的好消息"}
@@ -28,7 +28,7 @@ _DOWNPLAY = re.compile(r"随手|随便.{0,3}(?:画|写|做|弄)|没费(?:什么|
 _SIMILAR = re.compile(r"(?<![好图影视头想塑录摄偶肖])像(?!是?要|话|片|素|机|头)|[相类]似|仿佛")
 _PENDING = re.compile(r"打算|计划(?:在|去|下|明|周|把|要)|准备(?:去|要|下|明|周|把|给|在|参加)|想(?:要)?(?:买|订|购|投|去|试|报名|参加|签|请|卖|刊|做|装)|有意向|拟于|待定|等.{0,5}通知|还没(?:确定|定|签|买|收到)|等真.{1,8}来")
 _UNCERTAIN = re.compile(r"好像|也许|大概|猜测?|推测|估计|可能|大约|说不定|似乎|以为|应该(?:是|会|能|对|已|没|到)|不确定|没准")
-_CORRECT = re.compile(r"更正|纠正|搞错了|弄错了|说错了|不是[^，。！？,]{1,20}[，,]是|改到|没变[，,]还是")
+_CORRECT = re.compile(r"更正|纠正|搞错了|弄错了|说错了|改到|没变[，,]还是")
 _CONFIRMED = re.compile(r"确认(?:了|过|就是|是)|认出了|确定就是|已经(?:买|卖|交|付|装|签|种|刊|发|完成|成交)|已成交|签收了|正式获批|下单了")
 _WEEKDAY = re.compile(r"(?:周|星期|礼拜)([一二三四五六日天])")
 # Only fixed labels and instructions may enter system text or the decision trace.
@@ -37,9 +37,48 @@ LIMITS = {
     "pending": "把意向和已发生的进展分开，未明说的成交、完成或获批都不补写。",
     "uncertain": "保留用户的猜测语气，别写成确认的结果或他人的真实想法。",
     "corrected": "采用最新更正，不沿用旧说法或助手先前的猜测。只在自己确实说错时道歉。",
+    "self_correction": "用户正在更正自己提供的资料。直接接住新事实，保留没变的部分，不揽错、不道歉、不承诺以后记住。",
     "other": "主体是他人，不能把对方做的事情或取得的结果写成用户本人的经历。",
     "cause": "不要替用户补写原因。只接对方亲口说出的理由，先前助手的猜测不能作证。",
+    "choice": "保留用户明确说过的不愿意。担心后果和不愿做某事可以同时成立，别用猜测推翻其选择。",
 }
+
+_CHOICE = re.compile(r"我(?:是|确实|真|真的|就|还是|也|已经|现在){0,3}(?:不想|不愿意|不愿)([\u4e00-\u9fff]{1,14})(?=[，。；！、,;!\s]|$)")
+_CHOICE_RESET = re.compile(r"改主意|换个?话题|还是想|现在想|决定了|不是不想|并非不想|我愿意|我想通了|我(?:现在|又)?想去")
+_PAIRED_CHOICE = re.compile(
+    r"(?:^|[，,。！？；\n])\s*(?:但|不过|可是|其实)?我(?:还是|只|也|更|仍然|现在)?"
+    r"(?:想|愿意|打算|决定)[^你他她问，,。！？；\n]{1,18}[，,]\s*"
+    r"(?:但|却|也)?(?P<refusal>不想|不愿意|不愿)")
+
+
+def _latest_choice(message, history):
+    """Use only a short window of user turns. A change of mind ends the inference."""
+    users = [m.get("content", "") for m in history or [] if m.get("role") == "user"]
+    for raw in [message, *reversed(users[-2:])]:
+        unquoted = mask_quotes(raw)[0]
+        # In “我想参加，但不想主持” the second clause inherits the first
+        # subject. Do not carry a subject across a quote or a sentence break.
+        inherited = {m.start("refusal") for m in _PAIRED_CHOICE.finditer(unquoted)}
+        for start, _, clause in reversed(clause_spans(unquoted)):
+            if _CHOICE_RESET.search(clause):
+                return ""
+            implicit = re.match(r"\s*(?:但|却|也)?(不想|不愿)", clause)
+            if implicit and start + implicit.start(1) in inherited:
+                clause = "我" + clause[implicit.start(1):]
+            choice = _CHOICE.search(clause)
+            if choice and not re.search(r"告诉|问|说|以为|要是|如果|假如|万一|跟|向|让|劝|替",
+                                        clause[:choice.start()]):
+                return choice[1].removesuffix("了")
+    return ""
+
+
+def _reverses_choice(reply, choice):
+    if not choice:
+        return False
+    for m in re.finditer(r"你(?:其实|并|本来)?(?:不是|并非)(?:不想|不愿意|不愿)([\u4e00-\u9fff]{1,14})[，,](?:只是|而是|是)", mask_quotes(reply)[0]):
+        if m[1] == choice or m[1] + "去" == choice or m[1] + "来" == choice:
+            return True
+    return False
 
 
 @lru_cache(maxsize=1)
@@ -85,8 +124,14 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
         return []
     text = mask_quotes(message)[0]
     limits = []
-    if _CORRECT.search(text) or behavior == "repair":
+    if _CORRECT.search(text) or correction_match(text) or behavior == "repair":
         limits.append("corrected")
+    if behavior == "repair" and action["subject"] != "fictional" and user_corrects_self(text):
+        limits.append("self_correction")
+    if (action["subject"] not in ("other", "quoted", "fictional")
+            and (frame.focus_shift or _CHOICE.search(text) or _PAIRED_CHOICE.search(text))
+            and _latest_choice(message, history)):
+        limits.append("choice")
     if action["subject"] == "other" and behavior == "listen":
         limits.append("other")
     for key, cue in (("similar", _SIMILAR), ("pending", _PENDING), ("uncertain", _UNCERTAIN)):
@@ -100,11 +145,21 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
     if limits:
         action["fact_limits"] = limits
     lines = [LIMITS[key] for key in limits]
+    if "self_correction" in limits:
+        # The usual repair lens and reply bank assume the assistant made a mistake.
+        action["bank"] = None
+        return lines
     profile = _profiles().get(action["id"])
     if (not profile or action["masked"] or action["stage"] == "user_distance"
             or action["subject"] in ("other", "quoted", "fictional")
-            or action["move"] == "space" or behavior == "chat"):
+            or action["move"] == "space"):
         return lines
+    if behavior == "chat":
+        # Social greetings, recall and direct questions keep their answer path.
+        if (not everyday or reason in ("memory_context", "invited_question")
+                or len(text.strip()) < 8 or re.search(r"[?？]|吗[。！! ]*$|你(?:的|平时|喜欢|觉得|会|能|想)", text)):
+            return lines
+        lines.append("只接对方讲过的见闻，不假装自己去过现场、认识当事人或知道旁人的想法。")
 
     def signal(key):
         return bool(re.search(_SIGNALS[key], text))
@@ -182,6 +237,8 @@ def fact_revision(reply, action, message="", history=None):
     if not limits and not check_cause:
         return ""
     user_text = mask_quotes(message)[0]
+    if "choice" in limits and _reverses_choice(reply, _latest_choice(message, history)):
+        return LIMITS["choice"]
     for piece in re.split(r"[，。；！\n,;!]", reply):
         if re.search(r"[?？]|要是|如果|等到|万一|也许|可能|似乎|大概|好像|说不定|假如|未必|还没|尚未|没能|并未|不一定|不代表|不等于|不能说|没认出|没法确认|并非|没有|不算|不表示|不是|未确认|不能确定|不敢说|不确定", piece):
             continue

@@ -17,6 +17,8 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
               memory_events: list[dict] | None = None) -> str:
     if policy:
         card = policy.get("card") or {}
+        if "self_correction" in card.get("fact_limits", ()):
+            return "好，按你刚说的来。"
         if (card.get("stage_reason") in ("distance_set", "distrust_set")
                 and policy.get("behavior") in ("listen", "chat")):
             return "好的，我会注意分寸。"
@@ -49,6 +51,13 @@ def _policy_violation(text: str, policy: dict | None) -> str:
         if re.search(r"告诉我|跟我说说|说说你|你讲讲|你先说|展开说说|具体说说", text):
             return "question_not_allowed"
     if not policy.get("allow_advice", True):
+        # Check each cue in isolation. A descriptive first clause cannot excuse
+        # a separate instruction later in the same sentence.
+        if re.search(r"为什么不试试|难道你不应该|没法不建议你"
+                     r"|(?:^|[，。！？,!?；;\n])(?:所以|那就|不然)?(?:你)?(?:今晚|明天|现在)?(?:"
+                     r"最好(?:先|去|请|找|把|问|回|别)|得把|记得按时(?:吃|睡|休息)|"
+                     r"(?:去散个步吧|早点(?:睡|休息)|先?列个清单|喝点热水|写日记吧|请个假吧)(?=[吧啊呀哦啦。！？，、,!?；;\s]|$))", text):
+            return "advice_not_allowed"
         advice_markers = (
             "建议", "办法", "步骤", "试试", "练习", "深呼吸", "要不要", "不妨",
             "不如", "应该", "先做", "先吃", "先休息", "一步一步", "可以写", "可以说",
@@ -58,6 +67,25 @@ def _policy_violation(text: str, policy: dict | None) -> str:
         for marker in advice_markers:
             for match in re.finditer(re.escape(marker), text):
                 prefix = text[max(0, match.start() - 8):match.start()]
+                suffix = text[match.end():match.end() + 10]
+                if marker == "要不" and suffix.startswith("是"):
+                    continue
+                if marker in ("要不", "要不要") and re.search(r"(?:纠结|犹豫|在想|考虑|权衡)(?:着|的是|过)?$", prefix):
+                    continue
+                if marker == "应该" and re.match(
+                        r"(?:很|挺|有点|蛮|特别)(?:累|难过|伤心|委屈|舍不得|开心|紧张|高兴|不容易)"
+                        r"|(?:到家|结束)了|的[。！!，,]", suffix):
+                    continue
+                if marker in ("练习", "散步", "深呼吸", "建议", "办法"):
+                    if (marker in ("建议", "办法") and re.search(
+                            r"(?:说的|提的|给的|那个|那条|试过很多|你的|他的|她的|这是个好|这算什么)$", prefix)):
+                        continue
+                    if marker == "练习" and prefix.endswith("说的"):
+                        continue
+                    if marker in ("练习", "散步") and re.match(r"了|的时候|回来的|路线|确实|对身体|册", suffix):
+                        continue
+                if marker == "你可以" and re.match(r"的[。！!，,]", suffix):
+                    continue
                 if re.search(r"(?:不|别|无需|无须|不用|不要|先不|不再|没有)[^，。！？；]{0,6}$", prefix):
                     continue
                 return "advice_not_allowed"

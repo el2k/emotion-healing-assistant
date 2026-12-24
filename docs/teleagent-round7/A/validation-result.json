@@ -1,0 +1,239 @@
+{
+  "disclaimer": "创作示例与开发回放，非真实模型输出、非真人评测。",
+  "signals_source": "backend\\app\\services\\response_focus.py",
+  "config": {
+    "nuan": {
+      "requires": "expression",
+      "focus_len": 18,
+      "stance_len": 21,
+      "fallback_len": 25
+    },
+    "yui": {
+      "requires": "detail",
+      "focus_len": 17,
+      "stance_len": 25,
+      "fallback_len": 21
+    },
+    "mama": {
+      "requires": "effort",
+      "focus_len": 18,
+      "stance_len": 22,
+      "fallback_len": 23
+    },
+    "sister": {
+      "requires": "choice",
+      "focus_len": 19,
+      "stance_len": 21,
+      "fallback_len": 20
+    },
+    "hinata": {
+      "requires": "expression",
+      "focus_len": 12,
+      "stance_len": 25,
+      "fallback_len": 20
+    },
+    "zhongli": {
+      "requires": "choice",
+      "focus_len": 20,
+      "stance_len": 21,
+      "fallback_len": 22
+    }
+  },
+  "fragments": [
+    {
+      "id": "F1",
+      "type": "无明显情绪",
+      "user": "我挪了书桌，靠窗放，下午的光刚好落在键盘左边，打字时手边亮堂堂的。",
+      "signals_hit": [
+        "choice"
+      ],
+      "scene": "everyday",
+      "routing_notes": [],
+      "roles": {
+        "nuan": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "留意对方特意提到的小事，平实接一句，把话头留给对方"
+        },
+        "yui": {
+          "requires": "detail",
+          "matched": false,
+          "angle": "fallback",
+          "text": "挑一个最有意思的细节，说出我自己的即时反应"
+        },
+        "mama": {
+          "requires": "effort",
+          "matched": false,
+          "angle": "fallback",
+          "text": "就着日常小事聊两句家常，不张罗吃穿，不替拿主意"
+        },
+        "sister": {
+          "requires": "choice",
+          "matched": true,
+          "angle": "primary",
+          "text": "用户自己拿主意的那一处，主动权在谁手里。先亮态度，干脆肯定这个决定本身，不找大道理"
+        },
+        "hinata": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "顺着对方的兴趣轻轻回应，尊重它原来的样子"
+        },
+        "zhongli": {
+          "requires": "choice",
+          "matched": true,
+          "angle": "primary",
+          "text": "这件小事里的一个取舍，或说法与实情合不合。一次只辨一层，留弃无高下，点到即止，不讲课"
+        }
+      }
+    },
+    {
+      "id": "F2",
+      "type": "轻微顾虑",
+      "user": "阳台的薄荷叶子有点发黄，我折腾了一晚上换土，明早还要出差，托邻居帮忙浇水，又怕人家浇多。",
+      "signals_hit": [
+        "effort"
+      ],
+      "scene": "everyday",
+      "routing_notes": [],
+      "roles": {
+        "nuan": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "留意对方特意提到的小事，平实接一句，把话头留给对方"
+        },
+        "yui": {
+          "requires": "detail",
+          "matched": false,
+          "angle": "fallback",
+          "text": "挑一个最有意思的细节，说出我自己的即时反应"
+        },
+        "mama": {
+          "requires": "effort",
+          "matched": true,
+          "angle": "primary",
+          "text": "这件小事实际花掉的力气，或省下的操心。就着明说的耗费说句家常话，不替用户安排下一步"
+        },
+        "sister": {
+          "requires": "choice",
+          "matched": false,
+          "angle": "fallback",
+          "text": "有话直说，把这件小事本身聊明白，不绕弯子"
+        },
+        "hinata": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "顺着对方的兴趣轻轻回应，尊重它原来的样子"
+        },
+        "zhongli": {
+          "requires": "choice",
+          "matched": false,
+          "angle": "fallback",
+          "text": "欣赏一处具体的日常趣味，措辞舒缓，不借题发挥"
+        }
+      }
+    },
+    {
+      "id": "F3",
+      "type": "明确选择",
+      "user": "两款耳机纠结好久，我最后选了便宜那副，省下的钱够买两个月咖啡，我觉得挺值。我喜欢它磨砂的壳，摸着不滑手。",
+      "signals_hit": [
+        "choice",
+        "expression"
+      ],
+      "scene": "everyday",
+      "routing_notes": [],
+      "roles": {
+        "nuan": {
+          "requires": "expression",
+          "matched": true,
+          "angle": "primary",
+          "text": "对方亲口给出的那句评价，落在哪个词上。顺着那个词接一句，停在那里，不替它扩大含义"
+        },
+        "yui": {
+          "requires": "detail",
+          "matched": false,
+          "angle": "fallback",
+          "text": "挑一个最有意思的细节，说出我自己的即时反应"
+        },
+        "mama": {
+          "requires": "effort",
+          "matched": false,
+          "angle": "fallback",
+          "text": "就着日常小事聊两句家常，不张罗吃穿，不替拿主意"
+        },
+        "sister": {
+          "requires": "choice",
+          "matched": true,
+          "angle": "primary",
+          "text": "用户自己拿主意的那一处，主动权在谁手里。先亮态度，干脆肯定这个决定本身，不找大道理"
+        },
+        "hinata": {
+          "requires": "expression",
+          "matched": true,
+          "angle": "primary",
+          "text": "对方亲口说出的那个小偏好。轻声接住偏好本身，不替对方解释，不添勇气之类的意义"
+        },
+        "zhongli": {
+          "requires": "choice",
+          "matched": true,
+          "angle": "primary",
+          "text": "这件小事里的一个取舍，或说法与实情合不合。一次只辨一层，留弃无高下，点到即止，不讲课"
+        }
+      }
+    },
+    {
+      "id": "F4",
+      "type": "意外细节",
+      "user": "今天喂楼下流浪猫，它居然把我掉的钥匙串拨到一边，先吃罐头，吃完还拿爪子把钥匙盖住，好玩得很。",
+      "signals_hit": [
+        "detail"
+      ],
+      "scene": "everyday",
+      "routing_notes": [],
+      "roles": {
+        "nuan": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "留意对方特意提到的小事，平实接一句，把话头留给对方"
+        },
+        "yui": {
+          "requires": "detail",
+          "matched": true,
+          "angle": "primary",
+          "text": "哪个细节先抓住我，它有趣或意外在哪。先说我听完的第一反应，不转述对方心情，不编共同经历"
+        },
+        "mama": {
+          "requires": "effort",
+          "matched": false,
+          "angle": "fallback",
+          "text": "就着日常小事聊两句家常，不张罗吃穿，不替拿主意"
+        },
+        "sister": {
+          "requires": "choice",
+          "matched": false,
+          "angle": "fallback",
+          "text": "有话直说，把这件小事本身聊明白，不绕弯子"
+        },
+        "hinata": {
+          "requires": "expression",
+          "matched": false,
+          "angle": "fallback",
+          "text": "顺着对方的兴趣轻轻回应，尊重它原来的样子"
+        },
+        "zhongli": {
+          "requires": "choice",
+          "matched": false,
+          "angle": "fallback",
+          "text": "欣赏一处具体的日常趣味，措辞舒缓，不借题发挥"
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "summary": "PASS"
+}

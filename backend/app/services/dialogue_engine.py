@@ -47,14 +47,15 @@ def masked(frame):
     return any(f.value in ("sarcasm", "forced_positive", "masking") for f in frame.rhetorical_flags)
 
 
-def _open_share(frame):
+def _open_share(frame, *, chat=False):
     """Neutral, low-information listening turns need room for ordinary conversation.
 
     Neither lightheartedness nor distress can be inferred from a neutral label.
     Only vary expression here. Advice and question permissions stay with policy.
     """
     return (frame.surface_emotion.type in ("中性", "平静")
-            and frame.subject.kind.value in ("unknown", "self")
+            and (frame.subject.kind.value in ("unknown", "self")
+                 or (chat and frame.subject.kind.value == "mixed"))
             and frame.communicative_intent.value in ("listen", "share", "chitchat")
             and not (frame.rhetorical_flags or frame.focus_shift or frame.high_risk
                      or frame.explicit_wills or frame.silence_requested or frame.topic_refused)
@@ -137,8 +138,11 @@ def enrich(card, frame, message, prior, state, decision, history):
     cog = card.cognition
     if settings.RESPONSE_FOCUS_ENABLED:
         lines.extend(response_focus.plan(action, behavior, frame, message, history,
-                                         everyday=_open_share(frame), reason=decision.get("reason")))
-    if action.get("response_focus"):
+                                         everyday=_open_share(frame, chat=behavior == "chat"),
+                                         reason=decision.get("reason")))
+    if "self_correction" in action.get("fact_limits", ()):
+        lines.append(card.communication.rhythm)
+    elif action.get("response_focus"):
         # A selected focus replaces the default scene instructions, never the
         # subject, correction, permission or relationship constraints below.
         if action["response_focus"]["scene"] == "日常分享":

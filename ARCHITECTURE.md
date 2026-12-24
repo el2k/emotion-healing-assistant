@@ -48,7 +48,7 @@ emotion-healing-assistant/
 │   │   ├── prompts/            # ◆ 提示词数据目录（compose 挂载持久化）
 │   │   │   ├── personas.md    #   30 位角色卡人设（唯一数据源，管理后台可在线编辑）
 │   │   │   └── history/       #   每次修改自动备份（滚动保留 50 份，不进镜像）
-│   │   ├── knowledge_data.py  # 情绪知识库 17 篇文章（首次启动自动入库）
+│   │   ├── knowledge_data.py  # 情绪知识库 18 篇文章（首次启动自动入库）
 │   │   │
 │   │   ├── services/          # ◆ 业务逻辑层
 │   │   │   ├── chat_service.py#   发消息主流程（情绪→意图→记忆→回复→落库→积分）
@@ -72,7 +72,7 @@ emotion-healing-assistant/
 │   │       ├── fortune.py     #   测测专区
 │   │       ├── points.py      #   积分
 │   │       ├── profile.py     #   画像+记忆维基
-│   │       └── admin.py       #   管理平台（看板/用户/情绪/疗愈室/审核/系统/模型池/提示词管理）
+│   │       └── admin.py       #   管理平台（看板/用户/情绪/疗愈室/审核/系统/模型池/提示词管理/知识库管理）
 │   │
 │   ├── tests/                 # 四个测试文件（见 §7）
 │   ├── uploads/               # 用户上传的头像/帖子图 + personas/ 角色立绘

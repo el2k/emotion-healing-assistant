@@ -15,8 +15,8 @@ from ..config import BASE_DIR, settings
 from ..database import get_db
 from ..deps import get_current_user, require_admin
 from ..models import (AgentTraceLog, ChatSession, EmotionCalibration, EmotionRecord,
-                      ForumComment, ForumLike, ForumPost, LLMModel, LLMUsageLog,
-                      Message, PaymentOrder, PointsLedger, User, UserWikiEntry)
+                      ForumComment, ForumLike, ForumPost, KnowledgeArticle, LLMModel,
+                      LLMUsageLog, Message, PaymentOrder, PointsLedger, User, UserWikiEntry)
 from .. import personas
 from ..schemas import UserUpdateIn
 from ..security import hash_password
@@ -1203,6 +1203,137 @@ def prompts_restore(data: PromptRestoreIn):
         raise HTTPException(400, f"恢复被拒绝：{e}")
     except FileNotFoundError:
         raise HTTPException(404, "备份不存在")
+
+
+# ============================================================
+# 知识库管理：文章增删改查（用户端列表与聊天参考检索实时读库，保存即生效）
+# ============================================================
+KNOWLEDGE_CATEGORIES = ["情绪认知", "减压练习", "焦虑应对", "抑郁陪伴", "睡眠作息", "危机求助"]
+
+
+class KnowledgeArticleIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    category: str = Field(..., min_length=1, max_length=32)
+    tags: str = Field("", max_length=200)                 # 逗号分隔
+    summary: str = Field("", max_length=300)
+    content: str = Field(..., min_length=1)               # markdown-lite：## 小节 / - 列表 / 段落
+    source: str = Field("", max_length=200)
+    read_minutes: int = Field(3, ge=1, le=120)
+
+
+class KnowledgeArticleUpdateIn(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=120)
+    category: str | None = Field(None, min_length=1, max_length=32)
+    tags: str | None = Field(None, max_length=200)
+    summary: str | None = Field(None, max_length=300)
+    content: str | None = Field(None, min_length=1)
+    source: str | None = Field(None, max_length=200)
+    read_minutes: int | None = Field(None, ge=1, le=120)
+
+
+def _kb_fields(data: BaseModel, partial: bool) -> dict:
+    """统一去除首尾空白；标题/分类/正文去空白后仍为空则拒绝。"""
+    values = data.model_dump(exclude_unset=partial)
+    for key in ("title", "category", "tags", "summary", "content", "source"):
+        if isinstance(values.get(key), str):
+            values[key] = values[key].strip()
+    for key, label in (("title", "标题"), ("category", "分类"), ("content", "正文")):
+        if key in values and not values[key]:
+            raise HTTPException(400, f"{label}不能为空")
+    return values
+
+
+def _kb_row(r: KnowledgeArticle, with_content: bool = False) -> dict:
+    out = {
+        "id": r.id, "title": r.title, "category": r.category,
+        "tags": [t for t in (r.tags or "").split(",") if t],
+        "summary": r.summary or "", "read_minutes": r.read_minutes or 3,
+        "views": r.views or 0, "content_chars": len(r.content or ""),
+        "created_at": tu.as_utc(r.created_at).isoformat() if r.created_at else None,
+    }
+    if with_content:
+        out.update({"tags": r.tags or "", "content": r.content or "", "source": r.source or ""})
+    return out
+
+
+@router.get("/knowledge")
+def knowledge_overview(category: str = "", q: str = "",
+                       page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=50),
+                       db: Session = Depends(get_db)):
+    """文章列表（搜索/分类/分页）+ 分类计数 + 全局摘要。"""
+    query = db.query(KnowledgeArticle)
+    if category:
+        query = query.filter(KnowledgeArticle.category == category)
+    if q.strip():
+        kw = f"%{q.strip()}%"
+        query = query.filter(or_(KnowledgeArticle.title.like(kw),
+                                 KnowledgeArticle.summary.like(kw),
+                                 KnowledgeArticle.content.like(kw),
+                                 KnowledgeArticle.tags.like(kw)))
+    total = query.count()
+    rows = (query.order_by(KnowledgeArticle.id.desc())
+            .offset((page - 1) * page_size).limit(page_size).all())
+    counts = dict(db.query(KnowledgeArticle.category, func.count(KnowledgeArticle.id))
+                  .group_by(KnowledgeArticle.category).all())
+    cats = [{"name": c, "count": counts.get(c, 0)} for c in KNOWLEDGE_CATEGORIES]
+    cats += [{"name": k, "count": v} for k, v in sorted(counts.items())
+             if k not in KNOWLEDGE_CATEGORIES]
+    avg_minutes = db.query(func.avg(KnowledgeArticle.read_minutes)).scalar()
+    return {
+        "total": total,
+        "items": [_kb_row(r) for r in rows],
+        "categories": cats,
+        "summary": {
+            "total_articles": sum(counts.values()),
+            "total_categories": len(counts),
+            "total_views": int(db.query(func.coalesce(func.sum(KnowledgeArticle.views), 0)).scalar()),
+            "avg_read_minutes": round(float(avg_minutes), 1) if avg_minutes else 0,
+        },
+    }
+
+
+@router.get("/knowledge/{article_id}")
+def knowledge_detail(article_id: int, db: Session = Depends(get_db)):
+    """单篇全文（编辑用，不增加阅读计数）。"""
+    r = db.query(KnowledgeArticle).filter(KnowledgeArticle.id == article_id).first()
+    if not r:
+        raise HTTPException(404, "文章不存在")
+    return _kb_row(r, with_content=True)
+
+
+@router.post("/knowledge")
+def create_article(data: KnowledgeArticleIn, db: Session = Depends(get_db)):
+    r = KnowledgeArticle(**_kb_fields(data, partial=False))
+    db.add(r)
+    db.commit()
+    return {"ok": True, "id": r.id}
+
+
+@router.put("/knowledge/{article_id}")
+def update_article(article_id: int, data: KnowledgeArticleUpdateIn,
+                   db: Session = Depends(get_db)):
+    r = db.query(KnowledgeArticle).filter(KnowledgeArticle.id == article_id).first()
+    if not r:
+        raise HTTPException(404, "文章不存在")
+    values = _kb_fields(data, partial=True)
+    if not values:
+        raise HTTPException(400, "没有需要更新的字段")
+    for key, value in values.items():
+        setattr(r, key, value)
+    db.commit()
+    return {"ok": True, "id": r.id}
+
+
+@router.delete("/knowledge/{article_id}")
+def delete_article(article_id: int, db: Session = Depends(get_db)):
+    r = db.query(KnowledgeArticle).filter(KnowledgeArticle.id == article_id).first()
+    if not r:
+        raise HTTPException(404, "文章不存在")
+    db.delete(r)
+    db.commit()
+    remaining = db.query(func.count(KnowledgeArticle.id)).scalar()
+    return {"ok": True, "remaining": remaining,
+            "note": "知识库已清空，下次重启会重新导入内置文章" if remaining == 0 else None}
 
 
 # ============================================================

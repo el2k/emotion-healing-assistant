@@ -76,6 +76,7 @@ const reasons = {
   invited_question:'用户明确邀请提问',
   explicit_close:'用户希望结束对话', explicit_quiet:'用户想安静一会儿', explicit_topic_switch:'用户要求转换话题',
   user_correction:'用户修正了前面的说法', explicit_help:'用户明确请求帮助', explicit_listen:'用户希望先听完或暂时不要建议',
+  focus_shift:'用户在解释自己更在意的部分', reported_assistance:'用户在讲述他人提供的帮助',
   explicit_no_question:'用户不希望被追问', topic_advice_declined:'沿用本话题中拒绝建议的要求',
   memory_context:'消息涉及之前说过的事', possible_irony:'字面情绪和语境可能不一致', continuing_detail:'用户补充了上一轮的细节',
   frustration_overrides_positive_tone:'内容包含受挫经历', semantic_act:'参考了语义分析结果', help_intent:'识别到求助意图',

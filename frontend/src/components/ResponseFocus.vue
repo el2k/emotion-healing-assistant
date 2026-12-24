@@ -17,6 +17,8 @@ const labels = {
   similar: '相似不等于同一对象',
   pending: '意向不等于完成',
   uncertain: '保留猜测的不确定性',
+  choice: '保留用户明确表达的选择',
+  self_correction: '用户自行改口，助手无需认错',
   corrected: '采用最新更正'
 }
 const limits = computed(() => (props.plan.fact_limits || []).map(key => labels[key]).filter(Boolean))

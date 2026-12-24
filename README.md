@@ -61,7 +61,7 @@
 - **长周期情绪档案**：90 天+ 情绪画像、情绪日历热力图、心情波动趋势、情绪波动事件（时间·事件）、易波动时段。
 - **AI 情绪洞察**：基于情绪历史生成周报式个性化分析与建议（配置大模型走 LLM，否则本地规则）。
 - **每日情绪小结**：每次进入聊天展示当日小结与贴心提示。
-- **情绪知识库**（`/knowledge`）：17 篇基于循证方法（CBT / MBSR / 行为激活 / 睡眠卫生等）的科普与实践文章，分 6 类（情绪认知 / 减压练习 / 焦虑应对 / 抑郁陪伴 / 睡眠作息 / 危机求助），支持分类筛选、全文搜索、阅读计数；参考 WHO / APA / NHS 等公众科普方向，仅供心理教育，不构成诊疗建议。
+- **情绪知识库**（`/knowledge`）：18 篇基于循证方法（CBT / MBSR / 行为激活 / 睡眠卫生等）的科普与实践文章，分 6 类（情绪认知 / 减压练习 / 焦虑应对 / 抑郁陪伴 / 睡眠作息 / 危机求助），支持分类筛选、全文搜索、阅读计数；管理端「知识库管理」可在线增删改文章，保存即生效；参考 WHO / APA / NHS 等公众科普方向，仅供心理教育，不构成诊疗建议。
 
 ### 社区与创作
 
@@ -88,7 +88,7 @@
 
 ### 管理平台（`/admin`，多页后台）
 
-采用「侧边目录 + 多页面」结构，分为数据看板 / 用户管理 / 情绪分析 / 疗愈室数据 / 角色运营 / 提示词管理 / 社区审核 / 会话抽查 / 可观测性 / 模型管理 / 系统信息等模块，互不堆叠。各模块详见[管理平台入口](#管理平台入口)。
+采用「侧边目录 + 多页面」结构，分为数据看板 / 用户管理 / 情绪分析 / 疗愈室数据 / 角色运营 / 提示词管理 / 知识库管理 / 社区审核 / 会话抽查 / 可观测性 / 模型管理 / 系统信息等模块，互不堆叠。各模块详见[管理平台入口](#管理平台入口)。
 
 > **演示数据**：运行 `python -m app.seed_demo` 一键生成近 90 天 mock 用户与情绪数据。演示账号 `13900000000 / 123456`，管理员 `13800000000 / admin123`。
 
@@ -114,7 +114,7 @@ emotion-healing-assistant/
 │   │   ├── database.py         # 数据库引擎（含轻量列迁移）
 │   │   ├── models.py           # 用户/会话/消息/情绪/社区 模型
 │   │   ├── personas.py         # 角色人设加载/组装（数据外置）
-│   │   ├── knowledge_data.py   # 情绪知识库内置 17 篇文章（首次启动自动入库）
+│   │   ├── knowledge_data.py   # 情绪知识库内置 18 篇文章（首次启动自动入库）
 │   │   ├── security.py         # JWT + 密码哈希
 │   │   ├── emotion/            # 情绪识别引擎（词典/规则/LLM/组合器）
 │   │   ├── services/           # 业务服务（治愈回复/LLM/会话编排/画像/角色卡/人格引擎）
@@ -322,7 +322,7 @@ python -m tests.test_api                               # 端到端 API 测试
 | POST   | /api/forum/posts/{id}/like               | 点赞/取消                                                       |
 | POST   | /api/forum/posts/{id}/comments           | 发表评论                                                        |
 | GET    | /api/forum/tags                          | 热门标签                                                        |
-| GET    | /api/knowledge/categories                | 知识库分类统计（首次启动自动入库 17 篇）                        |
+| GET    | /api/knowledge/categories                | 知识库分类统计（首次启动自动入库 18 篇）                        |
 | GET    | /api/knowledge/articles                  | 文章列表（分类/搜索/分页）                                      |
 | GET    | /api/knowledge/articles/{id}             | 文章详情（含正文与来源，阅读计数）                              |
 | GET    | /api/points/me                           | 我的积分（余额/今日是否已领/流水）                              |
@@ -355,6 +355,11 @@ python -m tests.test_api                               # 端到端 API 测试
 | POST   | /api/admin/prompts/persona/{pid}/preview | 校验单角色 Markdown 草稿，返回基础提示词，不写盘                |
 | POST   | /api/admin/prompts/preview               | 预览补丁应用后的系统提示词（不落盘）                            |
 | POST   | /api/admin/prompts/restore               | 恢复历史备份（恢复前先备份当前）                                |
+| GET    | /api/admin/knowledge                     | 知识库文章列表（搜索/分类/分页）+ 分类计数 + 摘要                |
+| GET    | /api/admin/knowledge/{id}                | 单篇文章全文（编辑用，不计阅读数）                              |
+| POST   | /api/admin/knowledge                     | 新增文章（保存即生效，支持自定义分类）                          |
+| PUT    | /api/admin/knowledge/{id}                | 编辑文章（部分更新）                                            |
+| DELETE | /api/admin/knowledge/{id}                | 删除文章（清空时提示重启会重新导入内置文章）                    |
 
 > 发送消息消耗 2 积分，余额不足返回 **402** 并提示领取；新用户初始积分 999,999。
 
@@ -458,6 +463,7 @@ python -m tests.test_api                               # 端到端 API 测试
 | 疗愈室数据 | /admin/heal          | 疾病方向分布、专家使用、高风险用户关注（不含消息正文）                            |
 | 角色运营   | /admin/personas      | 角色立绘与使用数据                                                                |
 | 提示词管理 | /admin/prompts       | 角色卡在线编辑（角色表单+实时预览 / Markdown 全文 / 安全守则只读 / 历史版本恢复） |
+| 知识库管理 | /admin/knowledge     | 文章增删改查、分类筛选、搜索、编辑预览，保存即生效（用户端与聊天检索实时读库） |
 | 社区审核   | /admin/forum         | 帖子/评论审核与下架                                                               |
 | 会话抽查   | /admin/sessions      | 会话列表（不含正文，保护隐私）                                                    |
 | 可观测性   | /admin/observability | Agent 链路、调用与运行观测                                                        |
@@ -470,3 +476,5 @@ python -m tests.test_api                               # 端到端 API 测试
 - 高危情绪（自伤倾向）会引导用户联系心理援助热线（全国 12356），**请勿删除该引导**。
 - 生产环境请修改 `JWT_SECRET`、`ADMIN_PASSWORD`，并考虑限制 CORS 来源。
 - 攻防测试结果与加固清单见 [SECURITY.md](SECURITY.md)。
+
+> AI生成

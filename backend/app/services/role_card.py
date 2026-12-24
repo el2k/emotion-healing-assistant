@@ -147,6 +147,8 @@ def select_demo(rows, card, previous, state):
 
 
 def direction(card, recent):
+    if "self_correction" in card.get("fact_limits", ()):
+        return "跟着对方最新的说法接话，略过改口本身。"
     if card.get("one_sentence"):
         return "只输出一句可直接发送的正文，不加引导或解释。除非对方明确要求，保持中性陈述，避免自责和表态。"
     data = _load(card["id"])

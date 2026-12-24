@@ -6,9 +6,17 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 第七轮角色对话
+
+Codex 已完成第一批上下文判断、日常闲聊角度、意愿保护及轨迹标签。571 项后端测试和前端构建通过。未部署或付费采样。以上为集成前记录。
+
+第七轮三组已复核，A 修改后集成，B 未全量采用，C 四题已完成两版 144 条实采。AI 评审 9 胜 7 平 8 负。采样后修复复句校验、用户自行改口时的错误认错和并列选择识别。590 项后端测试通过，前端构建通过，补丁未另行付费采样或部署。见[第七轮验收](docs/teleagent-round7/实测结论.md)。
+
 ## 第六轮角色对话
 
-Codex 复核 TeleAgent 的三项交付，编辑六张认知规则表，接入共用对话决策、事实检查、轨迹和管理端多角色对比。B 组示范保留作开发回放。修复 C 组工具对纯降级样本的漏报。549 项后端测试与 144 轮旧策略回放通过。测试容器实测两轮六角色对比，更新本机应用后健康检查通过。未追加付费采样，真人效果仍待验证。详见[第六轮说明](docs/teleagent-round6/README.md)。
+Codex 复核 TeleAgent 的三项交付，编辑六张认知规则表，接入共用对话决策、事实检查、轨迹和管理端多角色对比。B 组示范保留作开发回放。修复 C 组工具对纯降级样本的漏报。549 项后端测试与 144 轮旧策略回放通过。测试容器实测两轮六角色对比，更新本机应用后健康检查通过。集成时未追加付费采样。详见[第六轮说明](docs/teleagent-round6/README.md)。
+
+2026-12-24 Codex 在独立临时库对照开关两侧，共采 144 条千问真实回复。按 24 组三轮对话做匿名 AI 评审，新版 9 胜、6 平、9 负。两版角色猜对数均为 21/24，未计入真人评分。建议暂缓扩围。详见[实测结论](docs/teleagent-round6/实测结论.md)。未修改运行中服务。
 
 ## 2026-12-23 第五轮角色对话
 
@@ -314,3 +322,15 @@ git show --format=fuller --name-status --shortstat <commit>
 - 普通和 3D 聊天共用新版轨迹，新增语境与用户意愿、决策及关系原因、独立记忆与示范、写入结果、重写用量。保留历史轨迹。修正检索计时。后台推演显示关系阶段。
 - 536 项后端回归通过，53 项 B 合同测试在接入版通过。六人八组三轮规则偏差 48/144 → 0/144。千问用同一句虚构消息做六角色抽查，仍有相似开头。盲评配对工具已验证，未进行真人打分。
 - 重建本机 app，健康及后台 HTTP 200，容器确认 30 张卡与 180 组示范。临时登录密钥问题仍在。工作区未提交。
+
+### 2026-12-24 · TeleAgent · 知识库管理页（当前会话）
+
+- 开工基准 main / `642b653`，工作区已有第六轮文档等未提交改动，予以保留。范围：知识库管理端 CRUD 与后台页面；不改对话、角色卡、3D，不重建运行中容器。
+- 新增/修改：`backend/app/routers/admin.py`（知识库管理节）、`frontend/src/views/admin/Knowledge.vue`（新增）、`frontend/src/router/index.js`、`frontend/src/views/admin/AdminLayout.vue`、`backend/tests/test_admin_knowledge.py`（新增）、`README.md`、`ARCHITECTURE.md`、本台账。
+- 功能：`GET/POST/PUT/DELETE /api/admin/knowledge`（搜索/分类/分页 + 分类计数 + 摘要），单篇 GET 供编辑、不计阅读数；分类支持自定义；不改表结构、无迁移；用户端列表与聊天 RAG 实时读库，保存即生效；删除最后一篇时提示「清空后重启会重新导入内置文章」（seed_articles 仅在表空时执行）。
+- 验证：py_compile 通过；`pytest tests/test_admin_knowledge.py` 2 项通过（CRUD、普通用户 403、400/422 校验、用户端联动、RAG 段落即时用新内容）；`npm run build` 通过；临时 SQLite + 8010 独立端口 Edge headless 冒烟 14/14 通过（菜单/列表/KPI/分类筛选/搜索/新增含预览/编辑回填与保存/删除/无控制台错误），截图与结果在 `.temp/kb_smoke/`。临时服务已停止、临时库已清理。按小改动轻量验证口径未跑全量回归。
+- 已知缺口：运行中 Docker 容器仍是旧代码，需 `docker compose up -d --build` 后才能在线上看到新页（本次未重建，避免影响运行中服务）；种子实际 18 篇，README/ARCHITECTURE 原「17 篇」已顺手更正；管理操作审计日志仍缺失（既有缺口，未在本次处理）。
+- 回退：撤销 admin.py 知识库节、删除 Knowledge.vue 与测试文件、还原路由/菜单/文档改动即可；无数据迁移，存量文章不受影响。
+- 收尾 `git status --short`：会话期间出现并发第七轮改动（dialog_policy / dialogue_engine / response_focus / semantic_understanding/rules、ResponseFocus.vue、TraceDecision.vue、test_round7_context.py、docs/teleagent-round7/），均未触碰；本次只认领上述知识库相关文件与台账。
+
+> AI生成

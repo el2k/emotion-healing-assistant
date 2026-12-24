@@ -5,7 +5,7 @@
 | 任务 | 先读 | 当前状态 |
 | --- | --- | --- |
 | A 继续精修晴夏，或制作新 3D 形象 | [建模、导出、接入和验收](docs/avatars/README.md) | 初遇、晴夏均已可选。晴夏是可交互的阶段版本，与设定图仍有差距 |
-| B 降低角色聊天的机械感 | [第六轮集成说明](docs/teleagent-round6/README.md) · [第三版架构](docs/architecture/dialogue-engine-v3.md) | 六个角色已接入回应重点，管理端可离线对比。第五轮已收一份评分，第六轮尚未采集，未见题单独保留 |
+| B 降低角色聊天的机械感 | [第七轮进度与分工](docs/teleagent-round7/README.md) · [第六轮集成说明](docs/teleagent-round6/README.md) · [第三版架构](docs/architecture/dialogue-engine-v3.md) | [第七轮实测](docs/teleagent-round7/实测结论.md)已采 144 条，AI 评审 9 胜 7 平 8 负。六人试点，补丁已离线验证，未部署 |
 | C 重构角色广场 UI | [多 AI 开发记录](AI_WORKLOG.md) · `frontend/src/views/Personas.vue` | 本次按精细原画图鉴方向重构；不改变聊天创建、3D 跳转和角色数据 |
 
 本机项目根目录为 `C:\Users\hmx\Desktop\emotion-healing-assistant`。先运行 `git status --short`，区分已有改动与本次工作。若只收到一份文档且不能访问仓库，需要先取得项目文件。换电脑时参考建模文档恢复便携版，本机绝对路径不会跟随仓库迁移。

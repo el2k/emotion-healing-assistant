@@ -11,6 +11,9 @@ from copy import deepcopy
 
 from ..config import settings
 from .response_focus import tentative_only
+from .semantic_understanding.rules import (
+    correction_match, mask_quotes, mask_reported_wills, reports_help, user_corrects_self,
+)
 
 PILOT_PERSONAS = frozenset({"yui", "nuan"})
 
@@ -25,7 +28,7 @@ _DEFAULT_STATE = {
 
 _CLOSE_RE = re.compile(r"先聊到这|不想聊了|结束聊天|下次再聊|今天先这样|不用回答了|晚安")
 _SWITCH_RE = re.compile(r"换个话题|换话题|聊点别的|不说这个了|换个别的聊")
-_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|你(?:误会|理解错|听错)|我.{0,6}(?:反讽|说反话)|不是[^，,。]{1,24}[，,]是")
+_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|你(?:误会|理解错|听错)|我.{0,6}(?:反讽|说反话)")
 _QUOTE_RE = re.compile(r"[“「『‘\"](.*?)[”」』’\"]")
 _DOUBLE_NEG_ADVICE_RE = re.compile(r"并不是不想听建议|不是不需要建议|并非不想听建议")
 _FRUSTRATION_RE = re.compile(r"倒霉|被说|被骂|被批|被怼|搞砸|失败|难过|委屈|烦|累|惨|吐槽|不顺")
@@ -182,10 +185,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         decision["next_state"] = deepcopy(state)
         return decision, state
 
-    own_text = _without_quotes(text)
-    if frame is not None:
-        from .semantic_understanding.rules import mask_quotes, mask_reported_wills
-        own_text = mask_reported_wills(mask_quotes(text)[0])
+    unquoted = mask_quotes(text)[0] if frame is not None else _without_quotes(text)
+    own_text = mask_reported_wills(unquoted)
     advice_now, advice_pos = _last_preference(own_text, _ADVICE_ALLOW, _ADVICE_DECLINE)
     question_now, question_pos = _last_preference(
         own_text, _QUESTION_ALLOW, _QUESTION_DECLINE)
@@ -214,7 +215,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     is_close = _is_explicit_close(own_text)
     is_switch = any(not re.search(r"(?:别|不要|不想|不用)[^，。！？,!?]{0,10}$",
                                   own_text[:m.start()]) for m in _SWITCH_RE.finditer(own_text))
-    is_repair = bool(_REPAIR_RE.search(own_text)) and not is_switch
+    correction = correction_match(own_text)
+    is_repair = bool(_REPAIR_RE.search(own_text) or correction or user_corrects_self(own_text)) and not is_switch
 
     if is_switch:
         state.update(topic=_topic(own_text, "new_topic"), advice_preference="unknown",
@@ -236,9 +238,8 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     elif is_repair:
         behavior, reason = "repair", "user_correction"
         state["correction"] = None
-        match = re.search(r"不是([^，,。；;]{1,24})[，, ]*是([^。！!，,；;]{1,24})", own_text)
-        if match:
-            state["correction"] = {"from": match.group(1).strip(), "to": match.group(2).strip()}
+        if correction:
+            state["correction"] = {"from": correction[1].strip(), "to": correction[2].strip()}
     elif advice_now == "allowed":
         behavior, reason = "help", "explicit_help"
     elif advice_now == "declined":
@@ -254,6 +255,10 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "chat", "memory_context"
     elif ironic:
         behavior, reason = "listen", "possible_irony"
+    elif frame and frame.focus_shift and "不是" in own_text:
+        behavior, reason = "listen", "focus_shift"
+    elif reports_help(unquoted) and (dialogue_act == "help" or intent == "求助"):
+        behavior, reason = "listen", "reported_assistance"
     elif (frame and settings.RESPONSE_FOCUS_ENABLED and intent != "求助" and dialogue_act not in ("repair", "close", "help")
           and re.search(r"我(?:就|只|就是|只是|不过是)?想(?:让|使|要|着).{0,16}(?:开心|高兴|快乐|满意|幸福)", own_text)
           and not _NEW_RESULT_RE.search(own_text)):

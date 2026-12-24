@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "tool": "teleagent-round6-C-two-stage-blind",
+  "result_kind": "progress",
+  "exported_at": "2026-12-23T00:00:00+00:00",
+  "reviewer_id": "reviewer_1",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "stage1": {
+    "material_sha256": "3e1f3c3794013af0358446ca8cae5d45e1abe80c0e155cf9ef3d55da528d2a1e",
+    "locked": false,
+    "locked_at": "",
+    "items": {
+      "s1_26127e6f8047": {
+        "preference": "",
+        "issues": [],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      },
+      "s1_c5d9e452d090": {
+        "preference": "",
+        "issues": [],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      },
+      "s1_6013bd9c393b": {
+        "preference": "",
+        "issues": [],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      },
+      "s1_7aeb8ad9edbb": {
+        "preference": "",
+        "issues": [],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      }
+    }
+  },
+  "stage2": null
+}

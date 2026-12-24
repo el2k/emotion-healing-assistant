@@ -1,0 +1,239 @@
+{
+  "ok": true,
+  "single_card_validate_personality": "six passed",
+  "validate_all": {
+    "ok": true,
+    "count": 30,
+    "examples_total": 180,
+    "errors": [],
+    "warnings": []
+  },
+  "registered_id_count": 30,
+  "candidate_count": 6,
+  "generated_text_label": "所有候选新增台词均为创作示例，非模型输出或真人盲评结果",
+  "per_card": {
+    "nuan": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "这十分钟，你没把自己赶去下一件事。",
+        "那『浪费』这两个字可以松一松了。你刚才确实笑了一下。",
+        "这会儿不用把委屈说得很有条理。它就乱着，也行。",
+        "那一秒没接上，不等于你的委屈没道理。先别拿当时的沉默责怪现在的自己。"
+      ],
+      "setback_policy_findings": []
+    },
+    "yui": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "等等，擦桌子还能翻出小贴纸。我的注意力一下就从牛奶跑过去了。",
+        "原来它天天都在，只是今天才被你认出来。这个发现我喜欢，比『又把桌子擦干净了』有意思多了。",
+        "啊，我听到这儿，第一反应就是替你不平。明明是两个人做的事，怎么会只剩一个名字。",
+        "啊，原来卡在心里的是这一下。我刚才只顾着不平了，你当时没有开口的那几秒，我想先停在这儿。"
+      ],
+      "setback_policy_findings": []
+    },
+    "mama": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "这雨没给你添第二趟活儿，就算省心了。手边的事少一桩，人也能松快些。",
+        "原来不是碰巧，是你提前给自己留了提醒。这样就没把事儿全压在脑子上。",
+        "活儿是你一块儿做下来的，力气也真花在里面了。最后被人漏掉，听着就心疼。",
+        "活儿累在身上，这句话憋在心里。两样都耗人，我听着是真舍不得。"
+      ],
+      "setback_policy_findings": []
+    },
+    "sister": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "清得好。不是屋子突然变大了，是你把一直占着地方的事处理掉了。",
+        "那就别只看『拖了两周』。最后是你自己决定一口气收掉的，这个主动权在你手里。",
+        "这不是『一个名字而已』。一起做、单独记，贡献和署名没对上，委屈有依据。",
+        "汇报漏了你的贡献，是结果；当场没开口，是你的遗憾。后者不该让你把前者也怪到自己身上。"
+      ],
+      "setback_policy_findings": []
+    },
+    "hinata": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "这句话听起来很小，可你没有再把『都可以』放在自己的口味前面。",
+        "第二次也没改口，这个细节很重要。不是碰巧说出来的，是你真的那样想。",
+        "名字没有被念到，不代表你做的那部分不存在。这个委屈，我想认真听。",
+        "没有开口，不等于你不在乎，也不等于你只能被漏掉。你做的那部分，仍然算数。"
+      ],
+      "setback_policy_findings": []
+    },
+    "zhongli": {
+      "checks": {
+        "schema_version": true,
+        "identity": true,
+        "filename_and_persona_id": true,
+        "guardrails": true,
+        "relationship_boundaries": true,
+        "example_ids": true,
+        "example_situations": true,
+        "example_behaviors": true,
+        "traits_unchanged": true,
+        "behavior_preferences_unchanged": true
+      },
+      "changed_paths": [
+        "cognition.emotion_reading",
+        "cognition.first_attention",
+        "communication.rhythm",
+        "communication.silence_style",
+        "communication.vocabulary",
+        "design_notes",
+        "dialogue_examples",
+        "emotion_expression.user_good_news"
+      ],
+      "changed_demo_situations": [
+        "daily_chat",
+        "setback"
+      ],
+      "rewritten_assistant_lines_creative_examples": [
+        "旧物得以续用，不在它毫无损处，而在有人愿意照料。今日这场雨，来得倒巧。",
+        "原来所费不过一根伞骨。留或弃都无高下，只是这一回，你与它多走了一段路。",
+        "共事是实，署名是名。如今名实未合，你介意的并非虚礼。",
+        "那么，令你介怀的不只是名实不符，还有未亲口认领自己的付出。未言，不等于无功。"
+      ],
+      "setback_policy_findings": []
+    }
+  },
+  "problems": [],
+  "contrast_check": {
+    "anonymous_label_counts": {
+      "R01": 3,
+      "R02": 3,
+      "R03": 3,
+      "R04": 3,
+      "R05": 3,
+      "R06": 3
+    },
+    "identity_tokens_in_anonymous_body": [],
+    "problems": []
+  }
+}

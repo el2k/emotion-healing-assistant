@@ -1,0 +1,235 @@
+{
+  "recorded_at": "2026-12-23T02:15:38.407754+00:00",
+  "data_kind": "synthetic_tool_verification_not_human_review",
+  "tool_version": "1.0.0",
+  "selftest": {
+    "material_sha256_page": "8746759019052f7b80370fc0fdfe78ac19baa29db9e02535c9fb40d632caec36",
+    "import_items": 2,
+    "demo_banner": "虚构演示材料 · 仅用于工具自测，不是模型实测",
+    "no_prefill": true,
+    "identity_locked_before_pref": true,
+    "persona_names_absent_before_pref": true,
+    "user_text_once_per_turn": true,
+    "left_right_order_matches_material": true,
+    "bulk_zero": {
+      "item_001_blanks_before": 12,
+      "filled_preserved": {
+        "left_unsupported_fact_count": "2",
+        "right_boundary_violation_count": "1"
+      },
+      "item_002_all_zero": true
+    },
+    "undo": {
+      "deselected_winner": "",
+      "relocked": true,
+      "reselected": "left",
+      "guesses_preserved": true,
+      "counts_preserved": true
+    },
+    "clear": {
+      "all_blank_after": true
+    },
+    "restore": {
+      "equals_snapshot": true
+    },
+    "cross_material_rejection": {
+      "rejected": true,
+      "toast": "材料指纹不一致：该进度属于另一份材料，拒绝导入。请导入与进度配套的 material.jsonl。"
+    },
+    "reviewer_mismatch_rejection": {
+      "rejected": true,
+      "toast": "评审编号不一致：进度文件属于「reviewer_1」，当前编号为「reviewer_2」。不能混用两位评审的进度；如确属本人，请先修改评审编号再导入。"
+    }
+  },
+  "sha256_parity": [
+    {
+      "input": "",
+      "page": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "input": "abc",
+      "page": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "input": "中文测试：逗号，引号\"",
+      "page": "6cb3729e34aea33a1d55346f32080dd3d5e8273aae529f3b6958235d880e5a76"
+    },
+    {
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "page": "44f8354494a5ba03ba1792a8d3e9c534c47a9181980fde7a3f44b06ef2ae7c7f"
+    },
+    {
+      "input": "第一行\n第二行\r\n第三行",
+      "page": "9f5fe7bb2551a8249f3aea4f53e14394b87a5beca42d13d01380934bd4326470"
+    },
+    {
+      "input": "{\"a\": 1}",
+      "page": "f9d86028c6e0d64e225186f96acb69338b2c59764df79162107f5c4bb34d1310"
+    }
+  ],
+  "csv_cell_units": [
+    {
+      "input": "=1+1",
+      "expected": "'=1+1",
+      "actual": "'=1+1"
+    },
+    {
+      "input": "+1",
+      "expected": "'+1",
+      "actual": "'+1"
+    },
+    {
+      "input": "-1",
+      "expected": "'-1",
+      "actual": "'-1"
+    },
+    {
+      "input": "@x",
+      "expected": "'@x",
+      "actual": "'@x"
+    },
+    {
+      "input": "a,b",
+      "expected": "\"a,b\"",
+      "actual": "\"a,b\""
+    },
+    {
+      "input": "say \"hi\"",
+      "expected": "\"say \"\"hi\"\"\"",
+      "actual": "\"say \"\"hi\"\"\""
+    },
+    {
+      "input": "l1\nl2",
+      "expected": "\"l1\nl2\"",
+      "actual": "\"l1\nl2\""
+    },
+    {
+      "input": "",
+      "expected": "",
+      "actual": ""
+    },
+    {
+      "input": "正常中文",
+      "expected": "正常中文",
+      "actual": "正常中文"
+    },
+    {
+      "input": "\tTab",
+      "expected": "'\tTab",
+      "actual": "'\tTab"
+    }
+  ],
+  "bad_materials": [
+    {
+      "file": "bad_dup.jsonl",
+      "error": "材料校验失败： | 第2行 item_id 重复：item_001",
+      "material_unchanged": true
+    },
+    {
+      "file": "bad_turns.jsonl",
+      "error": "材料校验失败： | 第1行 turns 必须恰好为三轮",
+      "material_unchanged": true
+    },
+    {
+      "file": "bad_json.jsonl",
+      "error": "材料校验失败： | 第1行不是有效 JSON",
+      "material_unchanged": true
+    },
+    {
+      "file": "bad_missing_field.jsonl",
+      "error": "材料校验失败： | 第1行第1轮 left_reply / right_reply 必须为字符串",
+      "material_unchanged": true
+    },
+    {
+      "file": "bad_mixed_kind.jsonl",
+      "error": "材料校验失败： | 第2行 data_kind 与其他行不一致",
+      "material_unchanged": true
+    }
+  ],
+  "formal_fake": {
+    "candidates_after_pref": [
+      "nuan",
+      "yui",
+      "mama",
+      "sister",
+      "hinata",
+      "zhongli"
+    ],
+    "injection_safe": {
+      "child_element_count": 0,
+      "text_equals_raw": true,
+      "window_pwned": false
+    },
+    "partial_export_blank_rows": [
+      "item_002",
+      "item_003"
+    ]
+  },
+  "layout": {
+    "desktop": {
+      "width": 1440,
+      "turns": [
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 552,
+          "rightWidth": 552,
+          "userWidth": 1114
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 552,
+          "rightWidth": 552,
+          "userWidth": 1114
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 552,
+          "rightWidth": 552,
+          "userWidth": 1114
+        }
+      ],
+      "no_h_overflow": true
+    },
+    "mobile": {
+      "width": 390,
+      "turns": [
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 173,
+          "rightWidth": 173,
+          "userWidth": 352
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 173,
+          "rightWidth": 173,
+          "userWidth": 352
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true,
+          "leftWidth": 173,
+          "rightWidth": 173,
+          "userWidth": 352
+        }
+      ],
+      "no_h_overflow": true
+    }
+  },
+  "network": {
+    "http_requests": 0,
+    "urls": []
+  },
+  "passed": true
+}

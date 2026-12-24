@@ -1101,18 +1101,35 @@ class PersonaMarkdownIn(BaseModel):
 
 class PersonaSimulationIn(PersonaMarkdownIn):
     messages: list[str] = Field(min_length=1, max_length=6)
+    compare_focus: bool = False
 
 
 @router.post("/prompts/persona/{pid}/simulate")
 def simulate_role(pid: str, data: PersonaSimulationIn):
-    from ..services import dialogue_engine
+    from ..services import dialogue_engine, response_focus
     try:
         draft = personas._parse_persona(pid, data.markdown)
         if not draft.get("rhythm"):
             raise ValueError("旧版卡需要先补齐倾听偏好")
         if any(not line.strip() or len(line) > 400 for line in data.messages):
             raise ValueError("每条模拟消息需填写 1 到 400 字")
-        return dialogue_engine.preview(pid, draft["rhythm"], data.messages)
+        result = dialogue_engine.preview(pid, draft["rhythm"], data.messages)
+        if data.compare_focus:
+            roles = response_focus.comparison_roles()
+            if not roles or not settings.RESPONSE_FOCUS_ENABLED:
+                raise ValueError("当前未启用角色回应重点对比")
+            for role in roles:
+                person = personas.get(role)
+                if not person:
+                    continue
+                comparison = result if role == pid else dialogue_engine.preview(
+                    role, person["rhythm"], data.messages)
+                for row, other in zip(result["results"], comparison["results"]):
+                    row.setdefault("comparison", []).append({
+                        "id": role, "name": person["name"], "move": other["move"],
+                        "focus": (other["response_focus"] or {}).get("focus"),
+                    })
+        return result
     except KeyError:
         raise HTTPException(404, "角色不存在")
     except ValueError as exc:

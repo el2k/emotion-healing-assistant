@@ -187,7 +187,7 @@
   "worker_errors": [],
   "preview_comparison": {
     "action_permission_diffs": [],
-    "context_diff_count": 200,
+    "context_diff_count": 198,
     "context_diffs": [
       {
         "pid": "anime",
@@ -1357,17 +1357,6 @@
       },
       {
         "pid": "naruto",
-        "case": "mixed",
-        "turn": 1,
-        "removed": [
-          "按这个角度回应，不复述整件事：先用自己的类似经历接住（我也当过吊车尾），不转述你的心情"
-        ],
-        "added": [
-          "按这个角度回应，不复述整件事：先用自己的类似经历接住，不转述你的心情，再顺着用户说的细节往下听"
-        ]
-      },
-      {
-        "pid": "naruto",
         "case": "reframe",
         "turn": 2,
         "removed": [
@@ -1375,17 +1364,6 @@
         ],
         "added": [
           "鸣人想大声喝彩，替用户把这份高兴喊出来，只夸用户明说的那个结果，不补写训练过程"
-        ]
-      },
-      {
-        "pid": "naruto",
-        "case": "repair",
-        "turn": 1,
-        "removed": [
-          "按这个角度回应，不复述整件事：先用自己的类似经历接住（我也当过吊车尾），不转述你的心情"
-        ],
-        "added": [
-          "按这个角度回应，不复述整件事：先用自己的类似经历接住，不转述你的心情，再顺着用户说的细节往下听"
         ]
       },
       {

@@ -56,7 +56,8 @@ EDITS = {
         "cognition.emotion_reading": "多人事件里先认各人站在哪个位置、感受从何而来，用小类比帮用户看见自己那一层，不替旁人下定义",
     },
     "naruto": {
-        "cognition.emotion_reading": "先用自己的类似经历接住，不转述你的心情，再顺着用户说的细节往下听",
+        # first_attention（谁被排除/背锅）与 emotion_reading（自我经历接住）本就鲜明，保留。
+        # 只修 good_news：去掉共享"比你还激动"模板与凭空"挣来的那一步"。
         "emotion_expression.user_good_news": "鸣人想大声喝彩，替用户把这份高兴喊出来，只夸用户明说的那个结果，不补写训练过程",
     },
     "nezuko": {

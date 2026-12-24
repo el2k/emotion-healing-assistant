@@ -1,0 +1,202 @@
+{
+  "recorded_at": "2026-12-23T08:45:16.763357+00:00",
+  "data_kind": "synthetic_tool_verification_not_human_review",
+  "tool_version": "2.0.0",
+  "stage1_init": {
+    "items": 4,
+    "no_prefill": true,
+    "stage2_disabled": true,
+    "stage2_null": true,
+    "guess_options": 0,
+    "persona_names_absent": true,
+    "body_names_absent": true,
+    "lock_disabled": true,
+    "turn_keys": "left_reply,right_reply,turn,user_text"
+  },
+  "sha256_parity": [
+    {
+      "input_len": 0,
+      "match": true
+    },
+    {
+      "input_len": 3,
+      "match": true
+    },
+    {
+      "input_len": 11,
+      "match": true
+    },
+    {
+      "input_len": 1000,
+      "match": true
+    },
+    {
+      "input_len": 12,
+      "match": true
+    }
+  ],
+  "stage1_item1": {
+    "issues": 2,
+    "note_required": true,
+    "delete_ok": true,
+    "clean_blocked_when_issues": true
+  },
+  "stage1_states": {
+    "item2_done": true,
+    "item3_partial": true,
+    "item4_skipped": true,
+    "next_unfinished": true
+  },
+  "stage1_lock": {
+    "locked": true,
+    "pref_disabled": true,
+    "notes_disabled": true,
+    "stage2_enabled": true,
+    "banner": true,
+    "modal_warned_unreviewed": true,
+    "click_after_lock_ignored": true
+  },
+  "layout": {
+    "desktop_stage1": {
+      "width": 1440,
+      "turns": [
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        }
+      ],
+      "no_h_overflow": true
+    },
+    "mobile_stage1": {
+      "width": 390,
+      "turns": [
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        },
+        {
+          "sameRow": true,
+          "equalWidth": true,
+          "userSpans": true
+        }
+      ],
+      "no_h_overflow": true
+    },
+    "mobile_stage2": {
+      "width": 390,
+      "turns": [
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        },
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        },
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        }
+      ],
+      "no_h_overflow": true
+    },
+    "desktop_stage2": {
+      "width": 1440,
+      "turns": [
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        },
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        },
+        {
+          "singleFullWidth": true,
+          "belowUser": true
+        }
+      ],
+      "no_h_overflow": true
+    }
+  },
+  "stage2_init": {
+    "units": 8,
+    "view": 2,
+    "stage1_hidden": true,
+    "candidates": [
+      "nuan",
+      "yui"
+    ],
+    "has_unknown": true,
+    "has_skip": true,
+    "no_s1_ids": true,
+    "no_pref_words": true
+  },
+  "stage2_answers": {
+    "cycle": [
+      "nuan",
+      "yui",
+      "unknown",
+      "skip",
+      "nuan",
+      "yui",
+      "unknown",
+      "nuan"
+    ],
+    "duplicate_identity_allowed": true,
+    "injection_safe": {
+      "child_element_count": 0,
+      "text": "虚构回复：只依据用户原话。<img src=x onerror=window.__pwned=1> 注入测试。",
+      "window_pwned": false
+    }
+  },
+  "stage2_lock": {
+    "locked": true,
+    "change_after_lock_ignored": true,
+    "final_exported": true
+  },
+  "rejections": {
+    "wrong_fingerprint": true,
+    "wrong_reviewer": true,
+    "mutations": {
+      "unlock_reject": "当前会话已锁定第一阶段，拒绝导入未锁定的旧进度",
+      "locked_incomplete": "进度标记第一阶段已锁定，但存在未选偏好的题目",
+      "bad_guess": "s2_b669a325f062：进度中的身份猜测不在候选集"
+    }
+  },
+  "bad_stage2_rejected": true,
+  "restore": {
+    "equals_snapshot": true
+  },
+  "stage_mismatch_rejected": true,
+  "bad_stage1_rejected": true,
+  "network": {
+    "http_requests": 0,
+    "urls": []
+  },
+  "summarize_loop": {
+    "returncode": 0,
+    "review_status": "complete",
+    "reviewer_count": 1,
+    "preferences_answered": 4,
+    "identity_answered": 8
+  },
+  "passed": true
+}

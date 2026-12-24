@@ -9,7 +9,7 @@ from time import perf_counter
 import re
 
 from .. import personas
-from . import llm_client, role_card
+from . import llm_client, response_focus, role_card
 
 
 def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
@@ -80,6 +80,9 @@ def _needs_revision(text, policy, history, user_message):
     card = (policy or {}).get("card", {})
     if not text or card.get("engine") != 3:
         return ""
+    fact_error = response_focus.fact_revision(text, card, user_message, history)
+    if fact_error:
+        return fact_error
     evidence = "\n".join([m["content"] for m in (history or []) if m.get("role") == "user"][-3:]
                          + [user_message])
     if card.get("one_sentence"):
@@ -233,6 +236,7 @@ async def generate_stream(emotion: dict, user_message: str = "",
     full_content = ""
     usage: dict = {}
     buffered = bool(policy and (policy.get("card", {}).get("one_sentence")
+                               or policy.get("card", {}).get("fact_limits")
                                or policy.get("card", {}).get("stage") == "user_distance"
                                or not policy.get("allow_question", True)
                                or not policy.get("allow_advice", True)))

@@ -1,0 +1,111 @@
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [],
+  "manual_review": [
+    "[人工复核] correction mama×zhongli 字面重合 {'focus': 0.524, 'stance': 0.03, 'omit': 0.471}"
+  ],
+  "info": {
+    "rules_total": 30,
+    "field_count": 180,
+    "max_field_len": 23,
+    "max_len_limit": 55,
+    "default_lens_lens": {
+      "nuan": 25,
+      "yui": 25,
+      "mama": 23,
+      "sister": 25,
+      "hinata": 26,
+      "zhongli": 25
+    },
+    "avoid_lens": {
+      "nuan": 23,
+      "yui": 24,
+      "mama": 19,
+      "sister": 18,
+      "hinata": 22,
+      "zhongli": 20
+    },
+    "probe_rows": 36,
+    "similarity_review_count": 1,
+    "sample_rule_chars": {
+      "situation": 7,
+      "evidence_needed": 19,
+      "focus": 17,
+      "stance": 21,
+      "omit": 19,
+      "if_absent": 22,
+      "total": 105
+    },
+    "three_contrasts": [
+      {
+        "case_id": "mixed",
+        "shared_evidence": "我真正介意的是，我在场却没有开口",
+        "choices": [
+          {
+            "persona_id": "nuan",
+            "focus": "没开口是否被拿去责怪自己，把遭遇与自我评价分开"
+          },
+          {
+            "persona_id": "hinata",
+            "focus": "没开口不等于没有立场，那份需要仍算数"
+          },
+          {
+            "persona_id": "sister",
+            "focus": "分开汇报漏名是结果、没开口是遗憾，不混责"
+          }
+        ]
+      },
+      {
+        "case_id": "good_news",
+        "shared_evidence": "这回自我介绍我没看稿",
+        "choices": [
+          {
+            "persona_id": "yui",
+            "focus": "抓没看稿这个具体进展，先说自己的高兴"
+          },
+          {
+            "persona_id": "sister",
+            "focus": "肯定没看稿这一步，不夸大成命运转折"
+          },
+          {
+            "persona_id": "zhongli",
+            "focus": "道喜后辨没看稿这一层，不推写长久准备"
+          }
+        ]
+      },
+      {
+        "case_id": "repair",
+        "shared_evidence": "你理解错了，是他落选，我只是替他难受",
+        "choices": [
+          {
+            "persona_id": "nuan",
+            "focus": "收回旧理解，分清朋友落选与用户替他难受两件事"
+          },
+          {
+            "persona_id": "yui",
+            "focus": "快速改口是他落选，按新的来，不收回真心"
+          },
+          {
+            "persona_id": "zhongli",
+            "focus": "坦言考虑不周，按朋友落选更正，不辩解"
+          }
+        ]
+      }
+    ],
+    "similarity_review": [
+      {
+        "situation": "correction",
+        "pair": [
+          "mama",
+          "zhongli"
+        ],
+        "jaccard": {
+          "focus": 0.524,
+          "stance": 0.03,
+          "omit": 0.471
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "tool": "teleagent-round6-C-two-stage-blind",
+  "generated_at": "2026-12-23T08:42:23.506088+00:00",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "synthetic_warning": "虚构自测数据：以下全部数字来自 synthetic 夹具，不是真人评审结论。",
+  "reviewer_count": 1,
+  "reviewers": [
+    "reviewer_1"
+  ],
+  "review_status": "pending_review",
+  "message": "待评：未检测到任何作答，不生成偏好、识别或问题结论。",
+  "preferences": {
+    "expected_comparisons": 4,
+    "answered_comparisons": 0,
+    "observed_decisive": 0,
+    "skipped": 0,
+    "missing": 4,
+    "status": "pending_review",
+    "combined": {
+      "fake-A": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 0
+      },
+      "fake-B": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 0
+      }
+    },
+    "by_reviewer": {
+      "reviewer_1": {
+        "fake-A": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        },
+        "fake-B": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        }
+      }
+    },
+    "by_persona": {
+      "yui": {
+        "fake-A": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        },
+        "fake-B": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "nuan": {
+        "fake-A": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        },
+        "fake-B": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        }
+      }
+    },
+    "by_case": {
+      "syn_case_umbrella": {
+        "fake-A": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        },
+        "fake-B": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "syn_case_cooking": {
+        "fake-A": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        },
+        "fake-B": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 0
+        }
+      }
+    },
+    "position_bias": {
+      "left": 0,
+      "right": 0,
+      "tie": 0,
+      "skip": 0
+    },
+    "left_right_note": "左右为材料位置；版本胜负已按私有映射还原。",
+    "message": "偏好待评：没有已作答的比较。",
+    "not_computable": []
+  },
+  "issues": {
+    "status": "pending_review",
+    "message": "问题标注待评：没有任何已评审侧。",
+    "expected_sides": 8,
+    "reviewed_sides": 0,
+    "clean_sides": 0,
+    "unreviewed_sides": 8
+  },
+  "identity": {
+    "status": "pending_review",
+    "message": "身份辨识待评：没有已作答条目。",
+    "expected_units": 8,
+    "correct": 0,
+    "wrong": 0,
+    "unknown": 0,
+    "skipped": 0,
+    "missing": 8,
+    "not_computable": []
+  },
+  "fallback_groups": {
+    "definition": "任一侧任一轮 degraded=true（备用回复）或 status 为 exception/missing 的整组。",
+    "affected_item_ids": [
+      "s1_0a1912f19a25",
+      "s1_8d903f2e00e6",
+      "s1_cf7ccc598f5d"
+    ],
+    "affected_unit_ids": [
+      "s2_50062799674d",
+      "s2_587f6db40d82",
+      "s2_a44e14a175ac",
+      "s2_b669a325f062",
+      "s2_cac63e9fdefa",
+      "s2_f82c4b18fbd8"
+    ],
+    "affected_reasons": {
+      "s1_8d903f2e00e6": [
+        "right/turn2:exception"
+      ],
+      "s1_0a1912f19a25": [
+        "left/turn1:degraded_fallback"
+      ],
+      "s1_cf7ccc598f5d": [
+        "right/turn1:missing_marked",
+        "left/turn3:missing_absent"
+      ]
+    },
+    "metrics_excluding_affected": {
+      "preferences": {
+        "expected_comparisons": 1,
+        "answered_comparisons": 0,
+        "observed_decisive": 0,
+        "skipped": 0,
+        "missing": 1,
+        "status": "pending_review",
+        "combined": {
+          "fake-A": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0
+          },
+          "fake-B": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0
+          }
+        },
+        "by_reviewer": {
+          "reviewer_1": {
+            "fake-A": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            },
+            "fake-B": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            }
+          }
+        },
+        "by_persona": {
+          "nuan": {
+            "fake-A": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            },
+            "fake-B": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            }
+          }
+        },
+        "by_case": {
+          "syn_case_umbrella": {
+            "fake-A": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            },
+            "fake-B": {
+              "wins": 0,
+              "losses": 0,
+              "ties": 0
+            }
+          }
+        },
+        "position_bias": {
+          "left": 0,
+          "right": 0,
+          "tie": 0,
+          "skip": 0
+        },
+        "left_right_note": "左右为材料位置；版本胜负已按私有映射还原。",
+        "message": "偏好待评：没有已作答的比较。",
+        "not_computable": []
+      },
+      "identity": {
+        "status": "pending_review",
+        "message": "身份辨识待评：没有已作答条目。",
+        "expected_units": 2,
+        "correct": 0,
+        "wrong": 0,
+        "unknown": 0,
+        "skipped": 0,
+        "missing": 2,
+        "not_computable": []
+      }
+    },
+    "note": "剔除以整组为单位（两侧同时剔除），避免备用回复污染版本比较。"
+  },
+  "inter_reviewer_agreement": {
+    "status": "not_applicable",
+    "message": "只有一位评审，不计算评审间一致性；单人结果不外推，也不伪装成多人。"
+  },
+  "collection_summary": {
+    "complete": false,
+    "exception_count": 1,
+    "missing_count": 2
+  },
+  "balance": {
+    "per_case": {
+      "syn_case_umbrella": {
+        "pairs": 2,
+        "version_a_left": 1,
+        "version_a_right": 1,
+        "abs_diff": 0
+      },
+      "syn_case_cooking": {
+        "pairs": 2,
+        "version_a_left": 1,
+        "version_a_right": 1,
+        "abs_diff": 0
+      }
+    },
+    "rule": "每个场景内版本A居左/居右次数差不超过1"
+  }
+}

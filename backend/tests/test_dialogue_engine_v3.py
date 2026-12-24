@@ -29,6 +29,18 @@ def send(client, headers, sid, content, stream=False):
     return res.json()
 
 
+def test_everyday_voice_stays_inside_listening_policy():
+    text = "今天等车的时候，一只麻雀在我鞋边蹦了好久。"
+    for pid in ("nuan", "yui", "mama", "heal_anx"):
+        row = dialogue_engine.preview(pid, personas.get(pid)["rhythm"], [text])["results"][0]
+        assert row["behavior"] == "listen" and not row["advice"] and not row["question"]
+        assert dialogue_engine.profile(pid).communication.vocabulary in row["context"]
+    for message in ("先别给建议。", "我想安静一会儿。", "同事被骂了，哈哈，真是太棒了。"):
+        assert not dialogue_engine._open_share(dialogue_engine.interpret(message, [], {}, {}))
+    negative = dialogue_engine.interpret(text, [], {}, {"emotion_type": "低落"})
+    assert not dialogue_engine._open_share(negative)
+
+
 def test_personality_and_explicit_will(client, monkeypatch):
     h = account(client, 1)
     sid = session(client, h)

@@ -13,10 +13,10 @@ from .dialog_policy import PILOT_PERSONAS, _without_quotes
 log = logging.getLogger(__name__)
 _DIR = Path(__file__).with_name("role_cards")
 _MOVES = {
-    "notice": "只挑一个用户明确给出的细节接话，少做概括。",
+    "notice": "从明确说过的事里挑一处你最在意的，说出你的反应。",
     "side": "只给一句你自己听完后的第一反应，用第一人称说你对这件事的感受，不转述用户心情，不补分析。",
     "reflect": "只回应对方已说出的感受，轻声点出让人为难的地方，给对方留些余地。",
-    "connect": "将新细节与同一话题前文联系起来，只回应新出现的变化。",
+    "connect": "前文只作背景。说说听完这句后你改变看法的那一点，不做前后对照总结。",
     "space": "少说一句，给对方留白。不催着继续讲。",
     "quiet": "只用一句简短确认，随后留白。",
     "repair": "具体改正刚才弄错的地方，不承诺永久记住。",
@@ -154,7 +154,10 @@ def direction(card, recent):
         return _MOVES[card["move"]]
     seen = "\n".join(recent[-data["cooldown_turns"]:])
     used = [s for s in data["signature_phrases"] if s in seen]
-    return _MOVES[card["move"]] + (" 本轮略去已出现的口头禅：" + "、".join(used) if used else "")
+    direction_text = _MOVES[card["move"]]
+    if card.get("response_focus"):
+        direction_text = "按这个角度直接接话，不复述分析过程或规则。"
+    return direction_text + (" 本轮略去已出现的口头禅：" + "、".join(used) if used else "")
 
 
 def fallback(card, recent, violates):

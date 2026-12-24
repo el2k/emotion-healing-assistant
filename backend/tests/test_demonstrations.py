@@ -37,6 +37,14 @@ def test_retrieval_uses_persona_behavior_scene_and_switch(monkeypatch):
         "yui", "listen", "我不需要建议，就想吐槽主管。", policy) == []
 
 
+def test_refusing_advice_alone_does_not_select_unrelated_stories():
+    for pid in ("nuan", "yui"):
+        text = "我的明信片几乎没人翻，先别给建议。"
+        policy, _ = dialog_policy.decide(text=text, persona_id=pid, intent="求助",
+                                         risks=[], emotion_type="低落", trajectory={})
+        assert not demonstration_service.retrieve(pid, "listen", text, policy)
+
+
 def test_demos_respect_current_policy_and_never_write_memory(client):
     policy, _ = dialog_policy.decide(
         text="我不需要建议，就想吐槽两句。", persona_id="nuan", intent="求助",

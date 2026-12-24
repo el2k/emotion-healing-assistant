@@ -17,6 +17,12 @@
         <dt>语境判断</dt><dd>{{ context }}</dd>
       </template>
       <template v-if="reason"><dt>选择依据</dt><dd>{{ reason }}</dd></template>
+      <template v-if="flow.response_focus || flow.fact_limits?.length">
+        <dt>回应重点</dt><dd><ResponseFocus :plan="flow" /></dd>
+      </template>
+      <template v-if="flow.initial_intent && flow.effective_intent && flow.initial_intent !== flow.effective_intent">
+        <dt>意图调整</dt><dd>初判为「{{ flow.initial_intent }}」，本轮按「{{ flow.effective_intent }}」回应</dd>
+      </template>
       <template v-if="stageReasons[flow.stage_reason]"><dt>关系依据</dt><dd>{{ stageReasons[flow.stage_reason] }}</dd></template>
       <template v-else-if="flow.stage === 'user_distance'"><dt>关系依据</dt><dd>沿用此前的距离要求</dd></template>
       <template v-if="flow.trend">
@@ -42,6 +48,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import ResponseFocus from './ResponseFocus.vue'
 
 const props = defineProps({ nodes: { type: Array, required: true } })
 const node = key => props.nodes.find(n => n.node_key === key)
@@ -64,6 +71,8 @@ const stageReasons = {
   non_self_source_ignored:'表述不确定，保留原有分寸', repair_revert:'按用户的纠正调整分寸',
 }
 const reasons = {
+  expressed_wish:'用户表达了愿望，尚未说愿望已经实现',
+  tentative_outcome:'结果尚属推测，暂不按喜讯庆祝',
   invited_question:'用户明确邀请提问',
   explicit_close:'用户希望结束对话', explicit_quiet:'用户想安静一会儿', explicit_topic_switch:'用户要求转换话题',
   user_correction:'用户修正了前面的说法', explicit_help:'用户明确请求帮助', explicit_listen:'用户希望先听完或暂时不要建议',

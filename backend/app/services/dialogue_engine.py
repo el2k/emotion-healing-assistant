@@ -3,7 +3,7 @@ import logging
 import re
 
 from ..config import settings
-from . import relationship, semantic_understanding as semantic
+from . import relationship, response_focus, semantic_understanding as semantic
 from .personality_engine.loader import load_personality
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,20 @@ def masked(frame):
     return any(f.value in ("sarcasm", "forced_positive", "masking") for f in frame.rhetorical_flags)
 
 
+def _open_share(frame):
+    """Neutral, low-information listening turns need room for ordinary conversation.
+
+    Neither lightheartedness nor distress can be inferred from a neutral label.
+    Only vary expression here. Advice and question permissions stay with policy.
+    """
+    return (frame.surface_emotion.type in ("中性", "平静")
+            and frame.subject.kind.value in ("unknown", "self")
+            and frame.communicative_intent.value in ("listen", "share", "chitchat")
+            and not (frame.rhetorical_flags or frame.focus_shift or frame.high_risk
+                     or frame.explicit_wills or frame.silence_requested or frame.topic_refused)
+            and frame.advice_preference.value == frame.question_preference.value == "unknown")
+
+
 def choose_move(card, frame, message, prior, same_topic, preferences):
     """Context and novelty outrank the editor's soft preferences. No turn modulo."""
     b, t = card.behavior_preferences, card.traits
@@ -75,6 +89,10 @@ def choose_move(card, frame, message, prior, same_topic, preferences):
         scores["notice"] += .08 * t.conscientiousness
         scores["reflect"] += .12 * t.emotional_sensitivity
         scores["side"] += .14 * t.directness
+    if _open_share(frame) and not same_topic:
+        # Let outgoing speakers react in their own voice instead of inferring feelings.
+        scores["side"] += .32 * t.extraversion
+        scores["reflect"] -= .22
     if frame.communicative_intent.value == "vent":
         scores["side"] += .22
     if same_topic and prior.get("last_move") in scores:
@@ -117,7 +135,15 @@ def enrich(card, frame, message, prior, state, decision, history):
         return ""
     lines = ["【本轮角色表达】以下只决定表达方式，不增添事实，也不改变本轮权限。"]
     cog = card.cognition
-    if behavior == "repair":
+    if settings.RESPONSE_FOCUS_ENABLED:
+        lines.extend(response_focus.plan(action, behavior, frame, message, history,
+                                         everyday=_open_share(frame), reason=decision.get("reason")))
+    if action.get("response_focus"):
+        # A selected focus replaces the default scene instructions, never the
+        # subject, correction, permission or relationship constraints below.
+        if action["response_focus"]["scene"] == "日常分享":
+            lines.append("只借用口吻，不引入其他话题：" + card.communication.vocabulary)
+    elif behavior == "repair":
         lines.append(cog.mistake_admission)
     elif behavior == "celebrate":
         lines.append(card.emotion_expression.user_good_news)
@@ -126,11 +152,17 @@ def enrich(card, frame, message, prior, state, decision, history):
     elif behavior == "help":
         lines.append("回应所求，信息不足要说明。" + card.communication.vocabulary)
     elif behavior == "listen":
-        if frame.subject.kind.value == "mixed" and not frame.focus_shift:
-            lines.append("按这个角度回应，不复述整件事：" + cog.emotion_reading)
+        if move == "space":
+            lines.append(card.communication.silence_style)
+        elif _open_share(frame) and move != "answer":
+            lines.append("顺着对方的话聊，日常见闻不必引向心理分析。拿不准情绪时不预设喜悲。")
+            lines.append("只借用说话的口吻，不引入例子里的话题：" + card.communication.vocabulary)
         else:
-            lines.append("留意" + cog.first_attention + "。只有用户实际提到时才展开。")
-        lines.append(card.communication.silence_style if move == "space" else card.communication.rhythm)
+            if frame.subject.kind.value == "mixed" and not frame.focus_shift:
+                lines.append("按这个角度回应，不复述整件事：" + cog.emotion_reading)
+            else:
+                lines.append("留意" + cog.first_attention + "。只有用户实际提到时才展开。")
+            lines.append(card.communication.rhythm)
     elif behavior == "chat":
         lines.append(card.communication.vocabulary)
         if re.search("你.*(?:喜欢|兴趣|爱好|平时|日常)", message):
@@ -149,7 +181,8 @@ def enrich(card, frame, message, prior, state, decision, history):
         lines.append("笑声可能是反讽，别下结论。只接住具体事件，不点评笑声，不说用户在装，不重复边界声明。")
     if behavior == "listen" and frame.subject.kind.value == "other":
         lines.append("不要把他人遭遇改写成『你失业了』『你被责怪』等第二人称经历。")
-    return "\n".join(lines)[:460]
+    # Never truncate the final subject / boundary instructions mid-sentence.
+    return "\n".join(lines)
 
 
 def preview(pid, rhythm, lines):
@@ -183,6 +216,9 @@ def preview(pid, rhythm, lines):
                        "move": action.get("move"), "subject": action.get("subject"),
                        "stage": action.get("stage"), "distance": state.get("distance"),
                        "stage_reason": action.get("stage_reason"), "kb": decision.get("kb"),
+                       "response_focus": action.get("response_focus"),
+                       "fact_limits": action.get("fact_limits", []),
+                       "mixed_certainty": action.get("mixed_certainty", False),
                        "irony": action.get("masked"), "question": decision["allow_question"],
                        "advice": decision["allow_advice"], "context": context})
         history.append({"role": "user", "content": text})
@@ -198,7 +234,7 @@ def situation_examples(card, decision, text):
     """Prefer the same speech act and scene. Never sample a random story."""
     action = decision["card"]
     behavior = decision["behavior"]
-    if (action["move"] in ("space", "quiet") or action["masked"]
+    if (action.get("fact_limits") or action["move"] in ("space", "quiet") or action["masked"]
             or action["subject"] in ("other", "mixed", "fictional", "quoted")
             or re.search("记住|记得|上次|之前说", text)):
         return []

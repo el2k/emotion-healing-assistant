@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-23T02:15:46.926121+00:00",
+  "data_kind": "synthetic_tool_verification_not_human_review",
+  "passed": true,
+  "checks": [
+    {
+      "name": "夹具生成（临时副本，不改动第四轮原文件）",
+      "passed": true,
+      "detail": "work/ 下生成自测副本、改动指纹副本、虚构正式夹具与 5 个坏材料夹具"
+    },
+    {
+      "name": "index.html 静态审计（零网络/零依赖/表头一致/角色中文名一致）",
+      "passed": true,
+      "detail": "无外部资源/网络/浏览器存储依赖；表头与角色中文名与项目源一致"
+    },
+    {
+      "name": "页面纯 JS SHA-256 与 Python hashlib 一致",
+      "passed": true,
+      "detail": "6 组输入与 Python hashlib 完全一致"
+    },
+    {
+      "name": "CSV 单元格转义与公式前缀（页面实测）",
+      "passed": true,
+      "detail": "10 组转义/公式前缀断言通过"
+    },
+    {
+      "name": "自测材料完整评审流程（浏览器实测）",
+      "passed": true,
+      "detail": "导入/无预填/身份锁定/撤改/批量置零/清空/恢复/跨材料拒绝/跨评审拒绝 全部实测通过"
+    },
+    {
+      "name": "虚构正式夹具流程（浏览器实测）",
+      "passed": true,
+      "detail": "六角色候选/纯文本渲染/注入安全/部分导出空值 实测通过"
+    },
+    {
+      "name": "坏材料导入拒绝（浏览器实测）",
+      "passed": true,
+      "detail": "5 类坏材料全部被拒绝且当前材料不受影响"
+    },
+    {
+      "name": "桌面/手机布局（浏览器实测）",
+      "passed": true,
+      "detail": "桌面与手机宽度下每轮左右等宽对齐、用户原话跨整行、无横向溢出"
+    },
+    {
+      "name": "零网络请求（浏览器实测）",
+      "passed": true,
+      "detail": "全程 0 个 http(s) 请求"
+    },
+    {
+      "name": "自测导出 CSV 格式与内容（load_scores 只读校验）",
+      "passed": true,
+      "detail": "自测导出：BOM/表头/全量 item_id/空值/转义/公式前缀通过，load_scores 通过"
+    },
+    {
+      "name": "虚构正式导出 CSV（未评分空值/公式前缀/转义）",
+      "passed": true,
+      "detail": "虚构正式导出：BOM/表头/全量 item_id/空值/转义/公式前缀通过，load_scores 通过"
+    },
+    {
+      "name": "进度文件指纹与内容校验",
+      "passed": true,
+      "detail": "两份进度指纹/评审编号/跳过状态/原始备注均正确；改动副本指纹确实不同"
+    },
+    {
+      "name": "桌面与手机截图存在",
+      "passed": true,
+      "detail": "desktop.png / mobile.png 已保存"
+    }
+  ],
+  "fixture_fingerprints": {
+    "selftest_sha256": "8746759019052f7b80370fc0fdfe78ac19baa29db9e02535c9fb40d632caec36",
+    "modified_sha256": "eed1c6f0f1e8f990b72abb8bcc7d851c768fce70b62c03afe60d721c0ca54502",
+    "formal_fake_sha256": "680457a7f6118d22f99ae6e1e0e8d67c7aeab8a50fb0a8cce15422cec8842025",
+    "original_material_sha256": "8d176daaa2aa2c670118484f950bd8f630af7f819974fc509c9d316f7e3b6cd1",
+    "original_scores_sha256": "9e2fd2ee43b47cebee6ceb092182474196568718df715dbe6e9cfeeb0471046e"
+  },
+  "note": "本验证只证明工具流程与格式兼容，不构成任何真人评审或模型质量结论。"
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "evaluation_id": "teleagent-round6-C-SELFTEST",
+  "material_kind": "synthetic_self_test_not_model_result",
+  "personas": [
+    "nuan",
+    "yui"
+  ],
+  "cases": [
+    {
+      "id": "syn_case_umbrella",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "我的公交卡找不到了，卡里还有三十块钱，有点心疼。"
+        },
+        {
+          "turn": 2,
+          "text": "翻遍了包和口袋都没有，估计是昨天挤公交的时候掉了。"
+        },
+        {
+          "turn": 3,
+          "text": "算了，明天去补办一张，就是不知道要不要带身份证。"
+        }
+      ]
+    },
+    {
+      "id": "syn_case_cooking",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "我今天第一次做番茄炒蛋，结果盐放多了，咸得发苦。"
+        },
+        {
+          "turn": 2,
+          "text": "我加了点糖想救一下，味道变得很奇怪，最后还是倒掉了。"
+        },
+        {
+          "turn": 3,
+          "text": "明天再试一次，这次我先少放点盐，你觉得行吗？"
+        }
+      ]
+    }
+  ]
+}

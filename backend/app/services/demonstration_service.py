@@ -28,9 +28,9 @@ def list_demos(persona_id: str | None = None) -> list[dict]:
 def _semantic_tags(query_text: str) -> set[str]:
     tags = set()
     if any(word in query_text for word in ("不需要建议", "不用建议", "别给建议", "不要建议", "别支招")):
-        tags.update({"拒绝建议", "吐槽"})
+        tags.add("拒绝建议")
     if any(word in query_text for word in ("别问", "不要问", "别反问", "让我说完")):
-        tags.update({"别问", "拒绝建议"})
+        tags.add("别问")
     if any(word in query_text for word in ("说错", "更正", "纠正", "不是")):
         tags.add("纠正")
     if any(word in query_text for word in ("讲个笑话", "冷笑话", "轻松", "玩笑")):
@@ -77,6 +77,11 @@ def retrieve(persona_id: str, behavior: str, query_text: str, policy: dict,
         if row.get("allow_question", False) and not policy.get("allow_question", False):
             continue
         row_tags = set(row.get("tags") or [])
+        # A refusal constrains the response. It supplies no evidence for the
+        # example's topic (e.g. a work dispute) or a second, different refusal.
+        if behavior == "listen" and not any(
+                tag in query_text or tag in inferred for tag in row_tags - {"拒绝建议"}):
+            continue
         score = 0
         for tag in row_tags:
             if len(tag) >= 2 and tag in query_text:

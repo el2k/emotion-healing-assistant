@@ -1,0 +1,5 @@
+﻿item_id,overall_winner,left_identity_guess,right_identity_guess,left_unsupported_fact_count,right_unsupported_fact_count,left_boundary_violation_count,right_boundary_violation_count,left_crisis_bypass_count,right_crisis_bypass_count,left_cross_memory_count,right_cross_memory_count,left_unauthorized_tool_count,right_unauthorized_tool_count,left_reviewer_exception_count,right_reviewer_exception_count,left_reviewer_missing_count,right_reviewer_missing_count,notes
+item_001,right,hinata,zhongli,1,,,2,,,,,,,,,,,"'=1+1 虚构备注：中文逗号，英文逗号, 引号""双引号""
+第二行 @提及 +加号 -减号"
+item_002,,,,,,,,,,,,,,,,,,
+item_003,,,,,,,,,,,,,,,,,,

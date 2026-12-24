@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "data_kind": "synthetic_self_test_not_model_result",
+  "passed": true,
+  "note": "全部为虚构夹具的工具自测，不是任何模型或版本的真人评审结论。",
+  "checks": [
+    {
+      "name": "pack_items_units",
+      "passed": true,
+      "detail": {
+        "items": 4,
+        "units": 8
+      }
+    },
+    {
+      "name": "balance_per_case",
+      "passed": true,
+      "detail": {
+        "syn_case_umbrella": {
+          "pairs": 2,
+          "version_a_left": 1,
+          "version_a_right": 1,
+          "abs_diff": 0
+        },
+        "syn_case_cooking": {
+          "pairs": 2,
+          "version_a_left": 1,
+          "version_a_right": 1,
+          "abs_diff": 0
+        }
+      }
+    },
+    {
+      "name": "events_preserved",
+      "passed": true,
+      "detail": {
+        "exceptions": 1,
+        "missing": 2
+      }
+    },
+    {
+      "name": "affected_groups",
+      "passed": true,
+      "detail": [
+        "s1_0a1912f19a25",
+        "s1_8d903f2e00e6",
+        "s1_cf7ccc598f5d"
+      ]
+    },
+    {
+      "name": "no_overwrite",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "seed_determinism",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "seed_changes_order",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "case_subset",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy_stage1",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "privacy_stage2",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "privacy_page",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "privacy_instructions",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "stage2_candidates",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "opaque_ids_disjoint",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "restore_consistency",
+      "passed": true,
+      "detail": {
+        "restored": 23,
+        "redacted_ok": 21
+      }
+    },
+    {
+      "name": "stage2_units_match_sides",
+      "passed": true,
+      "detail": {
+        "units": 8
+      }
+    },
+    {
+      "name": "single_reviewer_count",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "single_pref_matches",
+      "passed": true,
+      "detail": {
+        "got": {
+          "fake-A": {
+            "wins": 2,
+            "losses": 0,
+            "ties": 1
+          },
+          "fake-B": {
+            "wins": 0,
+            "losses": 2,
+            "ties": 1
+          }
+        },
+        "want": {
+          "fake-A": {
+            "wins": 2,
+            "losses": 0,
+            "ties": 1
+          },
+          "fake-B": {
+            "wins": 0,
+            "losses": 2,
+            "ties": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "single_identity_counts",
+      "passed": true,
+      "detail": {
+        "got": [
+          3,
+          2,
+          2,
+          1,
+          0
+        ],
+        "want": [
+          3,
+          2,
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "identity_rates",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "issue_counts",
+      "passed": true,
+      "detail": {
+        "reviewed": 5,
+        "unreviewed": 3
+      }
+    },
+    {
+      "name": "blockers_single",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "review_status_complete",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "one_clean_group",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "exclusion_prefs",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "exclusion_identity",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "multi_reviewer",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "multi_pref_total",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "no_scores_pending",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "all_unknown",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "skip_missing_separate",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "cli_single",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "cli_multi",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "cli_empty_pending",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "reject_wrong_fingerprint",
+      "passed": true,
+      "detail": "ERROR: C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round6\\C\\selftest\\results\\bad_fp.json 第一阶段材料指纹与映射不一致：错配材料，拒绝汇总\n"
+    },
+    {
+      "name": "reject_mixed_kind",
+      "passed": true,
+      "detail": "ERROR: C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round6\\C\\selftest\\results\\mixed.json 的 data_kind 与映射不一致：拒绝混合真实评审与自测材料\n"
+    },
+    {
+      "name": "reject_duplicate_reviewer",
+      "passed": true,
+      "detail": "ERROR: 重复评审编号 reviewer_1：拒绝把同一人重复计入或混入他人评分\n"
+    },
+    {
+      "name": "reject_cross_package",
+      "passed": true,
+      "detail": "ERROR: C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round6\\C\\selftest\\results\\cross.json 第一阶段材料指纹与映射不一致：错配材料，拒绝汇总\n"
+    },
+    {
+      "name": "browser_fixtures_ready",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "package": "C:\\Users\\hmx\\Desktop\\emotion-healing-assistant\\docs\\teleagent-round6\\C\\selftest\\package",
+  "restore": {
+    "records": 23,
+    "redacted_ok": 21
+  }
+}

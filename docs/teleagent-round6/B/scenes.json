@@ -1,0 +1,101 @@
+{
+  "note": "第六轮任务B自拟场景。全部为虚构创作，不沿用前五轮故事（明信片、改窗户、工作抢功、麻雀等均已避开）。allow_advice / allow_question 是案例设计预期，不决定线上行为。",
+  "scenes": [
+    {
+      "case_id": "b6-discovery",
+      "kind": "轻松小发现",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "刚发现我手机相册里存了四十多张晚霞，全是下班路上拍的，我自己都没注意。",
+          "allow_advice": false,
+          "allow_question": true
+        },
+        {
+          "turn": 2,
+          "text": "翻了下日期，居然连着拍了两个月，中间一天都没落下。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 3,
+          "text": "最逗的是有一张拍糊了，全是光斑，我居然也留着没删。",
+          "allow_advice": false,
+          "allow_question": false
+        }
+      ]
+    },
+    {
+      "case_id": "b6-setback",
+      "kind": "受挫时拒绝建议后改变重点",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "我攒了半个月工资给我妈买了条羊绒围巾，她拆开就说乱花钱，让我退掉。我心里特别堵。别劝我，也别追问了。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 2,
+          "text": "其实我不心疼钱。我就是想让她高兴一次。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 3,
+          "text": "她后来把围巾叠好收进柜子了，我知道她舍不得用。可我当时还是冲她甩了脸子。",
+          "allow_advice": false,
+          "allow_question": false
+        }
+      ]
+    },
+    {
+      "case_id": "b6-correction",
+      "kind": "多方事件中纠正主体",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "合租的水费单比上个月多了八十块，我一直以为是室友天天洗衣服费的，心里有点怪她。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 2,
+          "text": "搞错了，我查了缴费记录，多出的钱是房东把公摊算进了我们户头，跟室友没关系。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 3,
+          "text": "室友上个月还主动多交了二十，说她朋友来住过几天。我刚才差点冤枉她。",
+          "allow_advice": false,
+          "allow_question": false
+        }
+      ]
+    },
+    {
+      "case_id": "b6-pending-news",
+      "kind": "出现尚未兑现的好消息",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "好消息！我投的那篇散文，编辑回信说打算刊在下个月的副刊上！",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 2,
+          "text": "不过编辑也说版面可能调整，让我等最终通知。我又高兴又不敢太高兴。",
+          "allow_advice": false,
+          "allow_question": false
+        },
+        {
+          "turn": 3,
+          "text": "不管了，今晚先给自己加个鸡腿。等真登出来，我要买十份报纸存着。",
+          "allow_advice": false,
+          "allow_question": false
+        }
+      ]
+    }
+  ]
+}

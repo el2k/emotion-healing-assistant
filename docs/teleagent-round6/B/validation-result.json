@@ -1,0 +1,11 @@
+{
+  "counts": {
+    "scenes": 4,
+    "example_rows": 24,
+    "replies": 72,
+    "fact_pairs": 12
+  },
+  "errors": [],
+  "warnings": [],
+  "note": "自动检查只能标记风险；示范均为创作，非模型实测或真人结果。"
+}

@@ -125,6 +125,7 @@ class Settings:
     # --- 全角色行为与示范可单独收窄范围，跨会话记忆仍只开放试点 ---
     DIALOG_POLICY_ENABLED = _bool("DIALOG_POLICY_ENABLED", True)
     DIALOGUE_ENGINE_V3 = _bool("DIALOGUE_ENGINE_V3", True)
+    RESPONSE_FOCUS_ENABLED = _bool("RESPONSE_FOCUS_ENABLED", True)
     ROLE_CARDS_ENABLED = _bool("ROLE_CARDS_ENABLED", True)
     DIALOG_POLICY_PERSONAS = [
         item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "*").split(",")

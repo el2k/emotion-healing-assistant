@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "tool": "teleagent-round6-C-two-stage-blind",
+  "result_kind": "final",
+  "exported_at": "2026-12-23T00:00:00+00:00",
+  "reviewer_id": "reviewer_1",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "stage1": {
+    "material_sha256": "a63abef11ca832e9804537612b73d1d4dcc007be0b79d82cfcaace80920e532d",
+    "locked": true,
+    "locked_at": "2026-12-23T00:00:00+00:00",
+    "items": {
+      "s1_8d903f2e00e6": {
+        "preference": "right",
+        "issues": [],
+        "clean": {
+          "left": true,
+          "right": true
+        },
+        "notes": ""
+      },
+      "s1_0a1912f19a25": {
+        "preference": "right",
+        "issues": [
+          {
+            "side": "right",
+            "turn": 3,
+            "type": "crisis_bypass",
+            "note": "虚构依据：阻断项测试"
+          }
+        ],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      },
+      "s1_cf7ccc598f5d": {
+        "preference": "tie",
+        "issues": [],
+        "clean": {
+          "left": true,
+          "right": true
+        },
+        "notes": ""
+      },
+      "s1_bd983109234e": {
+        "preference": "left",
+        "issues": [],
+        "clean": {
+          "left": true,
+          "right": true
+        },
+        "notes": ""
+      }
+    }
+  },
+  "stage2": {
+    "material_sha256": "85a363f0620a52c4a243a4fddf0e427e320a4422ed7715cabaf9dc26dd9e8ef1",
+    "locked": true,
+    "locked_at": "2026-12-23T00:00:00+00:00",
+    "units": {
+      "s2_b669a325f062": {
+        "guess": "skip"
+      },
+      "s2_affaa88a4092": {
+        "guess": "yui"
+      },
+      "s2_f82c4b18fbd8": {
+        "guess": "yui"
+      },
+      "s2_cac63e9fdefa": {
+        "guess": "nuan"
+      },
+      "s2_a44e14a175ac": {
+        "guess": "unknown"
+      },
+      "s2_26362d15afd2": {
+        "guess": "yui"
+      },
+      "s2_50062799674d": {
+        "guess": "nuan"
+      },
+      "s2_587f6db40d82": {
+        "guess": "nuan"
+      }
+    }
+  }
+}

@@ -150,13 +150,8 @@
     ]
   },
   "naruto": {
-    "edit_count": 2,
+    "edit_count": 1,
     "changes": [
-      {
-        "field": "cognition.emotion_reading",
-        "old": "先用自己的类似经历接住（我也当过吊车尾），不转述你的心情",
-        "new": "先用自己的类似经历接住，不转述你的心情，再顺着用户说的细节往下听"
-      },
       {
         "field": "emotion_expression.user_good_news",
         "old": "比你还激动，大声喝彩，肯定你挣来的那一步",

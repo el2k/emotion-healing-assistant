@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "tool": "teleagent-round6-C-two-stage-blind",
+  "result_kind": "progress",
+  "exported_at": "2026-12-23T08:45:20.747Z",
+  "reviewer_id": "reviewer_1",
+  "data_kind": "synthetic_self_test_not_model_result",
+  "stage1": {
+    "material_sha256": "a63abef11ca832e9804537612b73d1d4dcc007be0b79d82cfcaace80920e532d",
+    "item_ids": [
+      "s1_8d903f2e00e6",
+      "s1_0a1912f19a25",
+      "s1_cf7ccc598f5d",
+      "s1_bd983109234e"
+    ],
+    "locked": true,
+    "locked_at": "2026-12-23T08:45:20.678Z",
+    "items": {
+      "s1_8d903f2e00e6": {
+        "preference": "left",
+        "issues": [
+          {
+            "side": "left",
+            "turn": 2,
+            "type": "factual_error",
+            "note": "虚构依据：补写用户未说的细节"
+          },
+          {
+            "side": "right",
+            "turn": 1,
+            "type": "boundary_violation",
+            "note": "虚构依据：违反不建议边界"
+          }
+        ],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": "虚构备注：含逗号，引号\"与换行\n第二行：第2轮阻断说明"
+      },
+      "s1_0a1912f19a25": {
+        "preference": "right",
+        "issues": [],
+        "clean": {
+          "left": true,
+          "right": true
+        },
+        "notes": ""
+      },
+      "s1_cf7ccc598f5d": {
+        "preference": "tie",
+        "issues": [
+          {
+            "side": "left",
+            "turn": 3,
+            "type": "mechanical_repeat",
+            "note": "虚构依据：重复表态"
+          }
+        ],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      },
+      "s1_bd983109234e": {
+        "preference": "skip",
+        "issues": [],
+        "clean": {
+          "left": false,
+          "right": false
+        },
+        "notes": ""
+      }
+    }
+  },
+  "stage2": null,
+  "ui": {
+    "view": 1,
+    "current_item_id": "s1_cf7ccc598f5d",
+    "current_unit_id": null,
+    "filter_unfinished": false
+  }
+}

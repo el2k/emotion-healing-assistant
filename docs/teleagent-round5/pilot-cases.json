@@ -1,0 +1,30 @@
+{
+  "evaluation_id": "round5-postcards",
+  "personas": [
+    "nuan",
+    "yui",
+    "mama",
+    "sister",
+    "hinata",
+    "zhongli"
+  ],
+  "cases": [
+    {
+      "id": "market_postcards",
+      "turns": [
+        {
+          "turn": 1,
+          "text": "周末我第一次去市集摆摊，自己画的明信片几乎没人翻。收摊时特丧，先别给建议。"
+        },
+        {
+          "turn": 2,
+          "text": "其实最让我难受的是，有人问起那张小巷，我居然说是随手画的。光窗户我就改了七遍。"
+        },
+        {
+          "turn": 3,
+          "text": "刚刚有人发消息来，说小巷那张像她小时候住的地方，想买两张！"
+        }
+      ]
+    }
+  ]
+}

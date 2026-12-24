@@ -376,8 +376,11 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         elif decision and decision.get("card", {}).get("one_sentence"):
             length_text = "正文一句即可，不凑字数。"
         card = (decision or {}).get("card", {})
+        effective_intent = (decision or {}).get("effective_intent", intent)
         span.detail = {
             "persona": persona_id, "name": (personas.get(persona_id) or {}).get("name", persona_id),
+            "initial_intent": intent, "effective_intent": effective_intent,
+            "response_focus": card.get("response_focus"), "fact_limits": card.get("fact_limits", []),
             "engine": card.get("engine"), "card_version": card.get("version"),
             "stage": card.get("stage"), "move": card.get("move"),
             "stage_reason": card.get("stage_reason"), "stage_changed": card.get("stage_changed"),
@@ -434,7 +437,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 if (personality and settings.PERSONA_DEMO_ENABLED
                         and settings.persona_enabled(persona_id, settings.PERSONA_DEMO_PERSONAS)):
                     card = decision["card"]
-                    if (card["masked"] or card["focus_shift"] or card["one_sentence"] or card.get("stage") == "user_distance"
+                    if (card.get("fact_limits") or card["masked"] or card["focus_shift"] or card["one_sentence"] or card.get("stage") == "user_distance"
                             or card["move"] in ("space", "quiet")
                             or card["subject"] in ("mixed", "quoted", "fictional", "other")):
                         demonstration_rows = []
@@ -525,7 +528,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         else:
             reply_options = dict(
                 history=history, profile_text=profile_text,
-                intent=decision.get("effective_intent", intent) if decision else intent,
+                intent=effective_intent,
                 persona_id=persona_id, recent_replies=trajectory["recent_replies"],
                 strategy_text=strategy_text, length_text=length_text,
                 model=model, include_messages=True, knowledge_text=knowledge_prompt,

@@ -9,6 +9,9 @@ from __future__ import annotations
 import re
 from copy import deepcopy
 
+from ..config import settings
+from .response_focus import tentative_only
+
 PILOT_PERSONAS = frozenset({"yui", "nuan"})
 
 _DEFAULT_STATE = {
@@ -251,6 +254,14 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "chat", "memory_context"
     elif ironic:
         behavior, reason = "listen", "possible_irony"
+    elif (frame and settings.RESPONSE_FOCUS_ENABLED and intent != "求助" and dialogue_act not in ("repair", "close", "help")
+          and re.search(r"我(?:就|只|就是|只是|不过是)?想(?:让|使|要|着).{0,16}(?:开心|高兴|快乐|满意|幸福)", own_text)
+          and not _NEW_RESULT_RE.search(own_text)):
+        behavior, reason = "listen", "expressed_wish"
+    elif (frame and settings.RESPONSE_FOCUS_ENABLED and intent != "求助" and dialogue_act not in ("repair", "close", "help")
+          and re.search(r"(?:^|[，。！! ])(?:有个|有个小|一个)?好消息[！!，,：:]", own_text)
+          and not re.search(r"但|不过|没能|不敢|[?？]|失望|难过|难受", own_text)):
+        behavior, reason = "celebrate", "positive_share"
     elif (frame and not re.search(r"没(?!想到)|未能|不曾|如果|要是|希望|万一|[?？]|吗|难过|失望|但是|并不", own_text)
           and (re.search(r"(?:考试|查成绩|考核|面试|答辩|审核|考评).{0,14}(?:通过了|过啦|合格了)", own_text)
                or (state["last_behavior"] == "celebrate"
@@ -282,6 +293,9 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     else:
         behavior, reason = "chat", "uncertain_keep_topic"
 
+    if (frame and settings.RESPONSE_FOCUS_ENABLED and behavior == "celebrate"
+            and tentative_only(own_text)):
+        behavior, reason = "listen", "tentative_outcome"
     allow_advice = behavior == "help"
     allow_question = False
     if behavior in ("help", "chat") and state["question_preference"] != "declined":
@@ -319,7 +333,11 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         "reply_source": None,
         "motion": motion,
         "persona_behavior": persona_behavior,
-        "effective_intent": "求助" if behavior == "help" else intent,
+        # Keep the raw classifier in the trace, but never send a contradictory
+        # request for help to generation after a refusal has won arbitration.
+        "effective_intent": {"help": "求助", "listen": "倾诉", "celebrate": "分享",
+                             "repair": "纠正", "close": "结束", "switch_topic": "换题",
+                             "chat": "闲聊"}.get(behavior, intent),
         "preference_positions": {"advice": advice_pos, "question": question_pos},
         "length": "short" if behavior in ("listen", "repair", "close", "switch_topic", "celebrate") else "normal",
     }
@@ -336,13 +354,15 @@ def behavior_prompt(decision: dict) -> str:
     elif behavior == "help":
         lines.append("优先直接完成用户本轮的具体请求，不强推无关工具。")
     elif behavior == "repair":
-        lines.append("先承认并采用用户纠正后的主体或事实，不再沿用被纠正的信息，不追问。")
+        lines.append("采用用户纠正后的主体或事实，不沿用旧说法。分清用户自己改口和你先前说错，不追问。")
     elif behavior == "switch_topic":
         lines.append("进入用户指定的新话题，不继续旧话题，不沿用旧话题的禁止事项。")
     elif behavior == "close":
         lines.append("简短温和收尾，不追加问题、建议或挽留。")
     elif behavior == "celebrate":
-        if decision.get("persona_behavior") == "playful_celebrate":
+        if (decision.get("card") or {}).get("response_focus"):
+            lines.append("只为用户明确分享的好消息高兴，不强行总结过程。")
+        elif decision.get("persona_behavior") == "playful_celebrate":
             lines.append("先庆祝，再用一句轻快俏皮的话回扣用户说出的具体进展，不追问。")
         else:
             lines.append("用角色自己的语气庆祝具体结果，不虚构背后的努力，不追问。")
@@ -350,5 +370,6 @@ def behavior_prompt(decision: dict) -> str:
         lines.append("本轮不要提出任何问题，包括反问和『愿意说说吗』式邀请。")
     if not decision.get("allow_advice", False) and behavior != "crisis":
         lines.append("本轮不要提供方法、步骤、练习或行动建议。")
-    lines.append("不要机械重复最近回复里的口头禅、动作、道具或比喻；优先回应当前这句的新细节。")
+    if behavior in ("listen", "celebrate"):
+        lines.append("直接接话，不必先摘抄原句、复读数字或概括经过。分清相似与相同、意向与结果，保留原话的确定程度。")
     return "\n".join(lines)

@@ -217,6 +217,7 @@ def test_guard_distinguishes_negation_and_rhetorical_questions():
 
     listen, _ = decide(text="别给建议，也别问了", persona_id="yui", intent="求助",
                        risks=[], emotion_type="悲伤", trajectory={"level": 1})
+    assert listen["effective_intent"] == "倾诉"
     assert _policy_violation("今天不急着想办法，我先听你说。", listen) == ""
     assert _policy_violation("你可以试试深呼吸，好吗？", listen) != ""
     assert _policy_violation("你现在是不是很难受？", listen) != ""

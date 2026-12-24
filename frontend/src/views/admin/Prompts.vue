@@ -113,8 +113,11 @@
               <h3>对话推演</h3>
               <p>每行一条用户消息，最多 6 轮。使用当前草稿的倾听偏好和本地规则，不调用大模型，不读取或写入用户记忆。</p>
               <textarea v-model="sample" rows="5" aria-label="推演消息"></textarea>
-              <button type="button" class="a-btn run" :disabled="simulating || checking || !!personaError" @click="simulate">
+              <button type="button" class="a-btn run" :disabled="simulating || checking || !!personaError" @click="simulate()">
                 {{ simulating ? '推演中…' : '推演对话' }}
+              </button>
+              <button type="button" class="a-btn compare-focus" :disabled="simulating || checking || !!personaError" @click="simulate(true)">
+                对比六个角色
               </button>
               <p v-if="simulationError" role="alert">{{ simulationError }}</p>
               <template v-if="simulation">
@@ -153,6 +156,15 @@
                 <span>{{ row.advice ? '允许建议' : '不给建议' }}</span>
                 <span>{{ row.question ? '允许提问' : '不追问' }}</span>
               </div>
+              <ResponseFocus :plan="row" />
+              <section v-if="row.comparison?.length" class="focus-list">
+                <b>同一句话，各自关注什么</b>
+                <div v-for="person in row.comparison" :key="person.id">
+                  <strong>{{ person.name }}</strong>
+                  <span>{{ person.focus || moves[person.move] || otherMoves[person.move] || '沿用共同策略' }}</span>
+                </div>
+                <small>仅比较本地规则。当前角色用草稿，其他角色用已保存的设置。</small>
+              </section>
               <details v-if="row.context"><summary>本轮表达指令</summary><p>{{ row.context }}</p></details>
             </div>
           </aside>
@@ -243,6 +255,7 @@
 </template>
 
 <script setup>
+import ResponseFocus from '../../components/ResponseFocus.vue'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { api } from '../../api'
@@ -406,7 +419,7 @@ watch([sample, personaMd, section], ([value], [last]) => {
   simulating.value = false
   if (value === last && section.value === 'engine' && !dirty.value) simulate()
 })
-async function simulate() {
+async function simulate(compareFocus = false) {
   const id = ++simulationId
   const messages = sample.value.split('\n').map(s=>s.trim()).filter(Boolean)
   simulationError.value = ''
@@ -414,7 +427,7 @@ async function simulate() {
   simulating.value = true
   try {
     const { data } = await api.post('/admin/prompts/persona/'+current.value.readonly.id+'/simulate',
-      { messages, markdown:personaMd.value })
+      { messages, markdown:personaMd.value, compare_focus:compareFocus })
     if (id === simulationId) simulation.value = data
   } catch(e) {
     if (id === simulationId) simulationError.value = formatErr(e, '推演失败')
@@ -489,6 +502,11 @@ function timeText(iso) {
 .form label,summary { display:block;font-size:13px;font-weight:600;color:#363348;margin-bottom:14px }
 summary { cursor:pointer; display:list-item }
 .run { margin:12px 0 }
+.compare-focus { margin-left: 8px }
+.focus-list { margin:14px 0; border:1px solid #d9e6df; border-radius:10px; padding:12px; background:white; font-size:13px; line-height:1.6 }
+.focus-list > div { display:grid; grid-template-columns:4em 1fr; gap:8px; padding:8px 0; border-bottom:1px solid #edf2ef }
+.focus-list strong { color:#28644f }
+.focus-list small { display:block; margin-top:8px; color:#60736a }
 .replay { padding-top:18px }
 .result { padding:6px 0; border-top:1px solid #dfe7e4 }
 .result p { white-space:pre-line }

@@ -1,0 +1,18 @@
+请在 C:\Users\hmx\Desktop\emotion-healing-assistant 当前工作区独立执行第六轮任务。直接制作并验证文件，最后用中文简报。先执行 git status --short，保留现有未提交改动。读 AI_HANDOFF.md 中的 B 工作流、docs/teleagent-round5/README.md。本文件是本次任务的范围说明。
+
+三会话并行，不等其他会话，不读写其他组的交付目录。只写下文指定目录，含脚本、测试、缓存和结果。已有同组产物先检查再续做。不改生产源码、正式卡、历史评审材料、公共日志，不提交或重置 Git，不动 Docker、数据库或运行中的应用。不要读取 .env、密钥、真实聊天记录、下载目录或 pilot/private。只用虚构内容和本地离线脚本。除当前 TeleAgent 会话自身外，不发起模型请求、付费采样或联网调用，不安装软件。可用 backend\.venv\Scripts\python.exe -X utf8 -B，文件统一 UTF-8。报告写明实际执行命令、验证结果、未解决项和给 Codex 的接入建议。
+
+第五轮一位评审完成同一场景六组比较，新版两胜两负两平，两版各认对两个角色。样本很小。两版 18 对同角色同轮次选择了相同动作，12 条第二轮回复中 11 条重复同一对细节。动作相同可以合理，目标是同一行为下有不同的关注点，同时尊重原话。禁止按角色强制轮换动作、给每人发固定口头禅，禁止把创作、自测或规则评分称作真人结果。Codex 负责事实理解、运行时决策、提示词组装、轨迹、正式接入和验收。
+
+六角色为 nuan 小窝、yui 柚子、mama 妈妈、sister 姐姐、hinata 雏田、zhongli 钟离。
+
+任务 A　角色怎样选择回应重点
+唯一写入目录为 docs/teleagent-round6/A/。以此刻磁盘上的 backend/prompts/personas.md、backend/prompts/personas_v3_drafts/ 六张对应 JSON 为准。读 backend/app/services/dialogue_engine.py 的 choose_move、enrich 以及 role_card.py 的 direction。不要从旧候选卡生成整卡副本。
+
+请设计一份给运行时代码选择的短规则表。现有策略已经决定倾听、庆祝、修正、安静等行为。你只管角色在允许范围内注意到什么、会表达怎样的态度、会略过什么。所有角色必须允许普通闲聊和沉默。不要根据身份编造吃睡、委屈、努力、共同经历或用户动机。
+
+交付内容
+1. profiles.json。顶层 schema_version 为 "r6.1"，profiles 为以六个 persona_id 作键的对象。每人有 default_lens、avoid、rules 三个字段。前两项是简短中文字符串，rules 是数组，每人恰好覆盖 everyday（日常分享）、setback（受挫）、self_minimization（明确轻描淡写自己的投入）、good_news（好消息）、correction（纠正）五种情况各一条。每条包含 situation、evidence_needed、focus、stance、omit、if_absent 六个字符串，各不超过 55 字。用能从原话核实的条件，禁止插入示例台词、正则、系统指令或权限控制。if_absent 说明缺少证据时怎样自然收敛。规则只供 Codex 按条件选一条，不整卡注入。纠正后的事实始终优先。
+2. contrasts.md。重点拆解小窝与雏田、柚子与小窝、妈妈与姐姐、钟离与姐姐。每对给出一条共用的新输入、两种不同回应重点、一个会让角色改变判断的新增事实，以及何时两人应该作相同回应。删掉称呼、标点、专属道具以后，差异还能讲清楚。不得用第五轮市集明信片题给角色写特例。
+3. probe.jsonl。取第五轮 dev-cases.json 的 small_joy、mixed、repair、good_news、space、distance 六个场景，各按六角色给出一条第二轮的期望决策，共 36 行。字段 persona_id、case_id、evidence（用户原话连续片段）、situation（无合适规则写 null）、focus、must_avoid、reason。安静或明确结束时允许留空 focus。说明哪些预期只是编辑判断。
+4. verify.py 和 REPORT.md。脚本须离线核对全量键、字数、组合唯一性、证据来自该场景用户原文、缺省行为和越权风险，列出跨角色雷同项人工复核。给出同一事实如何由不同角色选择的三组对照，以及 1 条规则所需的实际字符数。不要根据自动相似度声称可辨识性已提高。

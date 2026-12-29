@@ -103,8 +103,9 @@ def plan(pid, text, previous, decision, state, *, profile=None, frame=None, rhyt
     if _RECALL.search(message) and not (frame and frame.silence_requested):
         pass  # keep event evidence and the original missing-memory response
     elif behavior == "listen":
-        quiet = _QUIET.search(message) and not re.search("不想静|不想安静|别让我静", message)
-        if frame and frame.subject.kind.value == "other" and not frame.silence_requested:
+        quiet = _QUIET.search(message) and not re.search(
+            r"不想静|不想安静|别让我静|(?:不是|并非|并不|没有)(?:真的|要|再)?(?:想|需要|让我)", message)
+        if frame and frame.subject.kind.value in ("other", "mixed") and not frame.silence_requested:
             quiet = False
         if quiet or (frame and frame.silence_requested):
             bank = move = "quiet"
@@ -140,10 +141,20 @@ def plan(pid, text, previous, decision, state, *, profile=None, frame=None, rhyt
 def select_demo(rows, card, previous, state):
     """At most one relevant example. Do not inject the same story on consecutive turns."""
     last = (previous or {}).get("last_demo")
-    selected = [] if card["move"] == "quiet" else [
+    selected = [] if (card["move"] == "quiet" or card.get("delivery") in
+                      ("observation", "weighing", "draft", "self_correction", "restrained")) else [
         row for row in rows if row["id"] != last][:1]
     state["last_demo"] = selected[0]["id"] if selected else None
     return selected
+
+
+def cooldown(card, recent):
+    data = _load(card["id"])
+    if not data:
+        return ""
+    seen = "\n".join(recent[-data["cooldown_turns"]:])
+    used = [s for s in data["signature_phrases"] if s in seen]
+    return " 本轮略去已出现的口头禅：" + "、".join(used) if used else ""
 
 
 def direction(card, recent):
@@ -151,15 +162,10 @@ def direction(card, recent):
         return "跟着对方最新的说法接话，略过改口本身。"
     if card.get("one_sentence"):
         return "只输出一句可直接发送的正文，不加引导或解释。除非对方明确要求，保持中性陈述，避免自责和表态。"
-    data = _load(card["id"])
-    if not data:
-        return _MOVES[card["move"]]
-    seen = "\n".join(recent[-data["cooldown_turns"]:])
-    used = [s for s in data["signature_phrases"] if s in seen]
     direction_text = _MOVES[card["move"]]
     if card.get("response_focus"):
         direction_text = "按这个角度直接接话，不复述分析过程或规则。"
-    return direction_text + (" 本轮略去已出现的口头禅：" + "、".join(used) if used else "")
+    return direction_text + cooldown(card, recent)
 
 
 def fallback(card, recent, violates):

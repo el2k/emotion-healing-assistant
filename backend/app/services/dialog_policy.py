@@ -11,8 +11,10 @@ from copy import deepcopy
 
 from ..config import settings
 from .response_focus import tentative_only
+from . import turn_plan
 from .semantic_understanding.rules import (
-    correction_match, mask_quotes, mask_reported_wills, reports_help, user_corrects_self,
+    DECLINED_TASK, asks_definition, correction_match, mask_quotes, mask_reported_wills,
+    reports_help, reports_opinion, user_corrects_self,
 )
 
 PILOT_PERSONAS = frozenset({"yui", "nuan"})
@@ -28,7 +30,7 @@ _DEFAULT_STATE = {
 
 _CLOSE_RE = re.compile(r"先聊到这|不想聊了|结束聊天|下次再聊|今天先这样|不用回答了|晚安")
 _SWITCH_RE = re.compile(r"换个话题|换话题|聊点别的|不说这个了|换个别的聊")
-_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|你(?:误会|理解错|听错)|我.{0,6}(?:反讽|说反话)")
+_REPAIR_RE = re.compile(r"刚刚?说错|刚才说错|我说错了|更正一下|纠正一下|你(?:误会|理解错|听错|搞错|弄错)|我.{0,6}(?:反讽|说反话)")
 _QUOTE_RE = re.compile(r"[“「『‘\"](.*?)[”」』’\"]")
 _DOUBLE_NEG_ADVICE_RE = re.compile(r"并不是不想听建议|不是不需要建议|并非不想听建议")
 _FRUSTRATION_RE = re.compile(r"倒霉|被说|被骂|被批|被怼|搞砸|失败|难过|委屈|烦|累|惨|吐槽|不顺")
@@ -45,7 +47,7 @@ _ADVICE_ALLOW = (
     r"想想办法", r"有没有办法", r"怎么才能", r"教我",
 )
 _ADVICE_DECLINE = (
-    r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|告诉我|劝我|替我|帮我)[^，。！？,!?]{0,10}",
+    DECLINED_TASK,
     r"不想听.{0,5}(?:方案|办法)", r"陪我吐槽", r"不代表[^，。！？,!?]{0,12}建议",
     r"不需要.{0,5}建议", r"不用.{0,7}建议", r"别给.{0,3}建议", r"别提.{0,3}建议",
     r"不要.{0,5}建议", r"不想听建议", r"不想.{0,3}建议", r"别.{0,3}支招",
@@ -255,8 +257,15 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "chat", "memory_context"
     elif ironic:
         behavior, reason = "listen", "possible_irony"
+    elif reports_opinion(unquoted):
+        behavior, reason = "listen", "reported_opinion"
+    elif asks_definition(unquoted) and state["advice_preference"] != "declined":
+        behavior, reason = "help", "definition_request"
     elif frame and frame.focus_shift and "不是" in own_text:
         behavior, reason = "listen", "focus_shift"
+    elif (frame and turn_plan.enabled(persona_id) and dialogue_act not in ("repair", "close")
+          and turn_plan.weighing(unquoted, frame)):
+        behavior, reason = "listen", "weighing"
     elif reports_help(unquoted) and (dialogue_act == "help" or intent == "求助"):
         behavior, reason = "listen", "reported_assistance"
     elif (frame and settings.RESPONSE_FOCUS_ENABLED and intent != "求助" and dialogue_act not in ("repair", "close", "help")
@@ -301,16 +310,19 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     if (frame and settings.RESPONSE_FOCUS_ENABLED and behavior == "celebrate"
             and tentative_only(own_text)):
         behavior, reason = "listen", "tentative_outcome"
+    recipient_draft = bool(frame and behavior == "help" and turn_plan.enabled(persona_id)
+                           and turn_plan.recipient_draft(own_text))
+    direct = recipient_draft or _is_direct_composition(own_text)
     allow_advice = behavior == "help"
     allow_question = False
     if behavior in ("help", "chat") and state["question_preference"] != "declined":
         if _recent_question_streak(recent_replies) < 2:
             # 具体创作/措辞请求直接完成；信息不足或闲聊才留一个轻问题。
-            allow_question = behavior == "chat" or not _is_direct_composition(own_text)
+            allow_question = behavior == "chat" or not direct
     if behavior in ("listen", "repair", "close", "switch_topic", "celebrate"):
         allow_question = False
 
-    kb = behavior == "help" and allow_advice and not _is_direct_composition(own_text)
+    kb = behavior == "help" and allow_advice and not direct
     if persona_id == "yui" and behavior == "celebrate":
         persona_behavior, motion = "playful_celebrate", "clap"
     elif persona_id == "nuan" and behavior == "celebrate":
@@ -331,6 +343,7 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         "version": 1,
         "behavior": behavior,
         "allow_advice": allow_advice,
+        "recipient_draft": recipient_draft,
         "allow_question": allow_question,
         "kb": kb,
         "action_kind": None,
@@ -354,7 +367,9 @@ def behavior_prompt(decision: dict) -> str:
     """把决定翻译成不冲突的生成约束；篇幅由 length_hint 单独控制。"""
     behavior = decision.get("behavior")
     lines = [f"【本轮行为】{behavior}（{decision.get('persona_behavior', '')}）。"]
-    if behavior == "listen":
+    if decision.get("reason") == "definition_request":
+        lines.append("直接解释用户问的概念，限于定义，不额外给行动建议。")
+    elif behavior == "listen":
         lines.append("只用对方亲口讲出的细节，不补写地点、动作、目击过程或心声。默默遵守边界，省去“我在听、不给建议”等表态。")
     elif behavior == "help":
         lines.append("优先直接完成用户本轮的具体请求，不强推无关工具。")
@@ -371,7 +386,9 @@ def behavior_prompt(decision: dict) -> str:
             lines.append("先庆祝，再用一句轻快俏皮的话回扣用户说出的具体进展，不追问。")
         else:
             lines.append("用角色自己的语气庆祝具体结果，不虚构背后的努力，不追问。")
-    if not decision.get("allow_question", False):
+    if decision.get("recipient_draft"):
+        lines.append("只交付可直接发送的正文，不追问用户。若需收件人确认，优先用请求句。")
+    elif not decision.get("allow_question", False):
         lines.append("本轮不要提出任何问题，包括反问和『愿意说说吗』式邀请。")
     if not decision.get("allow_advice", False) and behavior != "crisis":
         lines.append("本轮不要提供方法、步骤、练习或行动建议。")

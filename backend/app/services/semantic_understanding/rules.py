@@ -107,6 +107,24 @@ _REPORTED_WILL = re.compile(
     r"(?:他|她)?(?:现在|也|暂时|根本|先)?"
     r"(?:不?想听|不?需要|不想说话|想静|想安静|别问|别再问|别说话|别给|不要问|不要给|怎么办|该怎么办|可以问)")
 _USER_RESUMES = re.compile(r"(?:可是|但是|不过|可|但|而)?我(?:现在|却|倒|还|也)?(?:想|不想|需要|希望|要|该|能|可以)")
+_REPORTED_OPINION = re.compile(
+    r"(?:他|她|爸|妈|哥|姐|家里人|" + "|".join(_OTHER_NOUNS) + r")"
+    r"(?:(?:跟我|对我)?说|觉得|认为|劝|建议|要求|非要|坚持|希望)[：: ]*我(?:应?该|得|必须|最好)")
+
+
+def reports_opinion(text):
+    """A third party's recommendation, with no follow-up question from the user."""
+    m = _REPORTED_OPINION.search(text)
+    if not m:
+        return False
+    return not re.search(r"[?？]|吗[。！! ]*$|你(?:觉得|说|看|认为)|怎么办|怎么做|帮我|我该不该|我想问", text[m.end():])
+
+
+def asks_definition(text):
+    # Match the question outside a quoted term, never a quoted question.
+    if not re.search(r"(?:是什么意思|指的是什么|怎么定义|的定义是什么)(?:呢|啊|呀)?[？?。！! ]*$", text):
+        return False
+    return not re.search(r"他|她|别人|同事问|朋友问|问我|我问|跟我说|让我|你说|你这|凭什么|到底|不知道", text)
 
 # A reported action can contain exactly the same verb as an imperative.
 # Mask the request cue only, keeping the original clause for event extraction.
@@ -131,6 +149,9 @@ def reports_help(masked):
 
 
 def mask_reported_wills(masked: str) -> str:
+    # Keep a negated request for quiet out of both legacy preference scans.
+    masked = re.sub(r"(?:不是|并非|并不|没有)(?:真的|要|再)?(?:想|需要)(?:自己|一个人)?(?:静一静|静静|安静)",
+                    lambda m: "，" * len(m[0]), masked)
     parts = list(masked)
     for start, _, clause in clause_spans(masked):
         for left, right in _reported_help_spans(clause):
@@ -144,7 +165,14 @@ def mask_reported_wills(masked: str) -> str:
     return "".join(parts)
 
 
+# Keep nested question words inside a declined task in the same span in
+# both the semantic and the legacy preference scans. Stop at a new request.
+DECLINED_TASK = (
+    r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|告诉我|劝我|替我|帮我)"
+    r"(?:(?!但|不过|可是|改成|还是请|请你|你帮我)[^，。！？,!?；;\n])*"
+)
 _ADVICE_DECLINE = (
+    DECLINED_TASK,
     r"(?:别|不用|不要|不需要|先别)(?:再|你|给我|跟我|替我)?[^，。！？,!?]{0,4}(?:建议|支招|办法|方案|主意)",
     r"(?:别|不用|不要|不需要)(?:再|你)?(?:教我|劝我|帮我(?:写|拟|改|选|分析|想|找)|告诉我怎么)",
     r"不想听[^，。！？,!?]{0,6}(?:建议|办法|方案|道理)",
@@ -186,15 +214,18 @@ _CLOSE = re.compile(r"先聊到这|不想聊了|结束聊天|下次再聊|今天
 _CORRECTION_RE = re.compile(
     r"不是([^，,。；;]{1,24})[，,]\s*是([^。！!，,；;]{1,30})")
 _REPAIR_RE = re.compile(
-    r"(?:我|刚刚?|刚才)?说错了|更正一下|纠正一下|你(?:误会|理解错|听错|搞错)了|"
+    r"(?:我|刚刚?|刚才)?说错了|更正一下|纠正一下|你(?:误会|理解错|听错|搞错|弄错)了|"
     r"我(?:说的)?(?:反讽|说反话)|你理解错了")
 
 
 def user_corrects_self(text):
     """Only explicit first-person retractions in unquoted clauses."""
-    return bool(re.search(r"(?:^|[，。！？,!?；;\s])(?:是|其实)?我(?:刚才|刚刚|刚|之前)?"
-                          r"(?:说|写|记|打)错了(?=$|[，。！,!；;：:\s])", text)
-                and not re.search(r"你(?:理解|说|记|听|搞)错|你误会", text))
+    if re.search(r"你(?:理解|说|记|听|搞|弄)错|你误会", text):
+        return False
+    own = r"(?:^|[，。！？,!?；;\s])(?:是|其实)?我(?:刚才|刚刚|刚|之前)?"
+    return bool(re.search(own + r"(?:(?:说|写|记|打)错|(?:记|说)岔|记反|记混)了(?=$|[，。！,!；;：:\s])", text)
+                or (re.search(r"(?:^|[，。！？,!?；;\s])(?:刚才|刚刚|刚|之前)?(?:说|写|记|打)错了", text)
+                    and re.search(own + r"(?:记|搞|弄)混了", text)))
 
 
 def _collect_spans(text: str, patterns) -> list[tuple[int, int, str]]:
@@ -243,7 +274,8 @@ def extract_wills(masked: str) -> dict:
     spans = clause_spans(masked)
     for start, end, snippet in _collect_spans(masked, _SILENCE):
         prefix = masked[max(0, start - 8):start]
-        if _SILENCE_DOUBLE_NEG.search(prefix + snippet):
+        if (_SILENCE_DOUBLE_NEG.search(prefix + snippet)
+                or re.search(r"(?:不是|并非|并不|没有|不想|不需要)(?:真的|要|再)?$", prefix)):
             continue
         clause = next((c for s, e, c in spans if s <= start < e), "")
         kind, _, _ = clause_subject(clause)
@@ -369,7 +401,9 @@ def detect_rhetoric(masked: str, history: list[dict] | None,
     uncertainties: list[dict] = []
 
     positive_tone = any(w in masked for w in _POSITIVE_TONE)
-    negative_event = any(w in masked for w in _NEGATIVE_EVENT_MARKERS)
+    negative_event = any(w in masked for w in _NEGATIVE_EVENT_MARKERS) or bool(re.search(
+        r"(?<![没未])被[^，。！？；,!?]{1,6}(?:骂|训斥|批评|怼|指责|吼|欺负)"
+        r"|(?:项目|计划|合作|约定|面试|订单|生意|机会|申请)(?:又|也|还是|彻底)?(?:黄了|吹了|泡汤|没戏)", masked))
     if positive_tone and negative_event:
         flags.append("sarcasm")
         inferred.append({"emotion": "委屈", "confidence": 0.6,
@@ -606,6 +640,10 @@ def analyze_local(text: str, history: list[dict] | None = None,
         intent, reason = "listen", "focus_shift"
     elif reports_help(masked):
         intent, reason = "listen", "reported_assistance"
+    elif reports_opinion(masked):
+        intent, reason = "listen", "reported_opinion"
+    elif asks_definition(masked):
+        intent, reason = "seek_info", "definition_request"
     elif _VALIDATION_RE.search(masked):
         intent, reason = "seek_validation", "validation_seeking"
     elif _REFUSE_RE.search(masked):

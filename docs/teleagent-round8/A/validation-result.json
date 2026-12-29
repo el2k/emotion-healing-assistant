@@ -1,0 +1,89 @@
+{
+  "disclaimer": "创作示例与规则回放/静态检查，非真实模型输出、非真人评测。",
+  "prod_voice_max": 60,
+  "voices": {
+    "nuan": {
+      "hanzi": 31,
+      "total": 35
+    },
+    "yui": {
+      "hanzi": 36,
+      "total": 40
+    },
+    "mama": {
+      "hanzi": 35,
+      "total": 39
+    },
+    "sister": {
+      "hanzi": 32,
+      "total": 37
+    },
+    "hinata": {
+      "hanzi": 35,
+      "total": 40
+    },
+    "zhongli": {
+      "hanzi": 33,
+      "total": 37
+    }
+  },
+  "examples": {
+    "groups": [
+      {
+        "scene": "亲身观察",
+        "user_text": "下班路过天桥，看见一个修鞋匠收摊前把别人没取走的一双鞋擦干净，摆回架子上。",
+        "personas": [
+          "hinata",
+          "mama",
+          "nuan",
+          "sister",
+          "yui",
+          "zhongli"
+        ]
+      },
+      {
+        "scene": "第三人经历",
+        "user_text": "我表姐在县城开了十年裁缝铺，上个月整条街改造，铺面没保住，现在在家接零活。",
+        "personas": [
+          "hinata",
+          "mama",
+          "nuan",
+          "sister",
+          "yui",
+          "zhongli"
+        ]
+      },
+      {
+        "scene": "想做又担心",
+        "user_text": "我想报名学潜水，又有点怕自己一下水就慌，钱倒是攒够了。",
+        "personas": [
+          "hinata",
+          "mama",
+          "nuan",
+          "sister",
+          "yui",
+          "zhongli"
+        ]
+      },
+      {
+        "scene": "明确拒绝建议",
+        "user_text": "跟合租的人闹了点别扭，今晚不想听任何建议，就想把这事说完。",
+        "personas": [
+          "hinata",
+          "mama",
+          "nuan",
+          "sister",
+          "yui",
+          "zhongli"
+        ]
+      }
+    ],
+    "total": 24
+  },
+  "hard_errors": [],
+  "human_risks": [
+    "nuan/hinata 同属轻声短句、mama/sister 同属温暖直给，删名后辨识度需真人盲评复核，规则不能替代。",
+    "24 句为编辑创作，未喂任何模型生成；『可辨识』是设计意图与人工核对，不是实测辨识率。"
+  ],
+  "summary": "PASS"
+}

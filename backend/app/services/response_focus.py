@@ -5,6 +5,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from ..config import settings
+from . import role_attention
 from .semantic_understanding.rules import clause_spans, correction_match, mask_quotes, user_corrects_self
 
 _SCENES = {"everyday": "日常分享", "setback": "遇到困难", "self_minimization": "淡化投入", "wish": "表达心愿",
@@ -105,6 +107,13 @@ def _profiles():
         return {}
 
 
+def approach(pid, key):
+    """Only authored instructions may enter the trace, never user evidence."""
+    table = _profiles().get(pid, {}).get("approaches")
+    value = table.get(key) if isinstance(table, dict) else None
+    return value if isinstance(value, str) and 0 < len(value.strip()) <= 80 else ""
+
+
 def tentative_only(text):
     """A guess about an outcome, without a reported outcome or explicit celebration."""
     return (bool(_UNCERTAIN.search(text)) and not _CONFIRMED.search(text)
@@ -113,6 +122,11 @@ def tentative_only(text):
 
 def comparison_roles():
     return tuple(_profiles())
+
+
+def voice(pid):
+    value = _profiles().get(pid, {}).get("voice")
+    return value if isinstance(value, str) and 0 < len(value) <= 60 else ""
 
 
 def plan(action, behavior, frame, message, history, *, everyday, reason):
@@ -132,7 +146,8 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
             and (frame.focus_shift or _CHOICE.search(text) or _PAIRED_CHOICE.search(text))
             and _latest_choice(message, history)):
         limits.append("choice")
-    if action["subject"] == "other" and behavior == "listen":
+    observation = action.get("delivery") == "observation"
+    if action["subject"] == "other" and (behavior == "listen" or observation):
         limits.append("other")
     for key, cue in (("similar", _SIMILAR), ("pending", _PENDING), ("uncertain", _UNCERTAIN)):
         # A later confirmation may resolve a tentative statement. When the
@@ -149,14 +164,18 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
         # The usual repair lens and reply bank assume the assistant made a mistake.
         action["bank"] = None
         return lines
+    if (action.get("delivery") in ("weighing", "restrained")
+            or (action.get("delivery") == "task" and behavior in ("chat", "listen"))):
+        return lines
     profile = _profiles().get(action["id"])
     if (not profile or action["masked"] or action["stage"] == "user_distance"
-            or action["subject"] in ("other", "quoted", "fictional")
+            or action["subject"] in ("quoted", "fictional")
+            or (action["subject"] == "other" and not observation)
             or action["move"] == "space"):
         return lines
     if behavior == "chat":
         # Social greetings, recall and direct questions keep their answer path.
-        if (not everyday or reason in ("memory_context", "invited_question")
+        if (not (everyday or observation) or reason in ("memory_context", "invited_question")
                 or len(text.strip()) < 8 or re.search(r"[?？]|吗[。！! ]*$|你(?:的|平时|喜欢|觉得|会|能|想)", text)):
             return lines
         lines.append("只接对方讲过的见闻，不假装自己去过现场、认识当事人或知道旁人的想法。")
@@ -185,7 +204,7 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
         scene = "setback"
     elif "uncertain" in limits:
         return lines
-    elif everyday:
+    elif everyday or observation:
         scene = "everyday"
     elif frame.surface_emotion.type in ("悲伤", "委屈", "低落", "愤怒", "焦虑", "恐惧", "孤独"):
         scene = "setback"
@@ -200,7 +219,20 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
         matched = not required or signal(required)
         focus = rule["focus"] if matched else rule["fallback"]
         stance = rule["stance"] if matched else ""
-    action["response_focus"] = {"scene": _SCENES[scene], "focus": focus, "matched": matched}
+    selected = {"scene": _SCENES[scene], "focus": focus, "matched": matched}
+    # Only replace a missing scene-specific cue. Explicit directions, actual
+    # matches, and fact-sensitive narratives keep their established priority.
+    if (not matched and settings.ROLE_ATTENTION_ENABLED
+            and action.get("delivery") == "standard" and not frame.focus_shift
+            and not frame.event.hypothetical and not frame.event.quoted
+            and not frame.rhetorical_flags and not limits
+            and action["subject"] in ("self", "mixed", "unknown")
+            and not mask_quotes(message)[1]):
+        alternative = role_attention.choose(profile, text, scene)
+        if alternative:
+            selected.update(alternative, matched=True, primary_cue=required)
+            focus = selected["focus"]
+    action["response_focus"] = selected
     lines.append("这次只选一个角度：" + focus + ("。" + stance if stance else ""))
     return lines
 

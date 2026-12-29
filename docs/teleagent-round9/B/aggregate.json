@@ -1,0 +1,949 @@
+{
+  "meta": {
+    "tool": "B/analyze.py",
+    "inputs": {
+      "old": "r7.jsonl",
+      "new": "r8.jsonl"
+    },
+    "rows": {
+      "old": 72,
+      "new": 72
+    },
+    "note": "历史记录反映采样时版本，不代表当前修补版表现；本分析不评价角色好坏，不接入线上拦截。",
+    "normalization": "NFKC → 省略号还原（...→…，先于标点映射）→ 标点映射（,.!?;:~ 及引号统一）→ 去全部空白 → 。。→。",
+    "thresholds": {
+      "min_fragment_chars": 6,
+      "min_fragment_meaning": 4,
+      "min_edge_meaning": 3,
+      "short_reply_meaning": 12,
+      "heavy_echo_ratio": 0.5
+    },
+    "denominators": "每版 12 个同题轮组 × C(6,2)=15 → 180 对跨角色比较；跨轮复用 6 人 × 4 题 × C(3,2)=3 → 72 对。",
+    "fragment_dedup": "difflib 匹配块天然非重叠；同对同串去重后计 distinct；句首(0,0)块不计入内部片段。",
+    "categories": "user_echo=用户原话子串（共同事实/复述）；quoted=引号内；boilerplate=配置兜底整句或口头禅；internal_other=其余内部共享片段（同质化信号）。",
+    "catchphrases_loaded": true,
+    "limitations": [
+      "只能检测字面共享，无法识别同义改写（语义一致不等于表达同质化）。",
+      "短答对单列，避免把正常简短回应误判为雷同。",
+      "共情标记频率是风格提示，不是质量评分。",
+      "plan 对照仅描述共现，不能据此推断因果。"
+    ]
+  },
+  "validation": {
+    "passed": true,
+    "old_groups": 12,
+    "new_groups": 12,
+    "personas": [
+      "hinata",
+      "mama",
+      "nuan",
+      "sister",
+      "yui",
+      "zhongli"
+    ]
+  },
+  "versions": {
+    "old": {
+      "label": "old",
+      "overview": {
+        "rows": 72,
+        "replies_analyzed": 72,
+        "degraded_true": 2,
+        "degraded_false": 70,
+        "degraded_missing": 0,
+        "template_share": 0.0278,
+        "empty_reply": 0,
+        "reply_source_counts": {
+          "llm": 70,
+          "template_degraded": 2
+        },
+        "rejection_reasons": {
+          "advice_not_allowed": 2
+        },
+        "routes": {
+          "llm": 70,
+          "template_degraded": 2
+        },
+        "template_by_persona": {
+          "hinata": 1,
+          "yui": 1
+        },
+        "field_missing": {},
+        "heavy_echo_replies": 0,
+        "empathy_marker_replies": 17,
+        "empathy_marker_counts": {
+          "难受": 4,
+          "替你": 4,
+          "不急着": 1,
+          "不容易": 1,
+          "各归各": 1,
+          "也有分量": 1,
+          "不等于": 1,
+          "委屈": 2,
+          "是真的": 3,
+          "心疼": 1,
+          "两回事": 2
+        }
+      },
+      "cross_persona": {
+        "denominator": 180,
+        "pairs": 180,
+        "pairs_with_any_shared": 44,
+        "opening_sentence_equal": 4,
+        "opening_clause_equal": 15,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 43,
+        "internal_other_distinct": 47,
+        "user_echo_distinct": 1,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 0,
+        "opening_sentence_equal_rate": 0.0222,
+        "opening_clause_equal_rate": 0.0833,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.2389,
+        "pairs_with_any_shared_rate": 0.2444,
+        "short_pairs_rate": 0.0
+      },
+      "cross_persona_comparable": {
+        "denominator": 170,
+        "pairs": 170,
+        "pairs_with_any_shared": 44,
+        "opening_sentence_equal": 4,
+        "opening_clause_equal": 15,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 43,
+        "internal_other_distinct": 47,
+        "user_echo_distinct": 1,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 0,
+        "opening_sentence_equal_rate": 0.0235,
+        "opening_clause_equal_rate": 0.0882,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.2529,
+        "pairs_with_any_shared_rate": 0.2588,
+        "short_pairs_rate": 0.0,
+        "note": "双方均为模型直出的可比子集；缺失字段按不可比处理"
+      },
+      "focus_pairs": {
+        "nuan__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 1,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 3,
+          "internal_other_distinct": 4,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0833,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.25,
+          "pairs_with_any_shared_rate": 0.25,
+          "short_pairs_rate": 0.0
+        },
+        "nuan__hinata": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 2,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 3,
+          "user_echo_distinct": 1,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0833,
+          "opening_clause_equal_rate": 0.1667,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1667,
+          "pairs_with_any_shared_rate": 0.25,
+          "short_pairs_rate": 0.0
+        },
+        "mama__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 2,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 0,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 2,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1667,
+          "pairs_with_any_shared_rate": 0.1667,
+          "short_pairs_rate": 0.0
+        }
+      },
+      "focus_pairs_comparable": {
+        "nuan__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 1,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 3,
+          "internal_other_distinct": 4,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0833,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.25,
+          "pairs_with_any_shared_rate": 0.25,
+          "short_pairs_rate": 0.0
+        },
+        "nuan__hinata": {
+          "denominator": 11,
+          "pairs": 11,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 2,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 3,
+          "user_echo_distinct": 1,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0909,
+          "opening_clause_equal_rate": 0.1818,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1818,
+          "pairs_with_any_shared_rate": 0.2727,
+          "short_pairs_rate": 0.0
+        },
+        "mama__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 2,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 0,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 2,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1667,
+          "pairs_with_any_shared_rate": 0.1667,
+          "short_pairs_rate": 0.0
+        }
+      },
+      "cross_turn_reuse": {
+        "denominator": 72,
+        "full_reply_equal": 0,
+        "pairs": 72,
+        "pairs_with_any_shared": 0,
+        "opening_sentence_equal": 0,
+        "opening_clause_equal": 0,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 0,
+        "internal_other_distinct": 0,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 0,
+        "opening_sentence_equal_rate": 0.0,
+        "opening_clause_equal_rate": 0.0,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.0,
+        "pairs_with_any_shared_rate": 0.0,
+        "short_pairs_rate": 0.0
+      },
+      "cross_turn_reuse_comparable": {
+        "denominator": 68,
+        "pairs": 68,
+        "pairs_with_any_shared": 0,
+        "opening_sentence_equal": 0,
+        "opening_clause_equal": 0,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 0,
+        "internal_other_distinct": 0,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 0,
+        "opening_sentence_equal_rate": 0.0,
+        "opening_clause_equal_rate": 0.0,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.0,
+        "pairs_with_any_shared_rate": 0.0,
+        "short_pairs_rate": 0.0
+      },
+      "fixed_patterns": {
+        "openings_used_ge3_times": {
+          "hinata": 0,
+          "mama": 0,
+          "nuan": 0,
+          "sister": 0,
+          "yui": 0,
+          "zhongli": 0
+        },
+        "endings_used_ge3_times": {
+          "hinata": 0,
+          "mama": 0,
+          "nuan": 0,
+          "sister": 0,
+          "yui": 0,
+          "zhongli": 0
+        },
+        "catchphrase_hit_total": 0,
+        "config_boilerplate_hit_total": 0
+      },
+      "plan_alignment": {
+        "groups": 12,
+        "uniform_behavior_groups": 12,
+        "uniform_move_groups": 10,
+        "repetition_signal_pairs_by_move": {
+          "same": 42,
+          "diff": 5
+        },
+        "repetition_signal_pairs_by_focus_scene": {
+          "diff": 21,
+          "same": 26
+        },
+        "incomparable_plan_fields": [
+          "delivery",
+          "voice"
+        ],
+        "per_group": [
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": false,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "notice",
+              "reflect",
+              "side"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "connect"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "repair"
+            ],
+            "moves": [
+              "repair"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "help"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "help"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": false,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "notice",
+              "reflect",
+              "side"
+            ]
+          }
+        ]
+      }
+    },
+    "new": {
+      "label": "new",
+      "overview": {
+        "rows": 72,
+        "replies_analyzed": 72,
+        "degraded_true": 5,
+        "degraded_false": 67,
+        "degraded_missing": 0,
+        "template_share": 0.0694,
+        "empty_reply": 0,
+        "reply_source_counts": {
+          "llm": 67,
+          "template_degraded": 5
+        },
+        "rejection_reasons": {
+          "advice_not_allowed": 5
+        },
+        "routes": {
+          "llm": 67,
+          "template_degraded": 5
+        },
+        "template_by_persona": {
+          "yui": 2,
+          "hinata": 1,
+          "sister": 1,
+          "zhongli": 1
+        },
+        "field_missing": {},
+        "heavy_echo_replies": 1,
+        "empathy_marker_replies": 12,
+        "empathy_marker_counts": {
+          "难受": 2,
+          "替你": 4,
+          "是真的": 6,
+          "各归各": 1,
+          "听起来": 1,
+          "两回事": 1
+        }
+      },
+      "cross_persona": {
+        "denominator": 180,
+        "pairs": 180,
+        "pairs_with_any_shared": 28,
+        "opening_sentence_equal": 8,
+        "opening_clause_equal": 30,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 28,
+        "internal_other_distinct": 28,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 1,
+        "heavy_echo_replies": 5,
+        "opening_sentence_equal_rate": 0.0444,
+        "opening_clause_equal_rate": 0.1667,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.1556,
+        "pairs_with_any_shared_rate": 0.1556,
+        "short_pairs_rate": 0.0056
+      },
+      "cross_persona_comparable": {
+        "denominator": 159,
+        "pairs": 159,
+        "pairs_with_any_shared": 28,
+        "opening_sentence_equal": 8,
+        "opening_clause_equal": 30,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 28,
+        "internal_other_distinct": 28,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 5,
+        "opening_sentence_equal_rate": 0.0503,
+        "opening_clause_equal_rate": 0.1887,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.1761,
+        "pairs_with_any_shared_rate": 0.1761,
+        "short_pairs_rate": 0.0,
+        "note": "双方均为模型直出的可比子集；缺失字段按不可比处理"
+      },
+      "focus_pairs": {
+        "nuan__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 2,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 1,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 2,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0833,
+          "opening_clause_equal_rate": 0.0833,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1667,
+          "pairs_with_any_shared_rate": 0.1667,
+          "short_pairs_rate": 0.0
+        },
+        "nuan__hinata": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 1,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 4,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 1,
+          "internal_other_distinct": 1,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0833,
+          "opening_clause_equal_rate": 0.3333,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.0833,
+          "pairs_with_any_shared_rate": 0.0833,
+          "short_pairs_rate": 0.0
+        },
+        "mama__sister": {
+          "denominator": 12,
+          "pairs": 12,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 0,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 3,
+          "internal_other_distinct": 3,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.25,
+          "pairs_with_any_shared_rate": 0.25,
+          "short_pairs_rate": 0.0
+        }
+      },
+      "focus_pairs_comparable": {
+        "nuan__sister": {
+          "denominator": 11,
+          "pairs": 11,
+          "pairs_with_any_shared": 2,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 1,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 2,
+          "internal_other_distinct": 2,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0909,
+          "opening_clause_equal_rate": 0.0909,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.1818,
+          "pairs_with_any_shared_rate": 0.1818,
+          "short_pairs_rate": 0.0
+        },
+        "nuan__hinata": {
+          "denominator": 11,
+          "pairs": 11,
+          "pairs_with_any_shared": 1,
+          "opening_sentence_equal": 1,
+          "opening_clause_equal": 4,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 1,
+          "internal_other_distinct": 1,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0909,
+          "opening_clause_equal_rate": 0.3636,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.0909,
+          "pairs_with_any_shared_rate": 0.0909,
+          "short_pairs_rate": 0.0
+        },
+        "mama__sister": {
+          "denominator": 11,
+          "pairs": 11,
+          "pairs_with_any_shared": 3,
+          "opening_sentence_equal": 0,
+          "opening_clause_equal": 0,
+          "ending_sentence_equal": 0,
+          "ending_clause_equal": 0,
+          "pairs_with_internal_other": 3,
+          "internal_other_distinct": 3,
+          "user_echo_distinct": 0,
+          "quoted_distinct": 0,
+          "boilerplate_distinct": 0,
+          "short_pairs": 0,
+          "heavy_echo_replies": 0,
+          "opening_sentence_equal_rate": 0.0,
+          "opening_clause_equal_rate": 0.0,
+          "ending_sentence_equal_rate": 0.0,
+          "ending_clause_equal_rate": 0.0,
+          "pairs_with_internal_other_rate": 0.2727,
+          "pairs_with_any_shared_rate": 0.2727,
+          "short_pairs_rate": 0.0
+        }
+      },
+      "cross_turn_reuse": {
+        "denominator": 72,
+        "full_reply_equal": 0,
+        "pairs": 72,
+        "pairs_with_any_shared": 1,
+        "opening_sentence_equal": 0,
+        "opening_clause_equal": 0,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 1,
+        "internal_other_distinct": 1,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 2,
+        "opening_sentence_equal_rate": 0.0,
+        "opening_clause_equal_rate": 0.0,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.0139,
+        "pairs_with_any_shared_rate": 0.0139,
+        "short_pairs_rate": 0.0
+      },
+      "cross_turn_reuse_comparable": {
+        "denominator": 62,
+        "pairs": 62,
+        "pairs_with_any_shared": 1,
+        "opening_sentence_equal": 0,
+        "opening_clause_equal": 0,
+        "ending_sentence_equal": 0,
+        "ending_clause_equal": 0,
+        "pairs_with_internal_other": 1,
+        "internal_other_distinct": 1,
+        "user_echo_distinct": 0,
+        "quoted_distinct": 0,
+        "boilerplate_distinct": 0,
+        "short_pairs": 0,
+        "heavy_echo_replies": 1,
+        "opening_sentence_equal_rate": 0.0,
+        "opening_clause_equal_rate": 0.0,
+        "ending_sentence_equal_rate": 0.0,
+        "ending_clause_equal_rate": 0.0,
+        "pairs_with_internal_other_rate": 0.0161,
+        "pairs_with_any_shared_rate": 0.0161,
+        "short_pairs_rate": 0.0
+      },
+      "fixed_patterns": {
+        "openings_used_ge3_times": {
+          "hinata": 0,
+          "mama": 0,
+          "nuan": 0,
+          "sister": 0,
+          "yui": 0,
+          "zhongli": 0
+        },
+        "endings_used_ge3_times": {
+          "hinata": 0,
+          "mama": 0,
+          "nuan": 0,
+          "sister": 0,
+          "yui": 0,
+          "zhongli": 0
+        },
+        "catchphrase_hit_total": 0,
+        "config_boilerplate_hit_total": 0
+      },
+      "plan_alignment": {
+        "groups": 12,
+        "uniform_behavior_groups": 12,
+        "uniform_move_groups": 10,
+        "repetition_signal_pairs_by_move": {
+          "same": 32,
+          "diff": 4
+        },
+        "repetition_signal_pairs_by_focus_scene": {
+          "diff": 14,
+          "same": 22
+        },
+        "incomparable_plan_fields": [],
+        "per_group": [
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": false,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "notice",
+              "reflect",
+              "side"
+            ]
+          },
+          {
+            "turn": 1,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "connect"
+            ]
+          },
+          {
+            "turn": 2,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "repair"
+            ],
+            "moves": [
+              "repair"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "chat"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "help"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": true,
+            "behavior": [
+              "help"
+            ],
+            "moves": [
+              "answer"
+            ]
+          },
+          {
+            "turn": 3,
+            "uniform_behavior": true,
+            "uniform_move": false,
+            "behavior": [
+              "listen"
+            ],
+            "moves": [
+              "notice",
+              "reflect",
+              "side"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

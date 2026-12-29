@@ -1128,6 +1128,8 @@ def simulate_role(pid: str, data: PersonaSimulationIn):
                     row.setdefault("comparison", []).append({
                         "id": role, "name": person["name"], "move": other["move"],
                         "focus": (other["response_focus"] or {}).get("focus"),
+                        "delivery": other["delivery"], "voice": other["voice"],
+                        "approach": other["approach"],
                     })
         return result
     except KeyError:

@@ -1,5 +1,7 @@
 # 情绪感知聊天治愈助手
 
+**开发交接**　[角色对话第十轮计划、换机步骤与 TeleAgent 任务](docs/teleagent-round10/README.md)
+
 一个「感知情绪 → 温柔回应」的完整对话助手：前端聊天端 + 后端服务 + 管理平台。本地规则引擎保证开箱即用，接入大模型后情绪分析更准、回复更自然，故障时自动降级、永不中断。
 
 > **文档导航** [AI 协作接手](AI_HANDOFF.md) · [架构详解](ARCHITECTURE.md) · [安全与压测](SECURITY.md) · [角色卡第二版](docs/role-cards-v2.md) · [角色对话改造](docs/role-dialogue.md) · [3D 建模流程](docs/avatars/README.md) · [模型与验收记录](docs/roles-2026-12-22/README.md)

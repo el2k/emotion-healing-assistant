@@ -12,6 +12,25 @@ from .. import personas
 from . import llm_client, response_focus, role_card
 
 
+_WEIGHING_REPLIES = {
+    "nuan": "想归想，那点顾虑也一直在。",
+    "yui": "啊，刚有点心动，又有点打退堂鼓了。",
+    "mama": "是挺想的，心里又有点不踏实。",
+    "sister": "想是真的，犹豫也是真的。两码事。",
+    "hinata": "嗯……心里还有点犹豫。",
+    "zhongli": "心有所向，也有顾虑。两者并不相悖。",
+}
+
+_SHARE_REPLIES = {
+    "nuan": "嗯，这个细节我听到了。",
+    "yui": "哦，原来是这样啊。",
+    "mama": "嗯，听你这么一说就明白了。",
+    "sister": "行，我听明白了。",
+    "hinata": "嗯……原来是这样。",
+    "zhongli": "原来如此。",
+}
+
+
 def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
               policy: dict | None, user_message: str = "",
               memory_events: list[dict] | None = None) -> str:
@@ -19,6 +38,9 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
         card = policy.get("card") or {}
         if "self_correction" in card.get("fact_limits", ()):
             return "好，按你刚说的来。"
+        if card.get("delivery") == "weighing":
+            line = _WEIGHING_REPLIES.get(persona_id, "嗯，心里还有点犹豫。")
+            return "还在两头掂量呢。" if line in recent_replies[-1:] else line
         if (card.get("stage_reason") in ("distance_set", "distrust_set")
                 and policy.get("behavior") in ("listen", "chat")):
             return "好的，我会注意分寸。"
@@ -26,6 +48,13 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
                                     lambda line: _policy_violation(line, policy))
         if choice:
             return choice
+        # Ordinary sharing has no greeting bank. Emotion polarity alone cannot
+        # establish an achievement. Keep direct questions and recall separate.
+        if (policy.get("behavior") == "chat" and card.get("delivery") in
+                ("observation", "voice", "standard") and card.get("move") == "answer"
+                and policy.get("reason") != "memory_context"):
+            line = _SHARE_REPLIES.get(persona_id, "嗯，原来是这样。")
+            return "嗯，我听到了。" if line in recent_replies[-1:] else line
         reply = personas.policy_fallback_reply(
             persona_id, emotion, policy, recent_replies=recent_replies,
             user_message=user_message, memory_events=memory_events)
@@ -44,6 +73,14 @@ def _policy_violation(text: str, policy: dict | None) -> str:
         return "distance"
     if not policy.get("allow_question", True):
         for segment in re.findall(r"[^？?]*[？?]", text):
+            # Only a question in a requested outgoing message can address
+            # its recipient. Check every question, including trailing ones.
+            if policy.get("card", {}).get("recipient_draft") and re.search(
+                    r"(?:^|[。！\n，,])\s*(?:请问|烦请|能否请|您|贵方|贵司|贵店|贵校|贵院)"
+                    r"[^。！？?\n]{0,60}[？?]$", segment) and not re.search(
+                        r"你(?!好|们)|用户|这样写|这样发|还需要|要我|修改|满意|改一改|补充一下|语气",
+                        segment.split("。")[-1]):
+                continue
             rhetorical = bool(re.search(r"为什么|凭什么|谁说|哪有|难道", segment))
             addressed = bool(re.search(r"你|您|大家觉得|各位", segment))
             if not (rhetorical and not addressed):
@@ -51,6 +88,11 @@ def _policy_violation(text: str, policy: dict | None) -> str:
         if re.search(r"告诉我|跟我说说|说说你|你讲讲|你先说|展开说说|具体说说", text):
             return "question_not_allowed"
     if not policy.get("allow_advice", True):
+        if policy.get("card", {}).get("delivery") in ("weighing", "voice", "observation", "standard") and re.search(
+                r"(?:^|[，。！？,!?；;—\n])\s*(?:你|那就)?(?:先别急着|先别(?:买|报|去|做|选|定)|"
+                r"先(?:借|租|报|买|找)|别急着(?:买|报|去|做|选|定))"
+                r"|(?:^|[，。！？,!?；;—\n])[^，。！？,!?；;—\n否不没说问]{0,8}(?:可以|不妨)先(?:借|租|报|买|找|问|做|去)", text):
+            return "advice_not_allowed"
         # Check each cue in isolation. A descriptive first clause cannot excuse
         # a separate instruction later in the same sentence.
         if re.search(r"为什么不试试|难道你不应该|没法不建议你"
@@ -70,6 +112,9 @@ def _policy_violation(text: str, policy: dict | None) -> str:
                 suffix = text[match.end():match.end() + 10]
                 if marker == "要不" and suffix.startswith("是"):
                     continue
+                if marker == "试试" and re.search(r"(?:还想|想|打算|准备)去?$", prefix) and re.match(
+                        r"(?:的(?:心情|念头|想法|兴致)|看?又怕|看?[，,]又怕)", suffix):
+                    continue
                 if marker in ("要不", "要不要") and re.search(r"(?:纠结|犹豫|在想|考虑|权衡)(?:着|的是|过)?$", prefix):
                     continue
                 if marker == "应该" and re.match(
@@ -77,6 +122,8 @@ def _policy_violation(text: str, policy: dict | None) -> str:
                         r"|(?:到家|结束)了|的[。！!，,]", suffix):
                     continue
                 if marker in ("练习", "散步", "深呼吸", "建议", "办法"):
+                    if marker == "散步" and re.match(r"(?:听着|听起来|看起来|的地方|的感觉|这件事)", suffix):
+                        continue
                     if (marker in ("建议", "办法") and re.search(
                             r"(?:说的|提的|给的|那个|那条|试过很多|你的|他的|她的|这是个好|这算什么)$", prefix)):
                         continue
@@ -113,10 +160,17 @@ def _needs_revision(text, policy, history, user_message):
         return fact_error
     evidence = "\n".join([m["content"] for m in (history or []) if m.get("role") == "user"][-3:]
                          + [user_message])
-    if card.get("one_sentence"):
+    if card.get("recipient_draft"):
+        # Calendar qualifiers are easily fabricated even with the right date.
+        periods = re.findall(r"凌晨|早上|上午|中午|下午|傍晚|晚上|夜里|(?<=[一二三四五六天日号])晚(?!会|点|餐)", text)
+        if any(period not in evidence for period in periods):
+            return "省去用户未给的时段，只写明确指定的日期或时间。只输出消息正文。"
+        if _policy_violation(text, policy) == "question_not_allowed":
+            return "不要向用户追问。将需要收件人确认的事项改成请求句，只输出可发送的正文。"
+    if card.get("one_sentence") or card.get("recipient_draft"):
         if any(re.search(claim, text) and not re.search(cue, evidence)
                for claim, cue in _DRAFT_CHECKS):
-            return "上一版引入了未授权的内容。仅写用户本人已经明确说过的事情，用过去时，不推定责任，不添加未来行动或材料。"
+            return "上一版引入了未授权的内容。仅写用户本人已经明确说过的事情，不推定责任，不添加未来行动或材料。"
     elif card.get("focus_shift") and policy["behavior"] == "listen":
         if (re.search(r"没(?:有)?(?:说话|出声|开口|吭声|发言)|一句(?:话)?(?:都|也)?没说", user_message)
                 and not re.search(r"没说|没再|没能|说不|开口|说话|出声|没提|沉默|憋|咽|吭声|发言|安静|没讲|没把", text)):
@@ -129,6 +183,13 @@ def _needs_revision(text, policy, history, user_message):
 
 async def _revise_if_needed(reply, messages, policy, history, user_message, model):
     reason = _needs_revision(reply, policy, history, user_message)
+    card = (policy or {}).get("card") or {}
+    if (not reason and reply and card.get("delivery") in ("weighing", "voice", "observation", "standard")
+            and policy.get("behavior") in ("chat", "listen") and card.get("move") != "chat"):
+        violation = _policy_violation(reply, policy)
+        if violation in ("advice_not_allowed", "question_not_allowed"):
+            reason = ("上次越过了用户的建议或提问边界。只针对用户讲过的一处具体细节自然接一句陈述，"
+                      "省去行动指引、问句和规则说明，别编自己的经历。")
     if not reason:
         return reply, None
     # One bounded retry. Never include the faulty draft as a new source of facts.
@@ -138,8 +199,17 @@ async def _revise_if_needed(reply, messages, policy, history, user_message, mode
                                          model=model, temperature=0.25)
     if _needs_revision(fixed, policy, history, user_message):
         fixed = None
-    return fixed or "", {"usage": usage, "success": bool(fixed), "reason": reason,
+    return fixed or "", {"usage": usage, "success": bool(fixed) and not _policy_violation(fixed, policy), "reason": reason,
                          "duration_ms": round((perf_counter() - started) * 1000)}
+
+
+def _draft_history(history, policy, message):
+    # A fresh outbound message must not turn the assistant's guesses into
+    # requirements. Keep both sides when editing or explicitly adopting text.
+    if (not (policy or {}).get("card", {}).get("recipient_draft")
+            or re.search(r"你(?:说|提|写|给|建议)|刚才那|上面|上条|上一|照着|按这个|第二个|改写|润色|就按", message)):
+        return history
+    return [m for m in history or [] if m.get("role") == "user"]
 
 
 def _build_messages(emotion: dict, user_message: str, history: list[dict],
@@ -197,7 +267,7 @@ async def generate(emotion: dict, user_message: str = "",
                          user_message, persona_memory_events), "template", {}
     if llm_client.configured():
         used_model = model or llm_client.settings.LLM_MODEL
-        messages = _build_messages(emotion, user_message, history, profile_text,
+        messages = _build_messages(emotion, user_message, _draft_history(history, policy, user_message), profile_text,
                                    intent, persona_id, strategy_text, length_text,
                                    knowledge_text, persona_memory_text, demonstration_text)
         reply, usage = await llm_client.chat(messages, scene="reply",
@@ -257,7 +327,7 @@ async def generate_stream(emotion: dict, user_message: str = "",
         return
 
     used_model = model or llm_client.settings.LLM_MODEL
-    messages = _build_messages(emotion, user_message, history, profile_text,
+    messages = _build_messages(emotion, user_message, _draft_history(history, policy, user_message), profile_text,
                                intent, persona_id, strategy_text, length_text,
                                knowledge_text, persona_memory_text, demonstration_text)
 

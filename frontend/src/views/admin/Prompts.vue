@@ -161,7 +161,7 @@
                 <b>同一句话，各自关注什么</b>
                 <div v-for="person in row.comparison" :key="person.id">
                   <strong>{{ person.name }}</strong>
-                  <span>{{ person.focus || moves[person.move] || otherMoves[person.move] || '沿用共同策略' }}</span>
+                  <span>{{ person.approach?.instruction || person.focus || person.voice || moves[person.move] || otherMoves[person.move] || '沿用共同策略' }}</span>
                 </div>
                 <small>仅比较本地规则。当前角色用草稿，其他角色用已保存的设置。</small>
               </section>

@@ -23,7 +23,7 @@ from ..emotion import intent as intent_mod
 from ..models import ChatSession, EmotionRecord, Message
 from ..timeutil import utcnow
 from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
-from . import demonstration_service, dialogue_engine, role_card
+from . import demonstration_service, dialogue_engine, role_card, turn_plan
 from . import knowledge_retrieval
 from . import persona_memory_service, role_preferences
 from .healing_templates import get_reply as crisis_reply
@@ -364,22 +364,29 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             article = dialog_flow.find_article(db, action["article"])
             if article:
                 action["article_ref"] = article
-        strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion, decision=decision)
-        if decision and decision.get("card"):
-            if character_context:
-                strategy_text += "\n" + character_context
-            strategy_text += "\n" + role_card.direction(decision["card"], trajectory["recent_replies"])
+        card = (decision or {}).get("card", {})
+        if card.get("delivery"):
+            strategy_text = turn_plan.render(decision, character_context, trajectory["recent_replies"])
+        else:
+            strategy_text = dialog_flow.strategy_prompt_text(trajectory, emotion, decision=decision)
+            if card:
+                if character_context:
+                    strategy_text += "\n" + character_context
+                strategy_text += "\n" + role_card.direction(card, trajectory["recent_replies"])
         length_text = dialog_flow.length_hint(
             intent, decision.get("behavior") if decision else None)
         if decision and decision.get("card", {}).get("move") == "quiet":
             length_text = "只需一句，最多 12 字。"
         elif decision and decision.get("card", {}).get("one_sentence"):
             length_text = "正文一句即可，不凑字数。"
-        card = (decision or {}).get("card", {})
         effective_intent = (decision or {}).get("effective_intent", intent)
         span.detail = {
             "persona": persona_id, "name": (personas.get(persona_id) or {}).get("name", persona_id),
             "initial_intent": intent, "effective_intent": effective_intent,
+            "delivery": card.get("delivery"), "voice": card.get("voice"),
+            "approach": card.get("approach"),
+            "recipient_draft": card.get("recipient_draft", False),
+            "feasibility": card.get("feasibility", False),
             "response_focus": card.get("response_focus"), "fact_limits": card.get("fact_limits", []),
             "engine": card.get("engine"), "card_version": card.get("version"),
             "stage": card.get("stage"), "move": card.get("move"),

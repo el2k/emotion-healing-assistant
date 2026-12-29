@@ -1,11 +1,13 @@
 # AI 接手入口
 
+**换机继续角色对话第十轮**　先读 [第十轮计划与换机步骤](docs/teleagent-round10/README.md)，先恢复第九轮对照，再修改代码。直接转发的三组指令见 [TeleAgent 分工](docs/teleagent-round10/README.md#teleagent)。第十轮还没做千问采样。
+
 本项目按三条工作流分别交接。先按用户交给你的任务选下方一段，进入对应文档。多项工作一起交给你时，分开验证、分开汇报。命令默认从仓库根目录的 PowerShell 执行。
 
 | 任务 | 先读 | 当前状态 |
 | --- | --- | --- |
 | A 继续精修晴夏，或制作新 3D 形象 | [建模、导出、接入和验收](docs/avatars/README.md) | 初遇、晴夏均已可选。晴夏是可交互的阶段版本，与设定图仍有差距 |
-| B 降低角色聊天的机械感 | [第七轮进度与分工](docs/teleagent-round7/README.md) · [第六轮集成说明](docs/teleagent-round6/README.md) · [第三版架构](docs/architecture/dialogue-engine-v3.md) | [第七轮实测](docs/teleagent-round7/实测结论.md)已采 144 条，AI 评审 9 胜 7 平 8 负。六人试点，补丁已离线验证，未部署 |
+| B 降低角色聊天的机械感 | [第十轮换机接手](docs/teleagent-round10/README.md) · [第九轮实测](docs/teleagent-round9/实测结论.md) · [第三版架构](docs/architecture/dialogue-engine-v3.md) | 六人试点已有首版线索选择和轨迹。677 项后端测试通过，三组任务已写好，待执行、集成与新题评审。未部署。 |
 | C 重构角色广场 UI | [多 AI 开发记录](AI_WORKLOG.md) · `frontend/src/views/Personas.vue` | 本次按精细原画图鉴方向重构；不改变聊天创建、3D 跳转和角色数据 |
 
 本机项目根目录为 `C:\Users\hmx\Desktop\emotion-healing-assistant`。先运行 `git status --short`，区分已有改动与本次工作。若只收到一份文档且不能访问仓库，需要先取得项目文件。换电脑时参考建模文档恢复便携版，本机绝对路径不会跟随仓库迁移。
@@ -20,7 +22,7 @@
 
 ## 复制给负责对话的 AI
 
-> 先读 docs/teleagent-round6/README.md 和 docs/architecture/dialogue-engine-v3.md，运行 docs/teleagent-round6/verify_runtime.py 和 backend/tests/test_response_focus.py。保留安全处置、原有计费事务和角色事件记忆范围。用独立未见题验证角色辨识度，区分创作、开发回放和真人结果。第五轮的采样额度已用完。
+> 继续第十轮角色对话。读 docs/teleagent-round10/README.md，先按换机步骤验证并恢复第九轮修补版基线，再查看三组产物是否到齐。未派发时给我三条转发指令，已完成就独立验收、修复和集成。保留事实主体、安全处置、意愿、计费和记忆边界。不要索取旧私有题面，不要提前读本轮新题。第十轮额度尚未确认，先做离线工作。
 
 ## 两项工作如何衔接
 

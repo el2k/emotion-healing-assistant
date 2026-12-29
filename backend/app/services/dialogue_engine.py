@@ -3,7 +3,7 @@ import logging
 import re
 
 from ..config import settings
-from . import relationship, response_focus, semantic_understanding as semantic
+from . import relationship, response_focus, semantic_understanding as semantic, turn_plan
 from .personality_engine.loader import load_personality
 
 log = logging.getLogger(__name__)
@@ -134,25 +134,61 @@ def enrich(card, frame, message, prior, state, decision, history):
         and not re.search("分别|各写|再解释|并解释|多个版本", message))
     if move == "quiet":
         return ""
+    turn_plan.prepare(action, decision, frame, message)
     lines = ["【本轮角色表达】以下只决定表达方式，不增添事实，也不改变本轮权限。"]
     cog = card.cognition
     if settings.RESPONSE_FOCUS_ENABLED:
         lines.extend(response_focus.plan(action, behavior, frame, message, history,
                                          everyday=_open_share(frame, chat=behavior == "chat"),
                                          reason=decision.get("reason")))
+    mode = action.get("delivery")
+    approach = turn_plan.select_approach(action, decision, frame, message)
+    if approach:
+        action["approach"] = approach
+        lines.append("本轮接法：" + approach["instruction"])
+    voice = response_focus.voice(action["id"]) if mode else ""
     if "self_correction" in action.get("fact_limits", ()):
-        lines.append(card.communication.rhythm)
+        if mode:
+            action["delivery"] = "self_correction"
+        else:
+            lines.append(card.communication.rhythm)
+    elif mode == "restrained":
+        lines.append("保持克制，不套用亲密口吻，不主动延伸话题。")
+    elif mode == "weighing":
+        lines.append("对方还在犹豫，别列利弊、替人选择、支招或提前庆祝。")
+    elif mode == "draft" and action.get("recipient_draft"):
+        lines.append(("正文只写一句。" if action["one_sentence"] else "") +
+                     "按收件人身份和指定语气代写。事实只取用户原话，以最新更正为准。"
+                     "不把助手曾提的方案当作用户要求，省去没说过的时段、偏好、承诺和认错。")
+    elif action.get("feasibility"):
+        lines.append("先回答用户最后问的可行性，说明能确定到哪一步，别跳到安排步骤或仅安慰。")
+    elif approach:
+        if approach["kind"] == "help":
+            lines.append("未知条件用假设语气或指出需要确认的地方，不假定资源、费用或他人的安排。")
+        elif approach["kind"] == "partial_agreement":
+            lines.append("对方已经讲清了自己赞同和保留的地方，只接一处，不把两边再对照归纳一遍。")
+    elif mode == "observation":
+        lines.append("顺着对方见闻里的一个具体细节聊，不假装去过现场，不分析旁人的动机。")
+    elif mode == "task" and behavior in ("chat", "listen"):
+        if decision.get("reason") != "invited_question":
+            lines.append("直接回应对方问的内容，缺少依据就明说，不把问题解读成情绪。")
     elif action.get("response_focus"):
         # A selected focus replaces the default scene instructions, never the
         # subject, correction, permission or relationship constraints below.
         if action["response_focus"]["scene"] == "日常分享":
+            if mode:
+                action["voice"] = card.communication.vocabulary
             lines.append("只借用口吻，不引入其他话题：" + card.communication.vocabulary)
+    elif (mode == "standard" and behavior in ("listen", "chat") and not frame.focus_shift
+          and move not in ("space", "chat") and not frame.topic_refused):
+        action["delivery"] = "voice"
+        lines.append("紧接最后说到的事，能直接接话就不总结、不讲道理。涉及别人时只回应明确说出的细节。")
     elif behavior == "repair":
         lines.append(cog.mistake_admission)
     elif behavior == "celebrate":
         lines.append(card.emotion_expression.user_good_news)
     elif action["one_sentence"]:
-        lines.append("只转述用户已经说过的事实，用收件人适合的口吻。不能替用户认错、揽责、承诺后续行动，也不能补日期、附件、凭据或占位符，除非用户明确要求。")
+        lines.append("只输出一句可直接发送的正文。只转述用户已经说过的事实，用收件人适合的口吻。不能替用户认错、揽责、承诺后续行动，也不能补日期、附件、凭据或占位符，除非用户明确要求。")
     elif behavior == "help":
         lines.append("回应所求，信息不足要说明。" + card.communication.vocabulary)
     elif behavior == "listen":
@@ -169,13 +205,18 @@ def enrich(card, frame, message, prior, state, decision, history):
             lines.append(card.communication.rhythm)
     elif behavior == "chat":
         lines.append(card.communication.vocabulary)
-        if re.search("你.*(?:喜欢|兴趣|爱好|平时|日常)", message):
-            lines.append("仅限虚构角色自己的兴趣：" + "、".join(card.world_knowledge.interests[:2]))
+    if (behavior == "chat" or (behavior == "listen" and mode == "task")) and re.search(
+            "你.*(?:喜欢|兴趣|爱好|平时|日常)", message):
+        lines.append("仅限虚构角色自己的兴趣：" + "、".join(card.world_knowledge.interests[:2]))
+    if (voice and not approach and not action.get("voice") and action["delivery"] not in ("restrained", "draft", "self_correction")
+            and behavior in ("chat", "listen", "celebrate") and move not in ("space", "chat")):
+        action["voice"] = voice
+        lines.append("口吻：" + voice)
     if move not in ("close", "goodnight") and not action["one_sentence"]:
         lines.append("相处分寸：" + getattr(card.relationship, stage))
     if stage == "user_distance":
         lines.append("保持中性距离，不使用昵称、亲密称呼或熟人式自称。")
-    if decision.get("reason") == "invited_question":
+    if decision.get("reason") == "invited_question" and decision.get("allow_question"):
         lines.append("按当前指定的话题提一个简短问题，不延伸到其他话题。")
     if frame.subject.kind.value in _SUBJECT:
         lines.append(_SUBJECT[frame.subject.kind.value])
@@ -214,12 +255,18 @@ def preview(pid, rhythm, lines):
         context = ""
         if action and frame:
             context = enrich(card, frame, text, prior, state, decision, history)
-            if action["move"] != "quiet":
+            if action.get("delivery"):
+                context = turn_plan.render(decision, context, [])
+            elif action["move"] != "quiet":
                 context += "\n" + direction(action, [])
         output.append({"message": text, "behavior": decision["behavior"],
                        "move": action.get("move"), "subject": action.get("subject"),
                        "stage": action.get("stage"), "distance": state.get("distance"),
                        "stage_reason": action.get("stage_reason"), "kb": decision.get("kb"),
+                       "delivery": action.get("delivery"), "voice": action.get("voice"),
+                       "approach": action.get("approach"),
+                       "recipient_draft": action.get("recipient_draft", False),
+                       "feasibility": action.get("feasibility", False),
                        "response_focus": action.get("response_focus"),
                        "fact_limits": action.get("fact_limits", []),
                        "mixed_certainty": action.get("mixed_certainty", False),

@@ -126,6 +126,8 @@ class Settings:
     DIALOG_POLICY_ENABLED = _bool("DIALOG_POLICY_ENABLED", True)
     DIALOGUE_ENGINE_V3 = _bool("DIALOGUE_ENGINE_V3", True)
     RESPONSE_FOCUS_ENABLED = _bool("RESPONSE_FOCUS_ENABLED", True)
+    TURN_PLAN_ENABLED = _bool("TURN_PLAN_ENABLED", True)
+    ROLE_ATTENTION_ENABLED = _bool("ROLE_ATTENTION_ENABLED", True)
     ROLE_CARDS_ENABLED = _bool("ROLE_CARDS_ENABLED", True)
     DIALOG_POLICY_PERSONAS = [
         item.strip() for item in os.getenv("DIALOG_POLICY_PERSONAS", "*").split(",")

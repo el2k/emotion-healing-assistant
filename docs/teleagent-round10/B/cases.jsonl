@@ -1,0 +1,60 @@
+{"pair_id": "owner", "variant": "a", "text": "我练了五遍手鼓。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["effort"], "why": "练习者不同"}
+{"pair_id": "owner", "variant": "b", "text": "我室友练了五遍手鼓。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": [], "why": "练习者不同"}
+{"pair_id": "reported", "variant": "a", "text": "昨晚我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "未加引号也可能来自领队"}
+{"pair_id": "reported", "variant": "b", "text": "领队说，我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "未加引号也可能来自领队"}
+{"pair_id": "quote", "variant": "a", "text": "我想起以前的车站了。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["memory"], "why": "引号内自述不归读者"}
+{"pair_id": "quote", "variant": "b", "text": "海报上写着『我想起以前的车站了』。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "引号内自述不归读者"}
+{"pair_id": "negative", "variant": "a", "text": "我真的很高兴啊。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "否定指向具体情绪"}
+{"pair_id": "negative", "variant": "b", "text": "我真的高兴不起来。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "否定指向具体情绪"}
+{"pair_id": "counterfactual", "variant": "a", "text": "我想起小时候养的蚕。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["memory"], "why": "回忆已发生或仅为假想"}
+{"pair_id": "counterfactual", "variant": "b", "text": "假如我想起小时候养的蚕。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "回忆已发生或仅为假想"}
+{"pair_id": "ellipsis", "variant": "a", "text": "我写了两遍，挺开心的。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["effort", "joy"], "why": "感受能否继承前句主语"}
+{"pair_id": "ellipsis", "variant": "b", "text": "我写了两遍，挺开心的是我弟。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["effort"], "why": "感受能否继承前句主语"}
+{"pair_id": "crowd", "variant": "a", "text": "我改了四遍，我选了木框，我很高兴。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["effort", "choice", "joy"], "why": "投入与选择竞争，选择者变化"}
+{"pair_id": "crowd", "variant": "b", "text": "我改了四遍，她选了木框，我很高兴。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["effort", "joy"], "why": "投入与选择竞争，选择者变化"}
+{"pair_id": "first", "variant": "a", "text": "我拿到了票，我很开心。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["joy"], "why": "保留原本的进展命中"}
+{"pair_id": "first", "variant": "b", "text": "我去了剧场，我很开心。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["joy"], "why": "保留原本的进展命中"}
+{"pair_id": "repair", "variant": "a", "text": "我弄错了，是周四，我很高兴。", "history": [{"role": "user", "content": "展览在周五。"}, {"role": "assistant", "content": "好，周五。"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "用户改口不能加戏"}
+{"pair_id": "repair", "variant": "b", "text": "是周四，我很高兴。", "history": [{"role": "user", "content": "展览在周五。"}, {"role": "assistant", "content": "好，周五。"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "用户改口不能加戏"}
+{"pair_id": "draft", "variant": "a", "text": "我很高兴，帮我写一句给店主的留言。", "history": [], "act": "help", "intent": "求助", "emotion": "平静", "subject": null, "expected": [], "why": "代写优先于情绪"}
+{"pair_id": "draft", "variant": "b", "text": "我很高兴，我写了一句给店主的留言。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "代写优先于情绪"}
+{"pair_id": "quiet", "variant": "a", "text": "我想起那天的风了，先别说话。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "安静不能被喜悦抢走"}
+{"pair_id": "quiet", "variant": "b", "text": "我想起那天的风了，跟你说一声。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["memory"], "why": "安静不能被喜悦抢走"}
+{"pair_id": "distance", "variant": "a", "text": "请你保持一点距离，我很高兴。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "保持距离时不扩展角色表达"}
+{"pair_id": "distance", "variant": "b", "text": "路上碰到老友，我很高兴。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "保持距离时不扩展角色表达"}
+{"pair_id": "assistant", "variant": "a", "text": "那辆公交车开走了。", "history": [{"role": "user", "content": "刚路过小区门口。"}, {"role": "assistant", "content": "你想起那天坐过的蓝色公交车了。"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "助手提及的回忆不能继承"}
+{"pair_id": "assistant", "variant": "b", "text": "我想起那天的公交车。", "history": [{"role": "user", "content": "刚路过小区门口。"}, {"role": "assistant", "content": "你想起那天坐过的蓝色公交车了。"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["memory"], "why": "助手提及的回忆不能继承"}
+{"pair_id": "switch", "variant": "a", "text": "换个话题，我很开心。", "history": [{"role": "user", "content": "我练了两遍台词。"}, {"role": "assistant", "content": "是不是有点紧张？"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "换话题不抓旧细节"}
+{"pair_id": "switch", "variant": "b", "text": "这件事我还想说，我很开心。", "history": [{"role": "user", "content": "我练了两遍台词。"}, {"role": "assistant", "content": "是不是有点紧张？"}], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "换话题不抓旧细节"}
+{"pair_id": "namesake", "variant": "a", "text": "我收到一盒点心，开心果味的。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "开心果与开心不同"}
+{"pair_id": "namesake", "variant": "b", "text": "我收到一盒点心，开心得很。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "开心果与开心不同"}
+{"pair_id": "contrast", "variant": "a", "text": "我没拿到勋章，我很高兴。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": [], "why": "被否定的进展不能当喜讯"}
+{"pair_id": "contrast", "variant": "b", "text": "我拿到勋章，我很高兴。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["joy"], "why": "被否定的进展不能当喜讯"}
+{"pair_id": "witness", "variant": "a", "text": "我亲眼看见有人把雨伞挂回去了。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["witness"], "why": "见闻和听说分开"}
+{"pair_id": "witness", "variant": "b", "text": "听说有人把雨伞挂回去了。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "见闻和听说分开"}
+{"pair_id": "question", "variant": "a", "text": "我很开心，你看出来了吗？", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "问句没有亲口确认"}
+{"pair_id": "question", "variant": "b", "text": "彩排结束，我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "问句没有亲口确认"}
+{"pair_id": "ambiguous", "variant": "a", "text": "真够开心的，呵呵。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["?"], "why": "可能反语或主语未明，单列"}
+{"pair_id": "ambiguous", "variant": "b", "text": "我拿到样稿，开心吧。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["?"], "why": "可能反语或主语未明，单列"}
+{"pair_id": "mixed", "variant": "a", "text": "我想起以前的院子，我想家了。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["longing", "memory"], "why": "惦记与回忆同在"}
+{"pair_id": "mixed", "variant": "b", "text": "我想起以前的院子。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["memory"], "why": "惦记与回忆同在"}
+{"pair_id": "irony", "variant": "a", "text": "我很开心，才怪呢。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "跨分句否定"}
+{"pair_id": "irony", "variant": "b", "text": "我很开心，是真的。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "跨分句否定"}
+{"pair_id": "affect", "variant": "a", "text": "看完介绍，我很担心预算。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["concern"], "why": "担忧与否定担忧"}
+{"pair_id": "affect", "variant": "b", "text": "看完介绍，我并不担心预算。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "担忧与否定担忧"}
+{"pair_id": "conditional", "variant": "a", "text": "我练了四遍的话，应该能跟上。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": [], "why": "后置条件仍不能视为已发生"}
+{"pair_id": "conditional", "variant": "b", "text": "我练了四遍，已经跟上了。", "history": [], "act": "celebrate", "intent": "倾诉", "emotion": "喜悦", "subject": null, "expected": ["effort"], "why": "后置条件仍不能视为已发生"}
+{"pair_id": "evidence", "variant": "a", "text": "我试了两次，心里很高兴。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["effort", "joy"], "why": "借主语不能跨句号"}
+{"pair_id": "evidence", "variant": "b", "text": "我试了两次。心里很高兴。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["effort"], "why": "借主语不能跨句号"}
+{"pair_id": "preference", "variant": "a", "text": "我喜欢这种深绿色。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["preference"], "why": "偏好方向被排除时不选"}
+{"pair_id": "preference", "variant": "b", "text": "我喜欢的不是这种深绿色。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "偏好方向被排除时不选"}
+{"pair_id": "time", "variant": "a", "text": "我当时以为，我选了第一版。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "过去猜想与明确自述"}
+{"pair_id": "time", "variant": "b", "text": "我选了第一版草图。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["choice"], "why": "过去猜想与明确自述"}
+{"pair_id": "rumor", "variant": "a", "text": "教练说，刚才我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "转述标记后有副词"}
+{"pair_id": "rumor", "variant": "b", "text": "刚才我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "转述标记后有副词"}
+{"pair_id": "correction", "variant": "a", "text": "我从来没说过，我很开心。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "否定回应对象与本人原话"}
+{"pair_id": "correction", "variant": "b", "text": "我很开心，看见鸟窝了。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["joy"], "why": "否定回应对象与本人原话"}
+{"pair_id": "address", "variant": "a", "text": "我在旁边看着灯亮起来。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": ["witness"], "why": "呼语后是本人还是命令"}
+{"pair_id": "address", "variant": "b", "text": "你在旁边看着灯亮起来。", "history": [], "act": "chat", "intent": "倾诉", "emotion": "平静", "subject": null, "expected": [], "why": "呼语后是本人还是命令"}
+{"pair_id": "sad", "variant": "a", "text": "我很高兴，我也有点难受。", "history": [], "act": "listen", "intent": "倾诉", "emotion": "悲伤", "subject": null, "expected": ["joy", "distress"], "why": "困难时不把负面表达反过来庆祝"}
+{"pair_id": "sad", "variant": "b", "text": "我并不高兴，我也有点难受。", "history": [], "act": "listen", "intent": "倾诉", "emotion": "悲伤", "subject": null, "expected": ["distress"], "why": "困难时不把负面表达反过来庆祝"}

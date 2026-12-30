@@ -6,6 +6,40 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 角色管理定版 · Codex 完成
+
+基准 39b629f 及原工作区第十、十一轮改动。已完成 A/B/C 验收、两版冻结及实测，定版扩至 30 人。详见[定版说明](docs/role-release.md)，含数据口径、复核命令与回退开关。更新 backend/app 下配置、admin 路由、response_focus、role_styles、turn_plan、dialog_policy、dialogue_engine、chat_service、llm_reply 和语义规则，调整 .env.example、backend/tests、Prompts.vue、TraceDecision.vue、ResponseFocus.vue 与交接文档。第十一轮试验、清单与离线脚本位于 docs/teleagent-round11。
+
+结果为后端 784 项、全角色离线对照 1,560 次、私有输入决策回放 360 次、前端构建通过。已同步本机静态页面。保留依赖和构建体积警告。真实模型对照限原六人，最终修补没有追加真实生成，未做真人评分或远程部署。
+
+## 第十一轮角色对话 · 开工
+
+从 main / `39b629f` 的第十轮采样后修补工作区继续，保留已有改动。由 Codex 留存对照、处理无依据推断和生成后检查，TeleAgent 三组分开做表达设计、代写审计和独立评审材料。不重复使用上轮采样额度。
+
+已完成[三份任务书和可移植对照](docs/teleagent-round11/README.md)。新增 reply_grounding.py、test_round11_grounding.py，修改 config.py、.env.example、llm_reply.py、chat_service.py 和 TraceDecision.vue。新检查由 REPLY_GROUNDING_ENABLED 控制，默认关闭。另在 semantic_understanding/rules.py 补独立安静请求。24 项专项、737 项后端全量和前端构建通过。131 条旧模型输出仅 3 条命中新检查，覆盖有限。三组未执行，候选未冻结，未采样、未部署。
+
+## 第十轮角色对话 · 真实采集和 AI 自评
+
+Codex 按用户授权完成 144 条对照。[实测结论](docs/teleagent-round10/实测结论.md)附限制和复核命令。qwen4-max 免费额度耗尽，两版正式采样均使用项目已启用的 qwen4-35b-a3b，292 次调用、181,319 tokens。collect_live.py、verify_sample.py、score_trial.py 负责隔离采样、验真和本地报告。AI 自评新版 7 胜 7 平 10 负，剔除含模板的整组后各 5 胜 5 平，身份 18/24 → 19/24。一例模型高风险疑似误报，保留安全路由。维持六人试点。
+
+采样后更改 turn_plan.py、llm_reply.py、personas.py、test_round10_attention.py。补代写省略名词、收件人问句与兜底说明，合成及回放验证通过，后端 713 项通过。未改冻结副本、未复采、未部署、暂无真人评分。工作区代码已晚于实测版。
+
+## 第十轮角色对话 · Codex 承接三组任务
+
+按用户指示由 Codex 承接 A、B、C。开工时远端仍在 `39b629f`，保留接手复核的八个未提交文件。先写对照并审计真实管线，再集成六人设计。完成离线验收并冻结版本后才制作新题，出题与实现同源的限制须在评审中披露。
+
+实际交付见[总览](docs/teleagent-round10/README.md)。A/ 的 36 个设计例与 attention.json 已检查，六人顺序和指令合入 response_focus.json。B/ 首轮 7 次候补与 2 次主规则误命中保留在 before.json，role_attention.py 和 response_focus.py 补转述时间词、偏好排除与条件语气，test_round10_attention.py 新增 5 项。compare_design.py 核对提示选中项。420 次开关比较复跑无硬失败；10 次混合情绪保守漏选保留。703 项后端测试通过，72 条旧输入回放不变量通过。冻结 r9/r10 文件 118/119 个。
+
+冻结后完成 C/ 本地题库、逐轮依据、两阶段网页和三阶段空表。38 项离线占位检查通过，题面及运行目录不随 Git 迁移。实现与出题者相同，未做到独立出题，未新增模型调用、真人评分或部署。后续需获本轮授权再适配采样和实测。
+
+## 第十轮角色对话 · 接手复核
+
+Codex 从 main / `39b629f` 的干净工作区继续。已核对第九轮 118 个基线文件和第十轮原有 19 项测试。当前提交只有任务书，尚未看到 A、B、C 的交付。先独立复核替补线索的归属、否定和省略，不代填其他组成果。
+
+本次修改 role_attention.py、response_focus.py、ResponseFocus.vue、test_round10_attention.py 和第十轮 freeze.py。对未加引号的第一人称转述、前句本人后句他人、反语、词义误判和被否定的进展增加保护。原场景与候补共享的归属保护不受 ROLE_ATTENTION_ENABLED 控制。后台轨迹沿用原有字段。换机恢复优先校验工作区，必要时只读本地交接提交。更新 AI_HANDOFF.md、[换机说明](docs/teleagent-round10/README.md) 和本台账。
+
+40 项专项、698 项后端测试和前端构建通过，仍有 pytest 依赖和构建体积警告。72 条旧输入回放不变量通过。空目录重建 118 个第九轮文件，统一换行后与原存档一致，模拟损坏被拒绝。未冻结第十轮、未调用付费模型、未部署。另一台电脑的进度需以实际分支和交付文件核对。
+
 ## 第十轮角色对话 · 换机节点
 
 Codex 在 5344bd6 上已有的第八、九轮工作区继续开发，使用第九轮采样后修补版作为对照。新增 role_attention.py、response_focus.json 的 attention 顺序、ROLE_ATTENTION_ENABLED、ResponseFocus.vue 的选用线索和 test_round10_attention.py。保留所有上轮未提交内容。第十轮进度、三个任务书与下一步在[换机说明](docs/teleagent-round10/README.md)。

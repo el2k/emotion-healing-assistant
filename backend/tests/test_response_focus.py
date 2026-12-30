@@ -28,6 +28,7 @@ def test_lens_gate_and_opt_out(monkeypatch):
     assert (no_effort["response_focus"] or {}).get("scene") != "淡化投入"
     assert observe("我想安静一会儿。")["response_focus"] is None
     assert observe("别叫我昵称，保持一点距离。")["response_focus"] is None
+    monkeypatch.setattr(settings, "ROLE_FOCUS_ALL_ENABLED", False)
     assert observe("好消息！我拿到了录取通知。", pid="anime")["response_focus"] is None
     assert observe("我就是想让她高兴一次。")["behavior"] == "listen"
     assert observe("我感觉面试官应该对我印象不错。")["behavior"] == "listen"
@@ -53,6 +54,12 @@ def test_compare_focus_is_admin_only_and_does_not_write(client):
     assert res.status_code == 200, res.text
     first, quiet = res.json()["results"]
     assert len({row["focus"] for row in first["comparison"]}) == 6
+    assert all(not row["focus"] and row["move"] == "quiet" for row in quiet["comparison"])
+    expanded = client.post(path, json={**payload, "compare_all": True}, headers=headers)
+    assert expanded.status_code == 200
+    first, quiet = expanded.json()["results"]
+    assert first["comparison"][0]["id"] == role["id"]
+    assert {row["id"] for row in first["comparison"]} == {p["id"] for p in personas.PERSONAS}
     assert all(not row["focus"] and row["move"] == "quiet" for row in quiet["comparison"])
     assert before == personas.dump_markdown(personas.PERSONAS)
 

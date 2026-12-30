@@ -1,4 +1,4 @@
-"""Shared selection and rendering of one turn for the six focus profiles.
+"""Shared selection and rendering of one turn for all enabled focus profiles.
 
 Factual subject, permission, and style are independent. The renderer never
 grants an action, changes memory, or inserts past model output as instructions.
@@ -26,7 +26,10 @@ _UNCERTAIN = re.compile(r"(?:不太确定|不确定|没把握|担心|不清楚)(
 _RECIPIENT = re.compile(
     r"(?:帮我|替我|给我|请你|麻烦你|(?:^|[，,。！？!?；;\n])\s*(?:请|能否|能不能)?)"
     r"(?:写|拟|起草|草拟|代写)(?!了|过)(?:一?[条段封份个])?"
-    r"[^，。！？\n]{0,26}(?:短信|消息|邮件|通知|邀请函|申请信|询问信|私信|给[^，。！？\n]{1,10}的话)")
+    r"(?:[^，。！？\n]{0,26}(?:短信|消息|邮件|通知|邀请函|申请信|询问信|私信|给[^，。！？\n]{1,10}的话)"
+    # A unit followed directly by an outbound verb can omit the message noun.
+    r"|(?:一?句(?:话)?|一?段(?:话)?|一?条)?[，, ]?(?:发|转|寄)给"
+    r"(?!我(?:自己)?(?:看|听|[，,。！？\s]|$)|自己|你(?:看|听))[^，,。！？\s]{1,16}(?=[，,。！？\s]|$))")
 _FEASIBILITY = re.compile(
     r"(?:^|[，。！？,!?；;\n])\s*你(?:说|觉得|看|认为)[，, ]?我[^，。！？,!?；;\n]{0,20}"
     r"(?:能|可以|适合|来得及|有机会)[^，。！？,!?；;\n]{0,12}(?:吗|么|[？?])\s*[？?。 ]*$")
@@ -39,15 +42,37 @@ def _direct_request(text):
     return _DIRECT.search(_UNCERTAIN.sub("", text))
 
 
+# Require a request addressed to us. Describing someone else's request, a
+# quoted command or withdrawing one must not start or extend a drafting task.
+_DRAFT_START = re.compile(
+    r"(?:^|[，,。！？!?；;\n])\s*(?:请|能不能|能否|可以|麻烦)?(?:你)?(?:帮我|替我|给我)"
+    r"(?:(?:给|向|发给|回给)[^，,。！？!?；;：:\n]{1,12}?)?(?:写|拟|起草|起)(?!了|过|完)"
+    r"一?[条段封份个]?(?:给[^，,。！？!?；;：:\n]{1,12}的)?(?:微信|邮件|短信|消息|通知|私信|信件|邀请函|申请信)")
+_DRAFT_EDIT = re.compile(
+    r"(?:^|[，,。！？!?；;：:\n])\s*(?:请|麻烦)?(?:你)?(?:再|帮我|替我|给我)?"
+    r"(?:改一下|改一版|改成|改为|调整一下|润色一下|重写|重拟|补上|加上|删掉|去掉|"
+    r"把[^，,。！？!?；;：:\n]{1,18}(?:改成|改为|删掉|去掉|换成)|"
+    r"(?:在)?(?:消息|邮件|微信|短信|信|正文)?(?:的)?(?:末尾|最后|结尾|开头)(?:再|替我|帮我)?(?:问|加|补|写))")
+_STOP_DRAFT = re.compile(
+    r"(?:别|不用|不要|不需要|先不|不想)(?:你|再|先|你再)?(?:帮我|替我|给我)?(?:写|拟|改|润色|起草|代写)"
+    r"(?:了|什么|[，,。！？!?；;\s]|$)|只想说说|只想聊聊|先听我说|换个?话题|算了不发")
+
+
+def draft_request(clean, previous):
+    if _STOP_DRAFT.search(clean) or re.search(r"再解释|多个版本|分析一下|怎么写|写作技巧", clean):
+        return False
+    return bool(_DRAFT_START.search(clean) or (previous and _DRAFT_EDIT.search(clean)))
+
+
 def recipient_draft(clean):
-    return bool(_RECIPIENT.search(clean) and not re.search(
+    return bool(not _STOP_DRAFT.search(clean) and _RECIPIENT.search(clean) and not re.search(
         r"再解释|多个版本|分析一下|怎么写|写作技巧", clean))
 
 
 def enabled(pid):
     return (settings.TURN_PLAN_ENABLED and settings.RESPONSE_FOCUS_ENABLED
             and settings.DIALOGUE_ENGINE_V3 and settings.ROLE_CARDS_ENABLED
-            and pid in response_focus.comparison_roles())
+            and pid in response_focus.active_roles())
 
 
 def weighing(text, frame):
@@ -124,6 +149,9 @@ def prepare(action, decision, frame, message):
     clean = mask_quotes(message)[0]
     if decision.get("recipient_draft"):
         action["recipient_draft"] = True
+        action["ask_recipient"] = bool(
+            re.search(r"问问|问下|问一下|问清|问一句|问(?:能|可|是|周|几)|询问|咨询|核实", clean)
+            and not re.search(r"(?:别|不|无需|不用|不要)(?:再|去|向.{1,8})?(?:询问|问|咨询|核实)", clean))
     if action["one_sentence"] or action.get("recipient_draft"):
         mode = "draft"
     elif action["stage"] == "user_distance" or action["masked"] or frame.topic_refused:

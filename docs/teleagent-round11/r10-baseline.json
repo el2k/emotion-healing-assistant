@@ -1,0 +1,330 @@
+{
+  "sha256_lf": {
+    "app/__init__.py": "e45434b3fdab3dad95a63fdd3a1a7abac5d70073d3f57f8c0555592cfd94a2aa",
+    "app/config.py": "3042779e9e0b0ad9e1dac0fc1cff375bd8067748a98036ea7fc94a00cbc8fd97",
+    "app/database.py": "6a2805cf0e469b45ad8912fd673411b84ab532f4d4e5e55d480f0798128c7d2c",
+    "app/deps.py": "87c7746de8d9252a3284fece0f988983169564f88994596e1b73b21fce4c09bd",
+    "app/emotion/__init__.py": "e45434b3fdab3dad95a63fdd3a1a7abac5d70073d3f57f8c0555592cfd94a2aa",
+    "app/emotion/analyzer.py": "86e35703c41c1532d21d82307f2122c76e3004196f8e8ad1d3d2796d05e10877",
+    "app/emotion/intent.py": "572445a637655489c3e10789440bd856ebce17d271a14ffc410f8f639490360c",
+    "app/emotion/lexicon.py": "9f69d38695b677a1733cf5f9f390123801346b7cfd06f98ca60fbd2c7ecefb89",
+    "app/emotion/llm.py": "cd41ee27d0fb94275d06df0e904e4d43c25c56f497e608c2a7a2cb5ce13a4871",
+    "app/emotion/rule_engine.py": "25704bf57f7b469e7e35cf349e0cbd654bee7f1b4fa87093945da898aa7ae9d8",
+    "app/fortune/__init__.py": "e7375532124ab469d3fd9dcb82674cb4e9aab8d26d79cfa1df23d76e51f5d660",
+    "app/fortune/bazi.py": "7b3a1f5543128152a80c4213117c2de66c3001ca9d4a0b6d39eddb65ec7a057f",
+    "app/fortune/daily.py": "cfc993a500263c2d61d1e3b4d1a194eab18c3ecb3ecbfb35e2be78b1103655d8",
+    "app/fortune/ziwei.py": "a0aea91631cb602f1deecbe905aae767bd0f27548b234dc87a5e191737e20584",
+    "app/knowledge_data.py": "4261a664e77714c5a454e3c7af3a74a76d1e9093c51defb97b4d786c3e57f0f0",
+    "app/logging_setup.py": "a4ad829429d1c17f890becef1356cfffd040360ea047ab019b7a1bcc4eabc3eb",
+    "app/main.py": "f36f3a48f4b878df8d6f83a1302813f1d12a897478f7a4d862eae11e3c964e3c",
+    "app/models.py": "e72fafbf4c5a1f83c24da2202e57469d87f7942a86cf1922234fa1f5193038cb",
+    "app/observability/__init__.py": "94271aff3b57444a00ae6518f0c87ab91d414f30b0db604580c442ea312438cf",
+    "app/observability/circuit.py": "6e80f45c2c951ffff6a798f86582bd54c3bc4d0e69d55de6252b9a56f2fa355b",
+    "app/observability/drift.py": "ef7e6af1e5b2eb0e286dd51f498ba4919271cf255477df6a8427dd49b175743a",
+    "app/observability/metrics.py": "86ccce1e65e67341ea66554a2067d388a8fa5f37c84626090ef73b71e6427717",
+    "app/personas.py": "873169069787425ff42748393b1934c6ac8cf436bf57d315bbd619deabf3c776",
+    "app/routers/__init__.py": "e45434b3fdab3dad95a63fdd3a1a7abac5d70073d3f57f8c0555592cfd94a2aa",
+    "app/routers/admin.py": "5d81214d77c741f3c2a390d136e542433604fa6ed6afe8bc51e5a9feaeaf9b37",
+    "app/routers/auth.py": "c4051fe1195f557a29787b8fa9c6a023cefa77067c8c8a68173b88dd77056a2a",
+    "app/routers/chat.py": "a38b5639739562740ea9b2d35c513ca4bdc43330e196ebc1ff1a2d03af7b9e93",
+    "app/routers/emotion.py": "4912da00efcf3d5869c79be3f20a0f399e37e7946da0533a30c9c211667ac00e",
+    "app/routers/fortune.py": "52fc4f7dc3600e2ccaaa2df0b4e73cb4ee27490babcb4e984aa3d43b8dc7d917",
+    "app/routers/forum.py": "daf413fb0bea41335b2c9e8c5a977e69cbbe57f9a3a4ac93ed6f8d412f426437",
+    "app/routers/knowledge.py": "5e8286e5f5b19a04e95c11671b2062ddaef9779b8361982f6468139012ad2e36",
+    "app/routers/payments.py": "f0ec3d888f8b9de9660d7f1802d9700a0bdd7d6a4d8b327d300faaf9ac0cef9e",
+    "app/routers/points.py": "ead5fdf8f4dbd49ec8ddaa1d754d93a55da520f313c2db3ed8efeca903203249",
+    "app/routers/profile.py": "7fad82a5c8b3a366455aba4273a3b703d2028dea7c3a56d83841cb2f4b736206",
+    "app/schemas.py": "faa3a3b5411138434788232722c715f841f659baf9e86d0cf7437fe457ead1a2",
+    "app/security/__init__.py": "ce964edc9afc3ff57b189dffad57934ff1d8b2509c96c2bcf6b78bace5a096ec",
+    "app/security/rate_limit.py": "391384b8332470a8fca13e07325274cc41db1f50f4a317dfbccca61fca190586",
+    "app/seed_demo.py": "66f04a4cdd28e9d550a68acfc19e67d7c1868db4ffe6a252a58db9655db6e656",
+    "app/services/__init__.py": "e45434b3fdab3dad95a63fdd3a1a7abac5d70073d3f57f8c0555592cfd94a2aa",
+    "app/services/chat_service.py": "d44841ad46f9c4902e2cbf5d0c9c13beddcb73949364bf4c85ba42f1abbec034",
+    "app/services/demonstration_service.py": "0d89e8d30cb3d86dbc36680afd7d5201d591b56df99b3f7baf50abeb3f4063d7",
+    "app/services/dialog_flow.py": "d5ce1dafa5113fce050f76e3b4a122cdfe9d990aa0430353d8ee73f1aa155193",
+    "app/services/dialog_policy.py": "b2d5857b81990cf359304db5f7d5d6c5e03dfaef87ea3a0d7888e23d38959e2d",
+    "app/services/dialogue_engine.py": "86beddb9c0aade0af1eb625da919e27850b4e6292a9b363997b537d2dcaa7a76",
+    "app/services/emotion_service.py": "50265d6f1ad93e0fc1cdced74286048ace0e59d86cf89a74138df14951781945",
+    "app/services/healing_templates.py": "ec92855ad385ef6177214bd74df2ec30081b346f1c3cb5f684d0e5ed869c6235",
+    "app/services/knowledge_retrieval.py": "1c7522f0cc92084b1281b2a255b4ea9dec26383c4c8335db5dd3b2569d61bc88",
+    "app/services/llm_client.py": "a4b57d198e646beaf5367a53db503b4e6736b349bccc2bfffb5b8966731bcfad",
+    "app/services/llm_models.py": "bcc8d448f7911ee65c4ed1526c17b80340ce5cd2e00d300a9fdc0af1ef65ce7e",
+    "app/services/llm_reply.py": "71c6fe1a1d12769bd9c7535d1022dad5b60ed2348611dc048dc91340151318eb",
+    "app/services/llm_usage.py": "c5b8ce2db031e5e7b12c14529ba88a56947f48a5017e114275ef290d0952d6ce",
+    "app/services/media_service.py": "732ad0c89bef51e6b542670f244ae5755e25856c2c675cf249e37bf24f63674c",
+    "app/services/memory_engine/__init__.py": "a1ccd21765d621ba668c091b7582b45141c4efd234dc754327f0b6e4789ed35a",
+    "app/services/memory_engine/consolidation.py": "cc5c801defbb2cf2a74a1d22c5daab35bb22e3b0dc96b4d8644e5b23ffd46c31",
+    "app/services/memory_engine/extractor.py": "c88825ea4c952a8248d277e991b4aa028fef9b258224b70a1c96575cd371d6a0",
+    "app/services/memory_engine/prompt_builder.py": "629bf5e82fd7fb992c1904220bb9a73244006a5c7e2a68b7ce051d9c41eb6b9d",
+    "app/services/memory_engine/README.md": "a557676174439997b92a7471cf6abce071e859dc1fa22e911acd5923d4f8b894",
+    "app/services/memory_engine/repository.py": "8de159555862e8e9c28323dee936e63316ca5756db72371db5a8f1f5618df8b3",
+    "app/services/memory_engine/retriever.py": "e3ba61b8dcc417d5acbf6a827c1167c5d43f612af6c5d17683f300accb33cadb",
+    "app/services/memory_engine/schemas.py": "abd45547deeea62c5f650aee39e5709dc3ad7c6347eafdde371621ab4bb2adb0",
+    "app/services/persona_demos.json": "0cf53b9c4f801b3b3638328e868540ff7df85b147c7ac6fb9beebd1458e3db09",
+    "app/services/persona_memory_service.py": "742968afe25857f1476e1de968e4566db518756e8b6a4347fdbe62e6de0c0d1a",
+    "app/services/personality_engine/__init__.py": "ade5b97d3945fe58a94086ad6d35961bfb7c6391bff45a6606bf35b070fe5c9e",
+    "app/services/personality_engine/__main__.py": "bf9926c0b11f45046cfad3817bf523892bb978100721fca708cfd7347998d8e1",
+    "app/services/personality_engine/loader.py": "b984dc9c47460f3696463a682a871e6c2d02808832d064271763d02b5499f1b5",
+    "app/services/personality_engine/schema.py": "2d74ae5b8cdc1496c2ecdea9560dfc904e74609f6995af42c30a4f6566478c50",
+    "app/services/personality_engine/validator.py": "48a559beae9bd7b320f1ba33a0131ecdfd7d3b929f35dc899f6c0ad94e8c2581",
+    "app/services/points_service.py": "3d1a432b4f1a3a49cb95b1b2d5e807ea1fb72b40e13ffa5720d7810adf012ca8",
+    "app/services/profile_service.py": "d4c63d96cd5a18e55a17cf9546ac84bef10742fe6239295a0f2b47ce8aff0f8d",
+    "app/services/relationship.py": "91189cb0f486fbe306f7f50d987a4a87b314a61bd47694e65b362777dfcd4018",
+    "app/services/response_focus.json": "281c2ee4c0e4d48017a6282ea72212ebcb8b18a0e12a6164b47aace8dedfd2b4",
+    "app/services/response_focus.py": "e2600d39d7d5b3bbb1631b412a85b9da6c22ac10e227ae16c62ca05704cd6dd9",
+    "app/services/role_attention.py": "0170336a36a8fc277c8581493051bb840b3092bcad42467264dfac233b8bc4fe",
+    "app/services/role_card.py": "4a28c1450c536c36b3c4716667ed18a83fe10774f8c5f5b851d0f2f93f7fa270",
+    "app/services/role_cards/nuan.json": "bf3547520fb7ea7497412cc1b74117efa7a90c9935810c74e0c637348aa1b242",
+    "app/services/role_cards/yui.json": "0ffba8cef515297bc087520de5fefb34bfcba69efa36ad7998e97395a3a798a6",
+    "app/services/role_preferences.py": "c28c0261de49878257fef00dd35e84d447a60c37b7c816cd9fa46204d808a99b",
+    "app/services/semantic_understanding/__init__.py": "f6d207c45a3b44714b35499247224b9e122b2e3feb33bd22e36d83a6caf79bda",
+    "app/services/semantic_understanding/analyzer.py": "973d939cf6cf5e43683ffb7d768eb514591f20b9dd39161c1414f10cdbd2ec60",
+    "app/services/semantic_understanding/prompts.py": "87e584f6cdf2daddf5b97ce908a0826dada21b50027e43d22378d935e274fa24",
+    "app/services/semantic_understanding/README.md": "2099ad19127166116cb55cb6a8f8e8fd5c26d57b322688f00c7738eca7374b2c",
+    "app/services/semantic_understanding/rules.py": "4e17017ec9f7e3b080592b60749e60a3a2fb78f6a8d994fe5b0788cd3f201aeb",
+    "app/services/semantic_understanding/schemas.py": "d8990aaeffbb68cce80418a8a144f8125c3fbfd3f5211651784b43cda9315a94",
+    "app/services/tracer.py": "a967d000b313a0fc2849247d07db8b57a8bb8721cac683ff28b4e56c5f163989",
+    "app/services/turn_plan.py": "83db0981634b005486846ace40def245986b3bc6f9f59b4ee183ca16e48c6310",
+    "app/services/wiki_service.py": "ff4cd265628fc34701234558d54fbce320664bdc82a5cde0f04431d62943eb99",
+    "app/timeutil.py": "5f807efe346dd5fced6f87da779ca6c2f95a43d6e49f211d3e7889be27c162b7",
+    "prompts/personas.md": "aede11c53b225ecd62adf37b164203464d971b070dff6cf2afbf64a86baffdad",
+    "prompts/personas_v3_drafts/anime.json": "65bcace600358f49a11086f31da681f22a37d755f49fcf6d217f06f66ad5406d",
+    "prompts/personas_v3_drafts/danheng.json": "ca119cc05d39aa2229cf1c0ed275d8098acb13807f9217a84ea9790e1ecb96aa",
+    "prompts/personas_v3_drafts/furina.json": "70776c3f2da8b156d8c04c5ab333dc2eed798f3f1f3da646f0a9f08ed2027eff",
+    "prompts/personas_v3_drafts/ganyu.json": "0079a2403cec06241d54755598374118fb28bfbcd500f33daa79b3e7d6e41968",
+    "prompts/personas_v3_drafts/heal_anx.json": "8078f0ab8aa3e9b26b474cccb1fc0936d4766e86c1fc057055ce9c9694cb3bbf",
+    "prompts/personas_v3_drafts/heal_bip.json": "bae418ccc5fa93a23d05e9df663cbd97b4b9875c6a06308684c4dcd218d463a4",
+    "prompts/personas_v3_drafts/heal_dep.json": "a4ba704760bcf6a31f9102b8e5111b0b29e573ea85b76ab13fdc29a6512adb43",
+    "prompts/personas_v3_drafts/heal_eat.json": "1ac2e8bd818593b2aca3df0e45c1ad4d7815fecdf359c182c725e4fe5f982424",
+    "prompts/personas_v3_drafts/heal_ocd.json": "970da1422fedfd58a31aa68b5c1b720212a2e2a7c07f98f06a973a98155eb13d",
+    "prompts/personas_v3_drafts/heal_ptsd.json": "dcd2482fd171f3c87c3e8b27c82abfe56149338bd41384cdb10aad1e403b9cc3",
+    "prompts/personas_v3_drafts/heal_soc.json": "a006183abc9b02bc40f449682f8697c4b7857c4f5672faf149db2ad5c554583c",
+    "prompts/personas_v3_drafts/hinata.json": "56290282f4bad36104adf06ba7c77168f6b32c87a71beea6d2b2e35e23a663a2",
+    "prompts/personas_v3_drafts/hutao.json": "be7b77de87d48e87b1b657d01c587f7d27b3421079177d808e642b38a5163627",
+    "prompts/personas_v3_drafts/kakashi.json": "6f537bfbfcc60fac6de7c9476192e34b29f20aa5c39d97b4c7d970a5e26cd3bf",
+    "prompts/personas_v3_drafts/klee.json": "8b853123495d25647f54b16243d429d236aa18a83979e90bb667abe0a536cc3c",
+    "prompts/personas_v3_drafts/mama.json": "c898a5f1369113e0ed586248d011da682be6ed03fd004c73d861272de3d663d8",
+    "prompts/personas_v3_drafts/march7.json": "83be74031409b2db9653313b8bb09bb3ad08b8314fbd0acae0cd2b37d6e002ad",
+    "prompts/personas_v3_drafts/nahida.json": "767716d46f9484b878a3579323a86886315cdb9cdd171a538865e06413236931",
+    "prompts/personas_v3_drafts/naruto.json": "536f7b993e76042a56bffb948bf415ac76a368e78650420f6f41fb5861090f10",
+    "prompts/personas_v3_drafts/nezuko.json": "d2166c6e61e5ff05d3b47d5fb8b616922cf06a4f78430cb80da9ef89933b806e",
+    "prompts/personas_v3_drafts/nuan.json": "c6a21e74ea8b77d796224f7fd4ab469975ea45dc09a566bbd3fc6e6496ca7ad2",
+    "prompts/personas_v3_drafts/paimon.json": "abedc47f1645a8bede0826a7fff30fc03629f4eb3471b8651f742c256d0a4a45",
+    "prompts/personas_v3_drafts/raiden.json": "70ea5a2ac4d06c7056790fc03a864e011cf1151ceed029c601bcda35928f46a1",
+    "prompts/personas_v3_drafts/sakura.json": "e80c5a11630f958db5f060d0070ecfdc5fb4ea16f4c16ecb754795623d026588",
+    "prompts/personas_v3_drafts/sister.json": "656a651ca288034a4429db5b9121e36501054cd4deaea5775705a6d8167f5304",
+    "prompts/personas_v3_drafts/succubus.json": "bce9848f2a1dae19a58082d921f5ba06b584491c940b35ffec1d2269131bea52",
+    "prompts/personas_v3_drafts/venti.json": "632701711133069e71c9072e1255b09632f472ea9599cd713a4b0ad709848b30",
+    "prompts/personas_v3_drafts/xiaomei.json": "05b172dd9738c7dddee712d6d1b67f7bf1fc9a1dfe9e68250243c72c3bf2fd77",
+    "prompts/personas_v3_drafts/yui.json": "42a7cff6a85545ee0cae6d26d3ed2088eb55640bff81c4d1ac6008ba6683ce01",
+    "prompts/personas_v3_drafts/zhongli.json": "80a5d23384a897e30696303cbdb2c1a102f941bf3da0e8c42e787966b73012a2",
+    "seed/llm_models.json": "ff0f754697f17f1e809dbc4fa2d999f4890448df41335ef9b11f9396fb7451a5"
+  },
+  "restore": {
+    "app/config.py": [
+      [
+        129,
+        130,
+        []
+      ],
+      [
+        131,
+        132,
+        []
+      ]
+    ],
+    "app/routers/admin.py": [
+      [
+        1104,
+        1105,
+        []
+      ],
+      [
+        1119,
+        1124,
+        []
+      ]
+    ],
+    "app/services/chat_service.py": [
+      [
+        354,
+        355,
+        []
+      ],
+      [
+        588,
+        590,
+        []
+      ]
+    ],
+    "app/services/dialog_policy.py": [
+      [
+        233,
+        238,
+        []
+      ],
+      [
+        244,
+        247,
+        []
+      ],
+      [
+        321,
+        324,
+        [
+          "                           and turn_plan.recipient_draft(own_text))\n"
+        ]
+      ],
+      [
+        325,
+        326,
+        [
+          "    allow_advice = behavior == \"help\"\n"
+        ]
+      ]
+    ],
+    "app/services/dialogue_engine.py": [
+      [
+        160,
+        161,
+        [
+          "                     \"按收件人身份和指定语气代写。事实只取用户原话，以最新更正为准。\"\n"
+        ]
+      ]
+    ],
+    "app/services/llm_reply.py": [
+      [
+        11,
+        13,
+        [
+          "from . import llm_client, response_focus, role_card\n"
+        ]
+      ],
+      [
+        39,
+        41,
+        []
+      ],
+      [
+        69,
+        89,
+        []
+      ],
+      [
+        97,
+        98,
+        [
+          "        for segment in re.findall(r\"[^？?]*[？?]\", text):\n"
+        ]
+      ],
+      [
+        100,
+        101,
+        [
+          "            if policy.get(\"card\", {}).get(\"recipient_draft\") and re.search(\n",
+          "                    r\"(?:^|[。！\\n，,])\\s*(?:请问|烦请|能否请|您|贵方|贵司|贵店|贵校|贵院|\"\n",
+          "                    r\"(?:我)?想(?:再)?(?:确认|咨询|请问|问一下)(?=[^。！？?\\n]{0,36}(?:能否|可否|能不能|可不可以|是否|吗)))\"\n",
+          "                    r\"[^。！？?\\n]{0,60}[？?]$\", segment) and not re.search(\n",
+          "                        r\"你(?!好|们)|用户|这样写|这样发|还需要|要我|修改|满意|改一改|补充一下|语气|这个版本|这样(?:行|可以)吗\",\n",
+          "                        segment.split(\"。\")[-1]):\n"
+        ]
+      ],
+      [
+        167,
+        170,
+        []
+      ],
+      [
+        173,
+        199,
+        []
+      ],
+      [
+        208,
+        221,
+        [
+          "    evidence = \"\\n\".join([m[\"content\"] for m in (history or []) if m.get(\"role\") == \"user\"][-3:]\n",
+          "                         + [user_message])\n"
+        ]
+      ],
+      [
+        222,
+        224,
+        []
+      ],
+      [
+        263,
+        264,
+        []
+      ]
+    ],
+    "app/services/response_focus.py": [
+      [
+        111,
+        177,
+        []
+      ],
+      [
+        179,
+        180,
+        [
+          "    table = _profiles().get(pid, {}).get(\"approaches\")\n"
+        ]
+      ],
+      [
+        195,
+        196,
+        [
+          "    value = _profiles().get(pid, {}).get(\"voice\")\n"
+        ]
+      ],
+      [
+        237,
+        238,
+        [
+          "    profile = _profiles().get(action[\"id\"])\n"
+        ]
+      ]
+    ],
+    "app/services/semantic_understanding/rules.py": [
+      [
+        205,
+        206,
+        []
+      ]
+    ],
+    "app/services/turn_plan.py": [
+      [
+        0,
+        1,
+        [
+          "\"\"\"Shared selection and rendering of one turn for the six focus profiles.\n"
+        ]
+      ],
+      [
+        44,
+        66,
+        []
+      ],
+      [
+        67,
+        68,
+        [
+          "    return bool(_RECIPIENT.search(clean) and not re.search(\n"
+        ]
+      ],
+      [
+        74,
+        75,
+        [
+          "            and pid in response_focus.comparison_roles())\n"
+        ]
+      ],
+      [
+        151,
+        154,
+        []
+      ]
+    ]
+  }
+}

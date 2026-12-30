@@ -87,6 +87,7 @@ def test_voice_stays_distinct_without_a_lens_and_opt_out_works(monkeypatch):
         assert a["voice"] in ctx
         voices.add(a["voice"])
     assert len(voices) == 6
+    monkeypatch.setattr(settings, "ROLE_FOCUS_ALL_ENABLED", False)
     assert "delivery" not in plan(msg, pid="anime")[1]["card"]
     monkeypatch.setattr(settings, "TURN_PLAN_ENABLED", False)
     _, old, _, _ = plan("我想参加，又怕时间冲突。", intent="求助", act="help")

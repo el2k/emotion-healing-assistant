@@ -1,0 +1,228 @@
+{
+  "summary": {
+    "pairs": 30,
+    "comparisons": 420,
+    "eligible": 137,
+    "hits": 127,
+    "misses": 10,
+    "issues": {
+      "prior_primary": 2,
+      "unsupported": 7
+    },
+    "ambiguous": 14
+  },
+  "failures": [
+    {
+      "case": "preference.b",
+      "role": "nuan",
+      "prior": true,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": null,
+      "candidates": [],
+      "ambiguous": false,
+      "issues": [
+        "prior_primary"
+      ],
+      "behavior": "chat",
+      "subject": "self",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "preference.b",
+      "role": "yui",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "preference",
+      "candidates": [
+        "preference"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "self",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "preference.b",
+      "role": "hinata",
+      "prior": true,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": null,
+      "candidates": [],
+      "ambiguous": false,
+      "issues": [
+        "prior_primary"
+      ],
+      "behavior": "chat",
+      "subject": "self",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "preference.b",
+      "role": "zhongli",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "preference",
+      "candidates": [
+        "preference"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "self",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "rumor.a",
+      "role": "nuan",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "joy",
+      "candidates": [
+        "joy"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "rumor.a",
+      "role": "yui",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "joy",
+      "candidates": [
+        "joy"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "rumor.a",
+      "role": "mama",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "joy",
+      "candidates": [
+        "joy"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "rumor.a",
+      "role": "sister",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "joy",
+      "candidates": [
+        "joy"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "case": "rumor.a",
+      "role": "hinata",
+      "prior": false,
+      "scene": "日常分享",
+      "eligible": false,
+      "cue": "joy",
+      "candidates": [
+        "joy"
+      ],
+      "ambiguous": false,
+      "issues": [
+        "unsupported"
+      ],
+      "behavior": "chat",
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "limits": [],
+      "permissions": [
+        false,
+        true,
+        false
+      ]
+    }
+  ]
+}

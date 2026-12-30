@@ -158,7 +158,7 @@ def enrich(card, frame, message, prior, state, decision, history):
         lines.append("对方还在犹豫，别列利弊、替人选择、支招或提前庆祝。")
     elif mode == "draft" and action.get("recipient_draft"):
         lines.append(("正文只写一句。" if action["one_sentence"] else "") +
-                     "按收件人身份和指定语气代写。事实只取用户原话，以最新更正为准。"
+                     "按收件人身份和指定语气代写，只输出正文，不加前言、占位符或修改建议。续改时交付完整新稿，事实只取用户原话，以最新更正为准。"
                      "不把助手曾提的方案当作用户要求，省去没说过的时段、偏好、承诺和认错。")
     elif action.get("feasibility"):
         lines.append("先回答用户最后问的可行性，说明能确定到哪一步，别跳到安排步骤或仅安慰。")

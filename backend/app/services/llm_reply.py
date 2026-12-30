@@ -9,7 +9,8 @@ from time import perf_counter
 import re
 
 from .. import personas
-from . import llm_client, response_focus, role_card
+from ..config import settings
+from . import llm_client, reply_grounding, response_focus, role_card
 
 
 _WEIGHING_REPLIES = {
@@ -36,6 +37,8 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
               memory_events: list[dict] | None = None) -> str:
     if policy:
         card = policy.get("card") or {}
+        if card.get("recipient_draft"):
+            return "这次没能生成可靠的正文。请稍后重试。"
         if "self_correction" in card.get("fact_limits", ()):
             return "好，按你刚说的来。"
         if card.get("delivery") == "weighing":
@@ -64,6 +67,26 @@ def _fallback(persona_id: str, emotion: dict, recent_replies: list[str],
     return personas.fallback_reply(persona_id, emotion, recent_replies=recent_replies)
 
 
+_RECIPIENT_QUESTION = re.compile(
+    r"(?:^|[。！\n，,])\s*(?:请问|烦请|能否请|您|贵方|贵司|贵店|贵校|贵院|"
+    r"(?:我)?想(?:再)?(?:确认|咨询|请问|问一下)(?=[^。！？?\n]{0,36}(?:能否|可否|能不能|可不可以|是否|吗)))"
+    r"[^。！？?\n]{0,60}[？?]$")
+_EDITOR_QUESTION = re.compile(
+    r"你(?!好|们)|用户|这样写|这样发|还需要|要我|修改|满意|改一改|补充一下|语气|这个版本|这样(?:行|可以)吗")
+
+
+def _outgoing_question(segment, card, first):
+    if not card.get("recipient_draft") or _EDITOR_QUESTION.search(segment.split("。")[-1]):
+        return False
+    if _RECIPIENT_QUESTION.search(segment):
+        return True
+    # Bare questions require an explicit request to ask the recipient. Keep
+    # this exception local to logistical questions, not follow-ups to the user.
+    return bool(first and card.get("ask_recipient") and re.search(
+        r"(?:营业|开门|有空位|能否|能不能|可否|可不可以|是否|几点|有名额|方便吗|由谁|谁来|谁承担)[^。！？?\n]{0,32}[？?]$",
+        segment) and not re.search(r"我帮|帮你|我来|换个|改成|写成|加上|这(?:句|样|段)|您觉得|文案", segment))
+
+
 def _policy_violation(text: str, policy: dict | None) -> str:
     """生成后底线校验；区分否定提及、修辞问句和真正对用户的追问。"""
     if not policy:
@@ -72,14 +95,10 @@ def _policy_violation(text: str, policy: dict | None) -> str:
             and re.search(r"(?:^|[，。！!\s])(?:宝贝|乖乖|亲爱的|小可爱|孩子|丫头|乖女儿|乖儿子|小笨蛋)|(?:妈|姐|哥哥|姐姐|妈妈)(?:在呢|抱抱|心疼|替你|给你|陪你)", text)):
         return "distance"
     if not policy.get("allow_question", True):
-        for segment in re.findall(r"[^？?]*[？?]", text):
+        for index, segment in enumerate(re.findall(r"[^？?]*[？?]", text)):
             # Only a question in a requested outgoing message can address
             # its recipient. Check every question, including trailing ones.
-            if policy.get("card", {}).get("recipient_draft") and re.search(
-                    r"(?:^|[。！\n，,])\s*(?:请问|烦请|能否请|您|贵方|贵司|贵店|贵校|贵院)"
-                    r"[^。！？?\n]{0,60}[？?]$", segment) and not re.search(
-                        r"你(?!好|们)|用户|这样写|这样发|还需要|要我|修改|满意|改一改|补充一下|语气",
-                        segment.split("。")[-1]):
+            if _outgoing_question(segment, policy.get("card", {}), index == 0):
                 continue
             rhetorical = bool(re.search(r"为什么|凭什么|谁说|哪有|难道", segment))
             addressed = bool(re.search(r"你|您|大家觉得|各位", segment))
@@ -146,9 +165,38 @@ _DRAFT_CHECKS = (
      r"认错|道歉|致歉|我的责任|我有责任|我(?:的)?(?:失误|疏忽|疏漏|错了)|承担责任"),
     (r"我(?:一定|会(?!前|上|后|议)|保证|承诺)|我将(?:会|在|把|尽快)|(?:后续|接下来|稍后|回头|之后).{0,5}我(?:再|会|来|把|跟进|整理|补|发|做|改)|我(?:整理|提交|发给|补发|尽快)",
      r"承诺|我会(?!前|上|后|议)|我将|我保证|保证书|表态|我(?:来|整理|提交|发给|补发|尽快)|后续我"),
+    (r"(?:工作|交接|进度|任务).{0,6}已(?:经)?(?:提前)?(?:做好|安排|完成|交接)|不(?:会)?影响(?:工作|进度|整体安排)",
+     r"已(?:经)?(?:提前)?(?:做好|安排|完成|交接)|不(?:会)?影响"),
+    (r"(?:单据|单子|凭证|记录).{0,12}(?:费用|金额|明细)", r"费用明细|金额|单据.{0,8}费用"),
     (r"附件|附上|随附|附当时|[Xx某]+月|[Xx某]+日", r"附件|附上|随附|占位符"),
     (r"处理方案|应对方案|整改方案|补救措施|预防措施|应对思路", r"方案|措施|应对|解决办法"),
 )
+
+
+_WEEKDAY = re.compile(r"(?:周|星期|礼拜)([一二三四五六日天])")
+_EXCLUDED_DAY = re.compile(r"(?:不是|并非|不要|不在|不选|不去|排除|取消|别选)\s*$")
+
+
+def _conflicting_day(draft, messages):
+    """Compare a single explicit target weekday. Skip multi-date schedules."""
+    def days(text):
+        return {m[1].replace("天", "日") for m in _WEEKDAY.finditer(text)
+                if not _EXCLUDED_DAY.search(text[:m.start()])}
+
+    written = days(draft)
+    if not written:
+        return False
+    for index, text in enumerate(reversed(messages)):
+        if index and re.search(r"换个话题|另外一件事|另一个话题", text):
+            break
+        if _WEEKDAY.search(text):
+            if index and not re.search(r"改|更正|记错|说错|弄错|记岔|不是|定在|确定|才对", text):
+                break
+            target = days(text)
+            return len(target) == 1 and bool(written - target)
+        if re.search(r"换个话题|另外一件事|另一个话题|不提日期|不写时间", text):
+            break
+    return False
 
 
 def _needs_revision(text, policy, history, user_message):
@@ -158,9 +206,22 @@ def _needs_revision(text, policy, history, user_message):
     fact_error = response_focus.fact_revision(text, card, user_message, history)
     if fact_error:
         return fact_error
-    evidence = "\n".join([m["content"] for m in (history or []) if m.get("role") == "user"][-3:]
-                         + [user_message])
+    if (settings.REPLY_GROUNDING_ENABLED
+            and card.get("delivery") in ("standard", "observation", "voice")
+            and card.get("id") in response_focus.active_roles()
+            and policy.get("behavior") in ("chat", "celebrate", "listen")
+            and card.get("move") not in ("quiet", "space", "chat")
+            and not card.get("masked") and not card.get("focus_shift")
+            and not card.get("one_sentence") and not card.get("recipient_draft")
+            and card.get("subject") not in ("quoted", "fictional")):
+        reason = reply_grounding.check(text, user_message)
+        if reason:
+            return reason
+    user_turns = [m["content"] for m in (history or []) if m.get("role") == "user"][-3:] + [user_message]
+    evidence = "\n".join(user_turns)
     if card.get("recipient_draft"):
+        if _conflicting_day(text, user_turns):
+            return "核对用户最近一次明确指定的星期，保留未改的数量和条件，舍弃旧日期。只写正文。"
         # Calendar qualifiers are easily fabricated even with the right date.
         periods = re.findall(r"凌晨|早上|上午|中午|下午|傍晚|晚上|夜里|(?<=[一二三四五六天日号])晚(?!会|点|餐)", text)
         if any(period not in evidence for period in periods):
@@ -200,6 +261,7 @@ async def _revise_if_needed(reply, messages, policy, history, user_message, mode
     if _needs_revision(fixed, policy, history, user_message):
         fixed = None
     return fixed or "", {"usage": usage, "success": bool(fixed) and not _policy_violation(fixed, policy), "reason": reason,
+                         "grounding": reply_grounding.REASONS.get(reason),
                          "duration_ms": round((perf_counter() - started) * 1000)}
 
 

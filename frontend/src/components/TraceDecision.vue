@@ -37,6 +37,7 @@
       <template v-if="reply.revision">
         <dt>重写检查</dt>
         <dd>{{ reply.revision.accepted ? '已采用重写' : '重写未采用' }}
+          <template v-if="grounding[reply.revision.grounding]"> · {{ grounding[reply.revision.grounding] }}</template>
           <template v-if="reply.revision.duration_ms != null"> · {{ reply.revision.duration_ms }} ms</template>
           <template v-if="reply.revision.tokens != null"> · {{ reply.revision.tokens }} tokens</template>
           <div v-if="revisionReason">{{ revisionReason }}</div>
@@ -56,6 +57,7 @@ const flow = computed(() => node('DIALOG_FLOW')?.detail || {})
 const semantic = computed(() => node('SEMANTIC')?.output || {})
 const reply = computed(() => node('LLM_REPLY')?.detail || {})
 const revisionReason = computed(() => node('LLM_REPLY')?.output?.revision)
+const grounding = { personal_trait: '性格推断缺少依据', mental_state: '内心推断缺少依据' }
 const demo = computed(() => node('ROLE_DEMO')?.output || {})
 const stages = { first_meeting:'初识', familiar:'逐渐熟悉', trust:'用户表达信任', user_distance:'保持距离' }
 const subjects = { self:'用户本人', other:'其他人', mixed:'多人事件', quoted:'引述', fictional:'虚构情境', unknown:'主体未确定' }
@@ -75,7 +77,7 @@ const reasons = {
   tentative_outcome:'结果尚属推测，暂不按喜讯庆祝',
   invited_question:'用户明确邀请提问',
   explicit_close:'用户希望结束对话', explicit_quiet:'用户想安静一会儿', explicit_topic_switch:'用户要求转换话题',
-  user_correction:'用户修正了前面的说法', explicit_help:'用户明确请求帮助', explicit_listen:'用户希望先听完或暂时不要建议',
+  user_correction:'用户修正了前面的说法', explicit_help:'用户明确请求帮助', outgoing_draft:'用户明确要求代写或继续修改发给他人的正文', explicit_listen:'用户希望先听完或暂时不要建议',
   focus_shift:'用户在解释自己更在意的部分', reported_assistance:'用户在讲述他人提供的帮助',
   weighing:'用户提到想做的事和顾虑，尚未请求建议',
   definition_request:'用户在询问概念含义', reported_opinion:'转述他人的意见，不代表本人求助',

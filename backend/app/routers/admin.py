@@ -1102,6 +1102,7 @@ class PersonaMarkdownIn(BaseModel):
 class PersonaSimulationIn(PersonaMarkdownIn):
     messages: list[str] = Field(min_length=1, max_length=6)
     compare_focus: bool = False
+    compare_all: bool = False
 
 
 @router.post("/prompts/persona/{pid}/simulate")
@@ -1116,6 +1117,11 @@ def simulate_role(pid: str, data: PersonaSimulationIn):
         result = dialogue_engine.preview(pid, draft["rhythm"], data.messages)
         if data.compare_focus:
             roles = response_focus.comparison_roles()
+            if data.compare_all:
+                available = set(response_focus.active_roles())
+                roles = [p["id"] for p in personas.PERSONAS if p["id"] in available
+                         and settings.persona_enabled(p["id"], settings.DIALOG_POLICY_PERSONAS)]
+                roles.sort(key=lambda role: role != pid)
             if not roles or not settings.RESPONSE_FOCUS_ENABLED:
                 raise ValueError("当前未启用角色回应重点对比")
             for role in roles:

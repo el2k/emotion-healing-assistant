@@ -1076,7 +1076,7 @@ def policy_fallback_reply(persona_id: str | None, emotion: dict, policy: dict,
             return "可以只留一句：“不用急着回我，等你想聊了再找我。”"
         if policy.get("allow_question") and re.search("分析|理清|怎么办", text):
             return "我现在只能做简单的梳理。你最想先弄清哪一件事？"
-        return "这会儿我没法可靠地完成这个请求，等模型连接恢复后可以再试。"
+        return "这次我没能可靠地完成你的请求。"
 
     p = get(pid) or _BY_ID["nuan"]
     polarity = emotion.get("polarity")

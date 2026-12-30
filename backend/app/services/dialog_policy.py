@@ -231,12 +231,20 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
     if question_now:
         state["question_preference"] = question_now
 
+    # Retain only a one-turn task marker, never draft text or recipient details.
+    drafting = bool(frame and turn_plan.enabled(persona_id) and not ironic
+                    and not frame.topic_refused and not frame.silence_requested
+                    and turn_plan.draft_request(
+                        own_text, isinstance(previous_state, dict) and previous_state.get("draft_role") == persona_id))
     if is_close:
         behavior, reason = "close", "explicit_close"
     elif frame and frame.silence_requested and advice_now != "allowed":
         behavior, reason = "listen", "explicit_quiet"
     elif is_switch:
         behavior, reason = "switch_topic", "explicit_topic_switch"
+    elif drafting:
+        behavior, reason = "help", "outgoing_draft"
+        state["correction"] = None
     elif is_repair:
         behavior, reason = "repair", "user_correction"
         state["correction"] = None
@@ -311,9 +319,11 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
             and tentative_only(own_text)):
         behavior, reason = "listen", "tentative_outcome"
     recipient_draft = bool(frame and behavior == "help" and turn_plan.enabled(persona_id)
-                           and turn_plan.recipient_draft(own_text))
+                           and (drafting or turn_plan.recipient_draft(own_text)))
+    if recipient_draft:
+        state["draft_role"] = persona_id
     direct = recipient_draft or _is_direct_composition(own_text)
-    allow_advice = behavior == "help"
+    allow_advice = behavior == "help" and not (recipient_draft and state["advice_preference"] == "declined")
     allow_question = False
     if behavior in ("help", "chat") and state["question_preference"] != "declined":
         if _recent_question_streak(recent_replies) < 2:

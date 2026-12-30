@@ -9,7 +9,7 @@
         可用线索：{{ (plan.response_focus.candidates || []).map(key => cues[key] || key).join('、') }}。
         按角色偏好选用「{{ cues[plan.response_focus.cue] || plan.response_focus.cue }}」
       </small>
-      <small v-if="!plan.response_focus.matched">未提到更具体的线索，采用保守表达</small>
+      <small v-if="!plan.response_focus.matched">未选用具体线索，采用保守表达</small>
     </div>
     <div v-if="limits.length"><b>事实边界</b> · {{ limits.join('，') }}</div>
   </div>

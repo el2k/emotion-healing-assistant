@@ -352,6 +352,7 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                     personality, frame, content, previous or {}, next_policy_state, decision, history)
         # 保留原有连续低落时的可选资源卡。拒绝建议、要求安静或换话题时不推送。
         offer_resource = (decision is not None and persona_id not in dialog_policy.PILOT_PERSONAS
+                          and not decision.get("recipient_draft")
                           and decision["behavior"] in ("listen", "help")
                           and next_policy_state.get("advice_preference") != "declined"
                           and next_policy_state.get("question_preference") != "declined"
@@ -585,6 +586,8 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 "tokens": (revision.get("usage") or {}).get("total_tokens"),
                 "accepted": reply_source == "llm",
             }
+            if revision.get("grounding"):
+                span.detail["revision"]["grounding"] = revision["grounding"]
     if high_risk and reply_source == "template":
         # 危机路径补一条降级节点，便于链路里看出回复来自安全模板而非 LLM
         with tracer.span(NODE_FALLBACK, input_data={"reason": "crisis_bottom_line"}) as sp:

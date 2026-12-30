@@ -117,7 +117,7 @@
                 {{ simulating ? '推演中…' : '推演对话' }}
               </button>
               <button type="button" class="a-btn compare-focus" :disabled="simulating || checking || !!personaError" @click="simulate(true)">
-                对比六个角色
+                对比全部角色
               </button>
               <p v-if="simulationError" role="alert">{{ simulationError }}</p>
               <template v-if="simulation">
@@ -158,8 +158,10 @@
               </div>
               <ResponseFocus :plan="row" />
               <section v-if="row.comparison?.length" class="focus-list">
-                <b>同一句话，各自关注什么</b>
-                <div v-for="person in row.comparison" :key="person.id">
+                <b>同一句话，各自关注什么 · {{ row.comparison.length }} 人</b>
+                <input v-model="comparisonSearch" type="search" aria-label="筛选对比角色" placeholder="按角色名或 ID 筛选" />
+                <small v-if="!compared(row.comparison).length">没有匹配的角色</small>
+                <div v-for="person in compared(row.comparison)" :key="person.id" :class="{ selected: person.id === current.readonly.id }">
                   <strong>{{ person.name }}</strong>
                   <span>{{ person.approach?.instruction || person.focus || person.voice || moves[person.move] || otherMoves[person.move] || '沿用共同策略' }}</span>
                 </div>
@@ -411,6 +413,11 @@ const behaviors = {listen:'倾听', help:'求助', chat:'闲聊', repair:'纠正
 const otherMoves = {quiet:'安静陪伴',goodnight:'晚安',answer:'直接回应'}
 const sample = ref('同事把我做的方案拿去汇报了，我很委屈。\n先别给建议，就想说说。\n现在帮我写一句回复。')
 const simulation = ref(null), simulationError = ref(''), simulating = ref(false)
+const comparisonSearch = ref('')
+function compared(people) {
+  const query = comparisonSearch.value.trim().toLowerCase()
+  return query ? people.filter(p => (p.name + ' ' + p.id).toLowerCase().includes(query)) : people
+}
 let simulationId = 0
 watch([sample, personaMd, section], ([value], [last]) => {
   simulationId++
@@ -420,6 +427,7 @@ watch([sample, personaMd, section], ([value], [last]) => {
   if (value === last && section.value === 'engine' && !dirty.value) simulate()
 })
 async function simulate(compareFocus = false) {
+  comparisonSearch.value = ''
   const id = ++simulationId
   const messages = sample.value.split('\n').map(s=>s.trim()).filter(Boolean)
   simulationError.value = ''
@@ -427,7 +435,7 @@ async function simulate(compareFocus = false) {
   simulating.value = true
   try {
     const { data } = await api.post('/admin/prompts/persona/'+current.value.readonly.id+'/simulate',
-      { messages, markdown:personaMd.value, compare_focus:compareFocus })
+      { messages, markdown:personaMd.value, compare_focus:compareFocus, compare_all:compareFocus })
     if (id === simulationId) simulation.value = data
   } catch(e) {
     if (id === simulationId) simulationError.value = formatErr(e, '推演失败')
@@ -504,7 +512,10 @@ summary { cursor:pointer; display:list-item }
 .run { margin:12px 0 }
 .compare-focus { margin-left: 8px }
 .focus-list { margin:14px 0; border:1px solid #d9e6df; border-radius:10px; padding:12px; background:white; font-size:13px; line-height:1.6 }
-.focus-list > div { display:grid; grid-template-columns:4em 1fr; gap:8px; padding:8px 0; border-bottom:1px solid #edf2ef }
+.focus-list { max-height:360px; overflow:auto }
+.focus-list input { width:100%; box-sizing:border-box; margin-top:8px; padding:8px; border:1px solid #d9e6df; border-radius:8px }
+.focus-list .selected { background:#eff8f4 }
+.focus-list > div { display:grid; grid-template-columns:6em 1fr; gap:8px; padding:8px 0; border-bottom:1px solid #edf2ef }
 .focus-list strong { color:#28644f }
 .focus-list small { display:block; margin-top:8px; color:#60736a }
 .replay { padding-top:18px }

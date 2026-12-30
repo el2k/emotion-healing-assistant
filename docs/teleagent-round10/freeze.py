@@ -1,7 +1,9 @@
 """Restore the verified R9 control from the handoff checkout or freeze a new R10."""
 import hashlib
 import json
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -9,12 +11,27 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCE = ROOT / "backend"
 INPUTS = ("app", "prompts", "seed")
+HANDOFF = "39b629f86a61e405d6c1797698f6703256dc2ddd"
 
 
 def manifest(path):
     return {p.relative_to(path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(path.rglob("*")) if p.is_file() and "__pycache__" not in p.parts
             and p.relative_to(path).parts[0] in INPUTS}
+
+
+def handoff_source(name):
+    """Read the original blob locally, without checking out over ongoing work."""
+    try:
+        blob = subprocess.run(
+            ["git", "cat-file", "blob", f"{HANDOFF}:backend/{name}"],
+            cwd=ROOT, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+            check=True, capture_output=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(f"Missing local handoff {HANDOFF} for {name}. "
+                         "Use a full clone or the original handoff checkout.") from exc
+    return blob.decode("utf8").replace("\r\n", "\n")
 
 
 def restore_files():
@@ -25,14 +42,20 @@ def restore_files():
         path = (SOURCE / name).resolve()
         if not path.is_relative_to(SOURCE) or Path(name).parts[0] not in INPUTS:
             raise ValueError("Invalid baseline path")
-        text = path.read_text("utf8")
-        if hashlib.sha256(text.encode()).hexdigest() != digest:
+        text = path.read_text("utf8") if path.is_file() else ""
+        for attempt in range(2):
+            if attempt:
+                text = handoff_source(name)
+            if hashlib.sha256(text.encode()).hexdigest() == digest:
+                break
             lines = text.splitlines(keepends=True)
             # These offsets refer to the handoff checkout, so apply in reverse.
             for edit in reversed(spec["restore_lines"].get(name, [])):
                 lines[edit["start"]:edit["stop"]] = [edit["original"]]
             text = "".join(lines)
-        if hashlib.sha256(text.encode()).hexdigest() != digest:
+            if hashlib.sha256(text.encode()).hexdigest() == digest:
+                break
+        else:
             raise ValueError(f"Baseline mismatch in {name}. Use the unmodified handoff checkout.")
         output[name] = text
     if not output:

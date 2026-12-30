@@ -20,7 +20,7 @@ _SIGNALS = {
     "relief": r"松了口气|松了一口气|轻松多了|如释重负|终于放心",
     "choice": r"我(?:自己|还是|最后|特意|主动|居然|就)?(?:选|决定|留着|留下|没删|放弃|挑了|换了|挪了)",
     "contribution": r"署名|功劳|汇报时|分工|我负责|我做的|我写的|算在我|只提了",
-    "expression": r"我(?:终于|还是|主动|鼓起勇气|第一次)?(?:开口|说出|说了|提出|表达|告诉|喜欢|更想|想要)",
+    "expression": r"我(?:终于|还是|主动|鼓起勇气|第一次)?(?:开口|说出|说了|提出|表达|告诉|(?:喜欢|更想|想要)(?!的(?:并|倒|可)?不是))",
     "unsaid": r"没(?:有|敢|能)?(?:开口|说出口|出声|说话)|咽了回去|一句.{0,3}没说|话到嘴边",
     "contrast": r"说好|明明|答应|结果却|本来|承诺|约定|变卦|落差",
     "achievement": r"我.{0,12}(?:完成了|通过了|考过|拿到|做完|做到了|成功了|交了|没看稿)",
@@ -32,6 +32,8 @@ _PENDING = re.compile(r"打算|计划(?:在|去|下|明|周|把|要)|准备(?:�
 _UNCERTAIN = re.compile(r"好像|也许|大概|猜测?|推测|估计|可能|大约|说不定|似乎|以为|应该(?:是|会|能|对|已|没|到)|不确定|没准")
 _CORRECT = re.compile(r"更正|纠正|搞错了|弄错了|说错了|改到|没变[，,]还是")
 _CONFIRMED = re.compile(r"确认(?:了|过|就是|是)|认出了|确定就是|已经(?:买|卖|交|付|装|签|种|刊|发|完成|成交)|已成交|签收了|正式获批|下单了")
+_DENIED_RESULT = re.compile(
+    r"(?:没(?:有)?|未|不曾)(?:能|能如愿)?(?:拿到|获得|得到|通过|完成|成功|考过|收到|等到|入选|签收|被?录取)")
 _WEEKDAY = re.compile(r"(?:周|星期|礼拜)([一二三四五六日天])")
 # Only fixed labels and instructions may enter system text or the decision trace.
 LIMITS = {
@@ -107,9 +109,75 @@ def _profiles():
         return {}
 
 
+_CUE_FOCUS = {
+    "effort": "只回应本人实际投入的那一步。", "choice": "尊重本人明说的选择。",
+    "preference": "只接本人说出的偏好。", "relief": "陪对方松一口气，不推断前因。",
+    "joy": "停在确实让人高兴的细节。", "concern": "接住顾虑，不预判结果。",
+    "distress": "听清哪里不好受，别忙着鼓劲。", "longing": "接住思念，不补写关系。",
+    "memory": "停在明说的回忆里，不编共同经历。", "witness": "只谈亲眼见到的细节。",
+}
+
+
+def _expand(style):
+    """Compile authored choices into the same evidence gates used by the original cards."""
+    voice, listen, good, weighing, help_text = (
+        style[key] for key in ("voice", "listen", "good_news", "weighing", "help"))
+    if not all(isinstance(v, str) and 0 < len(v.strip()) <= 44
+               for v in (voice, listen, good, weighing, help_text)):
+        raise ValueError("invalid style")
+    priority = style["priority"]
+    if not isinstance(priority, list) or not priority or len(set(priority)) != len(priority):
+        raise ValueError("invalid cue order")
+    return {
+        "voice": voice,
+        "everyday": dict(focus=listen, stance="沿用这次分享里的具体细节。", requires="detail",
+                         fallback=listen),
+        "good_news": dict(focus=good, stance="只为已确认的进展高兴。", requires="progress",
+                          fallback="跟着对方明确表达的好心情回应，不补过程。"),
+        "setback": dict(focus="分开遭遇和自我否定。", stance=listen, requires="self_judgment",
+                        fallback=listen),
+        "self_minimization": dict(focus=listen, stance="看见已经付出的部分，不拆穿或追问。"),
+        "correction": dict(focus="沿用更正后的事实，不翻旧账。", stance=listen),
+        "pending_news": "只陪对方期待可能性，别宣告结果。",
+        "wish": "先听愿望本身，不预判成败。",
+        "approaches": dict(listen=listen, weighing=weighing, help=help_text,
+                           self_correction="沿用最新说法，不替人道歉。" + listen,
+                           partial_agreement="只接用户保留意见的地方。" + listen),
+        "attention": [{"cue": key, "instruction": _CUE_FOCUS[key] + voice} for key in priority],
+    }
+
+
+@lru_cache(maxsize=1)
+def _extensions():
+    log = logging.getLogger(__name__)
+    try:
+        data = json.loads(Path(__file__).with_name("role_styles.json").read_text("utf8"))
+        if not isinstance(data, dict):
+            raise ValueError("expected role map")
+    except (OSError, ValueError):
+        log.warning("扩展角色风格不可用，沿用基础角色卡")
+        return {}
+    profiles = {}
+    for pid, style in data.items():
+        try:
+            profiles[pid] = _expand(style)
+        except (ValueError, KeyError, TypeError):
+            log.warning("角色 %s 风格无效，沿用基础角色卡", pid)
+    return profiles
+
+
+def active_roles():
+    """Runtime scope is independent of the fixed comparison cohort."""
+    return comparison_roles() + (tuple(_extensions()) if settings.ROLE_FOCUS_ALL_ENABLED else ())
+
+
+def _profile(pid):
+    return _profiles().get(pid) or (_extensions().get(pid) if settings.ROLE_FOCUS_ALL_ENABLED else None)
+
+
 def approach(pid, key):
     """Only authored instructions may enter the trace, never user evidence."""
-    table = _profiles().get(pid, {}).get("approaches")
+    table = (_profile(pid) or {}).get("approaches")
     value = table.get(key) if isinstance(table, dict) else None
     return value if isinstance(value, str) and 0 < len(value.strip()) <= 80 else ""
 
@@ -125,7 +193,7 @@ def comparison_roles():
 
 
 def voice(pid):
-    value = _profiles().get(pid, {}).get("voice")
+    value = (_profile(pid) or {}).get("voice")
     return value if isinstance(value, str) and 0 < len(value) <= 60 else ""
 
 
@@ -167,7 +235,7 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
     if (action.get("delivery") in ("weighing", "restrained")
             or (action.get("delivery") == "task" and behavior in ("chat", "listen"))):
         return lines
-    profile = _profiles().get(action["id"])
+    profile = _profile(action["id"])
     if (not profile or action["masked"] or action["stage"] == "user_distance"
             or action["subject"] in ("quoted", "fictional")
             or (action["subject"] == "other" and not observation)
@@ -209,6 +277,22 @@ def plan(action, behavior, frame, message, history, *, everyday, reason):
     elif frame.surface_emotion.type in ("悲伤", "委屈", "低落", "愤怒", "焦虑", "恐惧", "孤独"):
         scene = "setback"
     else:
+        return lines
+
+    # A report or denied result can contain the primary signal verbatim.
+    # Guard both paths even when alternate attention is disabled.
+    guard = None
+    evidence_scene = scene in ("everyday", "good_news", "setback", "self_minimization")
+    if evidence_scene and role_attention.reports_first_person(text):
+        guard = ("归属待确认", "先分清谁说了什么，只接已确认的内容，不推断用户的经历或感受")
+    elif evidence_scene and role_attention.conditional_effort(text):
+        guard = ("假设中的投入", "保留条件语气，别把设想中的付出或结果说成已经发生")
+    elif scene == "good_news" and _DENIED_RESULT.search(text):
+        guard = ("结果含否定", "保留用户否定的结果，只为另有明确依据的好事高兴，没有就不庆祝")
+    if guard:
+        label, focus = guard
+        action["response_focus"] = {"scene": label, "focus": focus, "matched": False}
+        lines.append("这次只选一个角度：" + focus)
         return lines
 
     rule = profile[scene]

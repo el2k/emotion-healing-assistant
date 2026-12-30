@@ -1,0 +1,249 @@
+{
+  "summary": {
+    "pairs": 26,
+    "cases": 52,
+    "comparisons": 364,
+    "switch_found": true,
+    "grounding_added": 12,
+    "ambiguous": 14,
+    "issues": {
+      "verdict_mismatch": 6
+    }
+  },
+  "failures": [
+    {
+      "case": "date_change_keep_count.b",
+      "role": "nuan",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    },
+    {
+      "case": "date_change_keep_count.b",
+      "role": "yui",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    },
+    {
+      "case": "date_change_keep_count.b",
+      "role": "mama",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    },
+    {
+      "case": "date_change_keep_count.b",
+      "role": "sister",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    },
+    {
+      "case": "date_change_keep_count.b",
+      "role": "hinata",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    },
+    {
+      "case": "date_change_keep_count.b",
+      "role": "zhongli",
+      "behavior": "help",
+      "reason": "explicit_help",
+      "recipient_draft": true,
+      "allow_question": false,
+      "kb": false,
+      "subject": "unknown",
+      "stage": "first_meeting",
+      "delivery": "draft",
+      "move": "answer",
+      "fact_limits": [],
+      "distance": "normal",
+      "advice_preference": "allowed",
+      "question_preference": "unknown",
+      "verdict_off": "pass",
+      "verdict_on": "pass",
+      "violation_off": "",
+      "revision_off": "",
+      "violation_on": "",
+      "revision_on": "",
+      "grounding_added": false,
+      "expected": {
+        "recipient_draft": true,
+        "allow_question": false,
+        "kb": false,
+        "verdict": "revise"
+      },
+      "mismatch": {
+        "verdict": {
+          "expected": "revise",
+          "actual": "pass"
+        }
+      },
+      "issues": [
+        "verdict_mismatch"
+      ]
+    }
+  ]
+}

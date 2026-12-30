@@ -6,6 +6,10 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 知识库换机计划 · Codex
+
+基于 `ada5585`，开始时工作区干净。新增[知识库换机方案](docs/knowledge-plan.md)，更新 AI_HANDOFF.md 和本台账。按方案在 backend 运行 `python -B -X utf8 -m pytest -q tests/test_admin_knowledge.py tests/test_dialog_policy.py tests/test_role_release.py`，现有基线 308 项通过，保留 pytest 依赖警告。业务代码与共享数据库保持原状，第一阶段待实施。撤销本次文档改动即可移除计划入口。
+
 ## 角色管理定版 · Codex 完成
 
 基准 39b629f 及原工作区第十、十一轮改动。已完成 A/B/C 验收、两版冻结及实测，定版扩至 30 人。详见[定版说明](docs/role-release.md)，含数据口径、复核命令与回退开关。更新 backend/app 下配置、admin 路由、response_focus、role_styles、turn_plan、dialog_policy、dialogue_engine、chat_service、llm_reply 和语义规则，调整 .env.example、backend/tests、Prompts.vue、TraceDecision.vue、ResponseFocus.vue 与交接文档。第十一轮试验、清单与离线脚本位于 docs/teleagent-round11。

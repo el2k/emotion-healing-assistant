@@ -92,7 +92,7 @@ def get_db():
         db.close()
 
 
-def init_db() -> None:
+def init_db(*, seed_defaults: bool = True) -> None:
     from . import models  # noqa: F401  确保模型已注册
     Base.metadata.create_all(bind=engine)
     try:
@@ -101,6 +101,14 @@ def init_db() -> None:
     except Exception:  # noqa: BLE001
         # 迁移失败不应拖垮启动：日志里会给出原因，接口报错时按堆栈排查
         logger.exception("数据库轻量迁移失败，请检查表结构")
+        if not seed_defaults:
+            raise
+    if seed_defaults:
+        seed_initial_data()
+
+
+def seed_initial_data() -> None:
+    """Data migrations must import the source before populating empty tables."""
     _seed_llm_models()
     _seed_knowledge()
 

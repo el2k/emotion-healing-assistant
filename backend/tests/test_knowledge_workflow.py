@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
 from app import database, main
 from app.knowledge_data import ARTICLES
@@ -18,9 +17,10 @@ ROOT = "/api/admin/knowledge"
 
 
 @pytest.fixture
-def site(client, monkeypatch):
-    # Use a private connection for the editor tests, including auth and reads.
-    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+def site(client, monkeypatch, tmp_path):
+    from app.routers import chat
+    # Separate connections for the async trace writer, streams and HTTP reads.
+    engine = create_engine(f"sqlite:///{tmp_path / 'workflow.db'}", connect_args={"check_same_thread": False})
     monkeypatch.setattr(database, "engine", engine)
     monkeypatch.setattr(database, "SessionLocal",
                         database.sessionmaker(bind=engine, autoflush=False))
@@ -37,6 +37,7 @@ def site(client, monkeypatch):
     database.init_db()
     database.init_db()
     monkeypatch.setattr(main, "SessionLocal", database.SessionLocal)
+    monkeypatch.setattr(chat, "SessionLocal", database.SessionLocal)
     main._seed_admin()
     yield client, _admin_headers(client), _user_headers(client), engine
     engine.dispose()
@@ -162,6 +163,74 @@ SCENE_CASES = {
 }
 
 
+# Release review. Each row starts with a supported request, then near misses.
+REVIEW_CASES = {
+    "sleep.replay": (
+        "躺下就回想白天说错的话，怎么才能放下？",
+        "躺下就想起明天要做的事，怎么办？",
+        "睡前一直想吃东西，怎么办？",
+    ),
+    "sleep.tomorrow": (
+        "睡前老想明天的安排，怎么办？",
+        "睡前怕忘了吃药，怎么补服？",
+        "盘算明天股票怎么买，有什么建议？",
+    ),
+    "work.extra": (
+        "临时加活怎么拒绝？",
+        "怎么申请临时加班？",
+        "如何计算临时加班工资？",
+    ),
+    "work.messages": (
+        "休息日回消息太累，怎么跟领导谈？",
+        "下班后还发消息给前任，怎么办？",
+        "下班后消息提醒怎么关闭？",
+    ),
+    "conflict.restart": (
+        "室友吵架后，怎么开口才好？",
+        "他拿刀吓我，如何和朋友和好？",
+        "吵完架对方明确说不要联系了，怎么开口？",
+        "他不想再和我联系了，怎样与朋友和好？",
+        "我不敢联系他，吵架后怎么开口？",
+    ),
+    "conflict.request": (
+        "怎么表达自己的不满又不带责备？",
+        "医生问诊时怎么说出不舒服的位置？",
+        "他摔东西还推了我，怎么表达不满？",
+    ),
+    "task.start": (
+        "论文无从下手，我该怎么办？",
+        "如何启动任务管理器？",
+        "项目太大，怎么打包上传？",
+    ),
+    "task.rough": (
+        "怕写不好，不敢动笔，怎么办？",
+        "第一次带娃怕做不好怎么办？",
+        "我怕做不好心肺复苏，怎么办？",
+    ),
+    "exam.stuck": (
+        "考场紧张怎么办？",
+        "一考试就肚子疼怎么办？",
+        "一考试就想作弊怎么办？",
+        "考试紧张到胸口痛，怎么办？",
+    ),
+    "interview.prepare": (
+        "面试应该准备哪些经历，有什么建议？",
+        "面试准备带什么材料？",
+        "如何准备面试官要提的问题，我是招聘方。",
+    ),
+    "emotion.mixed": (
+        "我觉得委屈又生气，怎么分清？",
+        "如何判断他是委屈还是生气？",
+        "小孩又气又委屈，怎样安慰他？",
+    ),
+    "emotion.entry": (
+        "心情日记怎么开始写？",
+        "怎么向朋友表达自己的想法和感受？",
+        "请推荐记录心情的手机软件。",
+    ),
+}
+
+
 def test_curated_scenes(site):
     client, admin, _, _engine = site
     file = Path(__file__).resolve().parents[1] / "seed" / "knowledge-scenes.json"
@@ -210,6 +279,11 @@ def test_curated_scenes(site):
         if result["kind"] == "scene":
             errors.append((key, negative, "false positive", result["title"]))
     assert not errors, errors
+    assert REVIEW_CASES.keys() == docs.keys()
+    for key, (positive, *excluded) in REVIEW_CASES.items():
+        assert top(positive).get("id") == docs[key]["id"], positive
+        for msg in excluded:
+            assert top(msg)["kind"] != "scene", msg
     for msg in (
         "临时加班很烦，我只想倾诉，别给建议。",
         "朋友问我，面试怎么准备？",
@@ -221,3 +295,135 @@ def test_curated_scenes(site):
         assert top(msg)["kind"] == "skip", msg
     assert top("帮我写一条下班后消息不回复的微信。")["kind"] == "skip"
     assert top("教我怎么写情绪日记里的三栏日记")["kind"] == "article"
+
+    # A background scene cannot outrank an explicit new topic, even if it
+    # matches a longer trigger. A vague follow-up still needs its context.
+    for msg, key in {
+        "工作量太大，如何拒绝临时加班？": "work.extra",
+        "临时加班，怎么拒绝？": "work.extra",
+        "临时加班，怎么准备面试？": "interview.prepare",
+        "怎么准备面试？我很焦虑": "interview.prepare",
+        "工作量太大，怎样和朋友和好？": "conflict.restart",
+        "之前写过情绪日记，怎么准备面试？": "interview.prepare",
+        "下班后还发微信，怎么办？": "work.messages",
+    }.items():
+        assert top(msg).get("id") == docs[key]["id"], msg
+    assert top("临时加班，如何改善失眠？")["kind"] == "article"
+    for msg in (
+        "下班后还发烧，怎么办？",
+        "睡前总怕房门没锁，怎么办？",
+        "被临时塞给我一只小猫，怎么办？",
+        "如何和朋友和好，对方打过我",
+        "对方动手了，怎样和朋友和好？",
+        "他发来“我会打你”的威胁，怎样和朋友和好？",
+        "临时加班，怎么拒绝借钱？",
+        "怎么处理面试准备时的紧张？",
+    ):
+        assert top(msg)["kind"] == "miss", msg
+
+
+def test_knowledge_insights_and_owner_feedback(site):
+    from datetime import datetime, timedelta, timezone
+    from app.models import AgentTraceLog
+    from test_dialogue_engine_v3 import session, send
+    from test_role_trace import trace
+
+    client, admin, user, engine = site
+    path = ROOT + "/insights"
+    assert client.get(path, headers=user).status_code == 403
+    assert client.get(path + "?days=31", headers=admin).status_code == 422
+    assert client.post(ROOT + "/search", headers=admin, json={"message": "什么是焦虑"}).status_code == 200
+
+    def report(days=7):
+        response = client.get(path, headers=admin, params={"days": days})
+        assert response.status_code == 200
+        return response.json()
+
+    assert not any(report()["totals"].values())
+    sid = session(client, user)
+    urls = []
+    for i, msg in enumerate(("我最近睡不着，有什么办法吗？", "如何拒绝临时加班？", "先听我说就好。")):
+        result = send(client, user, sid, msg, stream=(i == 1))
+        node = trace(client, user, result)["KNOWLEDGE_RETRIEVAL"]
+        assert node["output"]["status"] == ("hit", "miss", "skip")[i]
+        urls.append("/api/chat/trace/" + result["reply"]["trace_id"])
+    hit, miss, skip = urls
+    assert report()["totals"] == dict(hit=1, miss=1, skip=1, relevant=0, irrelevant=0)
+    assert {row["topic"] for row in report()["topics"]} == {"睡眠", "职场沟通"}
+
+    def vote(url, value, headers=user):
+        return client.put(url + "/knowledge-feedback", headers=headers, json={"vote": value})
+
+    assert vote(hit, "invalid").status_code == 422
+    assert vote(hit, "irrelevant", admin).status_code == 404
+    assert vote(miss, "irrelevant").status_code == 404
+    assert vote(skip, "irrelevant").status_code == 404
+    for value in ("irrelevant", "irrelevant", "relevant", None):
+        assert vote(hit, value).status_code == 200
+        assert client.get(hit, headers=user).json()["knowledge_feedback"]["vote"] == value
+        summary = report()
+        assert summary["totals"]["relevant"] == int(value == "relevant")
+        assert summary["totals"]["irrelevant"] == int(value == "irrelevant")
+        ref, = summary["references"]
+        assert ref["revision"] == 1 and ref["irrelevant"] == int(value == "irrelevant")
+        assert "我最近睡不着" not in str(summary) and hit.split("/")[-1] not in str(summary)
+    with Session(engine) as db:
+        db.query(AgentTraceLog).filter_by(kb_status="hit").update({
+            "created_at": datetime.now(timezone.utc) - timedelta(days=12)})
+        db.commit()
+    assert report()["totals"]["hit"] == 0
+    assert report(30)["totals"]["hit"] == 1
+    assert client.delete(f"/api/chat/sessions/{sid}", headers=user).status_code == 200
+    assert not any(report(30)["totals"].values())
+    assert vote(hit, "relevant").status_code == 404
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_scene_release_in_chat(site, monkeypatch, stream):
+    from app.services import llm_reply
+    from test_dialogue_engine_v3 import session, send
+    from test_role_trace import trace
+
+    client, admin, user, _ = site
+    file = Path(__file__).resolve().parents[1] / "seed" / "knowledge-scenes.json"
+    cards = json.loads(file.read_text(encoding="utf-8"))
+    seen = []
+
+    async def reply(messages, *, scene, **kwargs):
+        if scene == "reply":
+            seen.append(messages)
+            return "好的。", {}
+        return None, {}
+
+    async def chunks(messages, **kwargs):
+        seen.append(messages)
+        yield {"type": "delta", "text": "好的。"}
+        yield {"type": "done", "content": "好的。", "usage": {}}
+
+    monkeypatch.setattr(llm_reply.llm_client, "configured", lambda: True)
+    monkeypatch.setattr(llm_reply.llm_client, "chat", reply)
+    monkeypatch.setattr(llm_reply.llm_client, "chat_stream", chunks)
+
+    def ask(msg):
+        seen.clear()
+        result = send(client, user, session(client, user, "nuan"), msg, stream)
+        node = trace(client, user, result)["KNOWLEDGE_RETRIEVAL"]["output"]
+        assert seen
+        context = [m["content"] for m in seen[0] if m["role"] == "system" and "【参考资料" in m["content"]]
+        return node, context
+
+    card = next(c for c in cards if c["stable_key"] == "work.extra")
+    msg = REVIEW_CASES[card["stable_key"]][0]
+    data = {k: v for k, v in card.items() if k != "stable_key"}
+    draft = client.post(ROOT, headers=admin, json=data).json()
+    node, context = ask(msg)
+    assert node["status"] == "miss" and not context
+    live = review(client, admin, draft)
+    node, context = ask(msg)
+    hit, = node["articles"]
+    assert hit["id"] == draft["id"] and hit["revision"] == live["revision"]
+    assert hit["kind"] == "scene" and card["scene"]["caution"] in hit["section"]
+    assert len(context) == 1 and hit["section"] in context[0]
+    review(client, admin, live, "disable")
+    node, context = ask(msg)
+    assert node["status"] == "miss" and not context

@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from ..models import KnowledgeArticle
 from . import knowledge_topics
-from .semantic_understanding.rules import mask_quotes
 
 # 情绪 → 检索关键词（与知识库 title/tags 对齐）
 _EMOTION_QUERIES = {
@@ -108,12 +107,12 @@ def scene_text(content, scene):
     return text if len(text) <= _MAX_SECTION_CHARS else ""
 
 
-def _scene_candidate(a, text):
+def _scene_candidate(a, text, full_text):
     scene = json.loads(a.scene)
-    if any(term in text for term in phrases(scene["excludes"])):
+    if any(term in full_text for term in phrases(scene["excludes"])):
         return None
     # A request for help refusing a task still concerns that task.
-    topic = re.sub(r"(怎么|如何|想办法)拒绝", r"\1", text)
+    topic = re.sub(r"(怎么|怎样|如何|想办法)拒绝", r"\1", text)
     matches = [term for term in phrases(scene["triggers"])
                if term in text and knowledge_topics.mentions(topic if "拒绝" not in term else text, re.escape(term))]
     if not matches:
@@ -134,18 +133,23 @@ def retrieve(db: Session, emotion_type: str | None, intent: str | None,
     articles = db.query(KnowledgeArticle).filter(KnowledgeArticle.live_revision > 0).all()
     if preview is not None:
         articles = [a for a in articles if a.id != preview.id] + [preview]
-    terms, definition = knowledge_topics.query(message, [a for a in articles if a.kind == "article"])
+    long_form = [a for a in articles if a.kind == "article"]
+    scenes = [a for a in articles if a.kind == "scene"]
+    full_text, target, definition = knowledge_topics.split_request(message)
+
+    def match_scope(text):
+        terms = knowledge_topics.article_terms(text, long_form)
+        hits = [hit for a in scenes if (hit := _scene_candidate(a, text, message))]
+        return terms, hits
+
+    # Long articles and cards must compete on the same user request.
+    # Fall back to the context only if the question itself is underspecified.
+    terms, candidates = match_scope(target)
+    if (target != full_text and not terms and not candidates
+            and not knowledge_topics.names_new_task(target)):
+        terms, candidates = match_scope(full_text)
     queries = sorted(terms, key=lambda k: (-terms[k], k))
-    candidates = []
-    text = mask_quotes(message)[0]
-    for a in articles:
-        if a.kind == "scene":
-            match = _scene_candidate(a, text)
-            if match:
-                candidates.append(match)
-            continue
-        if not terms:
-            continue
+    for a in long_form if terms else ():
         sections = _split_sections(a.content)
         for term, priority in terms.items():
             match = knowledge_topics.rank(a, sections, term, priority, definition, emotion_type)

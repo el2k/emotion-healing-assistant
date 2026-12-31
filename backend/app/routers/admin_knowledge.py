@@ -2,7 +2,8 @@
 import hashlib
 import json
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,7 +16,8 @@ from .. import personas, timeutil as tu
 from ..database import get_db
 from ..deps import require_admin
 from ..emotion import rule_engine
-from ..models import KnowledgeArticle as Article, KnowledgeRevision as Revision, User
+from ..models import AgentTraceLog as Trace, KnowledgeArticle as Article, KnowledgeRevision as Revision, Message, User
+from ..services.tracer import NODE_KNOWLEDGE
 from ..services import dialogue_engine, knowledge_retrieval
 
 router = APIRouter(prefix="/knowledge", dependencies=[Depends(require_admin)])
@@ -212,6 +214,44 @@ def overview(category: str = "", q: str = "", kind: str = "", state: str = "",
                         "live": sum(bool(r["live_revision"]) for r in rows),
                         "scenes": sum(r["kind"] == "scene" for r in rows),
                         "drafts": sum(r["status"] == "draft" for r in rows)}}
+
+
+@router.get("/insights")
+def insights(days: int = Query(7, ge=1, le=30), db: Session = Depends(get_db)):
+    """Rolling window of completed chat turns. Exclude deleted replies and dry runs."""
+    now = datetime.now(timezone.utc)
+    fields = (Trace.kb_status, Trace.kb_topic, Trace.kb_article_id, Trace.kb_revision, Trace.kb_vote)
+    rows = (db.query(*fields, func.count(Trace.id))
+            .join(Message, (Trace.message_id == Message.id) & (Trace.trace_id == Message.trace_id))
+            .filter(Trace.node_key == NODE_KNOWLEDGE[0], Trace.result == 1,
+                    Trace.created_at.between(now - timedelta(days=days), now),
+                    Trace.kb_status.in_(("hit", "miss", "skip")))
+            .group_by(*fields))
+    totals = Counter(hit=0, miss=0, skip=0, relevant=0, irrelevant=0)
+    topics, references = defaultdict(Counter), defaultdict(Counter)
+    for state, topic, aid, rev, vote, count in rows:
+        totals[state] += count
+        if state == "skip":
+            continue
+        bucket = topics[topic or "其他"]
+        bucket[state] += count
+        if state == "hit" and aid and rev:
+            ref = references[aid, rev]
+            ref["hit"] += count
+            if vote in ("relevant", "irrelevant"):
+                for group in (totals, bucket, ref):
+                    group[vote] += count
+
+    topic_rows = [dict(topic=name, hit=c["hit"], miss=c["miss"],
+                       irrelevant=c["irrelevant"], relevant=c["relevant"])
+                  for name, c in topics.items()]
+    topic_rows.sort(key=lambda r: (-r["miss"], -r["irrelevant"], -r["hit"], r["topic"]))
+    titles = {row.id: row.title for row in db.query(Article.id, Article.title)} if references else {}
+    reference_rows = [dict(id=aid, title=titles[aid], revision=rev, hit=c["hit"],
+                           relevant=c["relevant"], irrelevant=c["irrelevant"])
+                      for (aid, rev), c in references.items() if aid in titles]
+    reference_rows.sort(key=lambda r: (-r["irrelevant"], -r["hit"], r["id"], -r["revision"]))
+    return dict(days=days, totals=totals, topics=topic_rows, references=reference_rows[:10])
 
 
 @router.post("/search")

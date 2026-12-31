@@ -54,7 +54,7 @@ def declines_resource(message):
                for pattern in cues)
 
 
-def _terms(text, articles):
+def article_terms(text, articles):
     methods = {term: 5 for term, pattern in _METHODS.items() if mentions(text, pattern)}
     if methods:
         return methods
@@ -78,24 +78,52 @@ def _terms(text, articles):
     return terms
 
 
-def query(message, articles):
+def split_request(message):
     masked, quotes = mask_quotes(message)
     # A short quoted *term* may be the object of a definition request.
     definition = asks_definition(masked) or bool(re.search(
         r"讲讲|介绍一下|解释一下|什么时候(?:需要|应该)", masked))
     if definition and len(quotes) == 1 and re.fullmatch(r"[\w -]{2,16}", quotes[0]):
         masked = masked.replace("，" * (len(quotes[0]) + 2), quotes[0], 1)
-    # Narrow a mixed request to its explicit target if that clause has one.
-    target = re.split(r"[，。！？,!?；;]\s*(?=(?:请|帮我|教我|想学|我想学|你能|能不能|如何|怎么))", masked)[-1]
-    if target != masked:
-        specific = _terms(target, articles)
-        # A separate task supersedes an earlier symptom. A bare "怎么办"
-        # instead depends on the preceding description.
-        if specific or re.match(
-                r"(?:请)?(?:你能|能不能)?(?:帮我|教我|如何|怎么)(?:想想)?(?:怎么|如何)?"
-                r"(?:准备|请假|写|整理|规划|拒绝|修改|安排|回复|沟通|和好)", target):
-            return specific, definition
-    return _terms(masked, articles), definition
+    # Only a direct request starts a new scope. Keep later context and all
+    # exclusions, even when it follows the question.
+    target = re.split(
+        r"[，。！？,!?；;\n]\s*(?=(?:请|帮我|教我|想学|我想学|你能|能不能|如何|怎么|怎样|我该怎么|我应该怎么))",
+        masked)[-1]
+    return masked, target, definition
+
+
+def names_new_task(target):
+    # "怎么拒绝" needs the preceding situation. "怎么拒绝借钱" supplies
+    # its own object and must not revive an unrelated earlier topic.
+    return bool(re.match(
+        r"(?:请)?(?:你能|能不能)?(?:帮我|教我|如何|怎么|怎样|我该怎么|我应该怎么)(?:想想)?(?:怎么|如何)?"
+        r"(?:请假|(?:准备|写|整理|规划|拒绝|修改|安排|回复|沟通|和好|婉拒|表达|处理|申请|选择|开始)"
+        r"(?!一下|比较好|才好|呢|啊|呀)\w{2,})", target))
+
+
+# Fixed labels for aggregate reporting only. They do not grant retrieval
+# permission, participate in ranking, or store snippets from a conversation.
+_FEEDBACK_TOPICS = (
+    ("面试准备", r"面试|应聘|求职|简历"),
+    ("考试与学习", r"考试|考场|考前|备考|复习|考研|高考|学习计划"),
+    ("职场沟通", r"加班|领导|上司|同事|工作消息|下班|派活|加活|职场|请假"),
+    ("冲突与边界", r"吵架|吵完|闹翻|和好|和解|表达不满|拒绝|冷战|道歉|边界"),
+    ("任务与拖延", r"拖延|无从下手|任务|动笔|怕写不好|不敢开始|完美主义"),
+    ("睡眠", r"失眠|睡前|睡眠|睡不|入睡|早醒|熬夜|躺下|噩梦"),
+    ("情绪识别", r"情绪日记|粒度|三栏|委屈|愤怒|记录心情|分辨情绪|想法和感受"),
+    ("压力与调节", r"焦虑|压力|紧张|呼吸|正念|冥想|放松|惊恐|着陆|五感"),
+    ("人际与家庭", r"父母|家人|朋友|伴侣|同学|恋爱|分手|失恋|婚姻|室友"),
+)
+
+
+def feedback_topic(message):
+    masked, target, _ = split_request(message)
+    for part in (target, masked) if target != masked and not names_new_task(target) else (target,):
+        for label, pattern in _FEEDBACK_TOPICS:
+            if re.search(pattern, part):
+                return label
+    return "其他"
 
 
 def rank(article, sections, term, priority, definition, emotion):

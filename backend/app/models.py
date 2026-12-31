@@ -355,4 +355,11 @@ class AgentTraceLog(Base):
     error_msg = Column(Text, default="")                        # 异常信息
     detail = Column(Text, default="")                           # 额外信息（模型/tokens 等）
 
+    # Only knowledge nodes fill these fields. Aggregate without parsing prompts.
+    kb_status = Column(String(8))
+    kb_topic = Column(String(24))
+    kb_article_id = Column(Integer)
+    kb_revision = Column(Integer)
+    kb_vote = Column(String(12))
+
     created_at = Column(DateTime(timezone=True), default=_utcnow, index=True)

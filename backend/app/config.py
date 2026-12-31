@@ -58,7 +58,10 @@ def _jwt_secret(debug: bool) -> str:
 
     secret_file = BASE_DIR / "data" / ".jwt_secret"
     try:
-        saved = secret_file.read_text(encoding="utf-8").strip()
+        try:
+            saved = secret_file.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            saved = ""
         if saved:
             return saved
         secret_file.parent.mkdir(parents=True, exist_ok=True)

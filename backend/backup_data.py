@@ -9,21 +9,33 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from sqlalchemy import create_mock_engine, text
+from sqlalchemy import create_mock_engine, inspect, text
 
 from app.config import BASE_DIR, settings
 from app.database import Base, engine
 from app.services.llm_models import MODEL_SEED_PATH, export_models
 
 
+def postgres_table_args(conn) -> list[str]:
+    """Scope pg_dump to the project's actual tables, including pre-upgrade schemas."""
+    schema = conn.execute(text("SELECT current_schema()")).scalar_one()
+    existing = set(inspect(conn).get_table_names(schema=schema))
+    quote = conn.dialect.identifier_preparer.quote_identifier
+    tables = []
+    for table in Base.metadata.sorted_tables:
+        if table.name in existing:
+            tables.append(f"--table={quote(schema)}.{quote(table.name)}")
+        else:
+            print(f"源库未建表，备份跳过 {table.name}")
+    # An empty --table list would turn a scoped backup into a whole-database dump.
+    if not tables:
+        raise RuntimeError("当前 schema 没有项目表，已中止备份")
+    return tables
+
+
 def dump_postgres(destination: Path, image: str) -> None:
     with engine.connect() as conn:
-        schema = conn.execute(text("SELECT current_schema()")).scalar_one()
-    quote = engine.dialect.identifier_preparer.quote_identifier
-    table_args = [
-        f"--table={quote(schema)}.{quote(table.name)}"
-        for table in Base.metadata.sorted_tables
-    ]
+        table_args = postgres_table_args(conn)
     url = engine.url.set(drivername="postgresql")._replace(password=None)
     if url.host in {"localhost", "127.0.0.1", "::1"}:
         url = url.set(host="host.docker.internal")

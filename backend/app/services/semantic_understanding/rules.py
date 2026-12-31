@@ -140,9 +140,12 @@ def asks_method(text):
         return False
     # A question may follow a separate description of the problem. Allow
     # named task subjects, but not arbitrary prefixes such as "他教我".
-    last = re.split(r"[，,。！!；;\n]", text.rstrip("。！! "))[-1].strip()
+    # A short feeling after an explicit question does not cancel it.
+    question = re.sub(r"([？?])\s*我(?:现在|真的)?(?:很|有点|特别|好|太)(?:焦虑|紧张|慌|担心)(?:了)?[。！! ]*$",
+                      r"\1", text)
+    last = re.split(r"[，,。！!；;\n]", question.rstrip("。！! "))[-1].strip()
     if re.fullmatch(
-            r"(?:请问|我想知道|想问一下)?(?:我|面试|考试|报告|论文|项目|任务|这件事)?(?:该|应该)?"
+            r"(?:请问|我想知道|想问一下)?(?:我|面试|考试|报告|论文|项目|任务|这件事|临时加班|临时加活|加班|心情日记|三栏日记|情绪日记)?(?:该|应该)?"
             r"(?:(?:怎么|怎样)(?:开始|准备|停下|分清|分辨|理清|表达|婉拒|拒绝|下笔|拆分|安排|"
             r"跟\w{1,10}约定|(?:和|跟|与)\w{1,10}和好)[\w ·-]{0,26}|"
             r"(?:怎么|怎样)(?:跟|和|与)\w{1,8}(?:谈|沟通|商量)(?:呢|比较好)?|"

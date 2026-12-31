@@ -165,7 +165,16 @@ class TraceRecorder:
                 rows = []
                 for order, sp in sorted(self._spans, key=lambda x: x[0]):
                     key, name, ntype = sp.node
+                    signals = {}
+                    if sp.result and key == NODE_KNOWLEDGE[0] and isinstance(sp.output, dict):
+                        signals["kb_status"] = sp.output.get("status")
+                        signals["kb_topic"] = sp.output.get("topic")
+                        articles = sp.output.get("articles")
+                        if articles and len(articles) == 1:
+                            signals["kb_article_id"] = articles[0].get("id")
+                            signals["kb_revision"] = articles[0].get("revision")
                     rows.append(AgentTraceLog(
+                        **signals,
                         trace_id=self.trace_id,
                         session_id=self.session_id,
                         user_id=self.user_id,

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from typing import Literal
 from contextlib import suppress
 
 from anyio import CancelScope
@@ -46,7 +47,37 @@ def get_trace(trace_id: str, user: User = Depends(get_current_user),
     rows = query.order_by(AgentTraceLog.execution_order).all()
     if not rows:
         raise HTTPException(404, "轨迹不存在或已过期（刚发送的消息可能尚未落库，稍候重试）")
-    return serialize_trace(rows)
+    data = serialize_trace(rows)
+    node = next((r for r in rows if r.kb_status == "hit" and r.user_id == user.id
+                 and r.kb_article_id is not None and r.kb_revision is not None), None)
+    if node:
+        data["knowledge_feedback"] = {"vote": node.kb_vote}
+    return data
+
+
+class KnowledgeFeedback(BaseModel):
+    vote: Literal["relevant", "irrelevant"] | None
+
+
+@router.put("/trace/{trace_id}/knowledge-feedback")
+def rate_knowledge(trace_id: str, data: KnowledgeFeedback,
+                   user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Only the owner can rate a specific reference. Null withdraws the vote."""
+    from ..models import Message
+    from ..services.tracer import NODE_KNOWLEDGE
+    node = (db.query(AgentTraceLog)
+            .join(Message, (Message.id == AgentTraceLog.message_id) &
+                  (Message.trace_id == AgentTraceLog.trace_id))
+            .filter(AgentTraceLog.trace_id == trace_id, AgentTraceLog.user_id == user.id,
+                    AgentTraceLog.node_key == NODE_KNOWLEDGE[0], AgentTraceLog.result == 1,
+                    AgentTraceLog.kb_status == "hit", AgentTraceLog.kb_article_id.isnot(None),
+                    AgentTraceLog.kb_revision.isnot(None))
+            .with_for_update(of=AgentTraceLog).first())
+    if node is None:
+        raise HTTPException(404, "没有可评价的参考资料")
+    node.kb_vote = data.vote
+    db.commit()
+    return {"vote": data.vote}
 
 
 @router.post("/model")

@@ -6,6 +6,24 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 首批场景卡上线审核 · Codex
+
+基于 `05c1c7b` 与本机未提交的知识库升级、定版和反馈改动。用户已授权 Codex 承担原人工审核步骤。范围为 12 张现有草稿的来源复核、排除条件、试搜、分批审核启用与记录，保留原有修改。
+
+已修订 backend/seed/knowledge-scenes.json、semantic_understanding/rules.py、test_knowledge_workflow.py 和知识库文档、AI_HANDOFF。backend 下运行 .venv/Scripts/python.exe -B -X utf8 -m pytest -q --tb=short，837 项通过。完成 Docker 构建、备份目录校验、仅更新 app、逐卡保存并审核发布。正式库 12 张卡均为 v3，18 篇原文未变。48 条正例、39 条排除及 360 次跨角色试搜均符合预期。未消耗模型额度。备份与停用方法见[定版记录](docs/knowledge-release.md)，真实反馈尚为空。
+
+## 知识库定版与反馈 · Codex
+
+从 `05c1c7b` 加未提交的升级预演成果继续，保留已有修改。核对 Docker 实际库和备份，定版知识库，增加按主题汇总的检索反馈。
+
+已更新 models、chat_service、knowledge_topics、tracer、chat 与 admin_knowledge 路由、Knowledge.vue、TraceDrawer.vue、KnowledgeInsights.vue、config、test_config_secret、test_knowledge_workflow、README、AI_HANDOFF 和知识库文档。backend 下执行 .venv/Scripts/python.exe -B -X utf8 -m pytest -q --tb=short，835 项通过。生产构建、隔离浏览器及最新备份 PostgreSQL 预演通过。停写并复核备份后 docker compose up -d --no-build --no-deps --wait app，健康检查通过。管理员接口仅导入 12 张草稿，线上试搜与草稿试搜隔离。未启用、未调用模型。现场状态、恢复限制和后续见[定版记录](docs/knowledge-release.md)。
+
+## 知识库升级预演 · Codex
+
+从 `05c1c7b` 干净工作区开始。只读核对目标知识表，在本机隔离副本验证升级、导入和回退，复核误选。
+
+更新 knowledge_topics、knowledge_retrieval、semantic_understanding/rules、knowledge-scenes.json，修正混合问题优先级和场景误选。调整 database.py、backup_data.py、migrate_to_pg.py 的备份选表及迁移顺序。新增 test_knowledge_transfer，扩展 test_knowledge_workflow，更新 README、AI_HANDOFF 和知识库文档。后端全量 833 项通过，git diff --check 通过。目标连接失败后改用本机历史备份，未触碰正式库，未调用模型。PostgreSQL 17.12 实例验证、命令、限制及回退见[升级预演](docs/knowledge-upgrade.md)。
+
 ## 知识库第三阶段 · Codex
 
 在本地第二阶段成果上准备 12 张可导入草稿，核对来源、正反例和混合检索，只使用隔离库，不向共享库写入。

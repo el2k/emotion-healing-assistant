@@ -479,6 +479,8 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
                 db, emotion["emotion_type"], effective_intent, trajectory["level"],
                 message=content if decision is not None else None)
         span.output = {key: kb[key] for key in ("hit", "status", "queries", "articles", "reason")}
+        if kb["status"] in ("hit", "miss"):
+            span.output["topic"] = knowledge_topics.feedback_topic(content)
     knowledge_prompt = kb["prompt"]
 
     flow = {key: trajectory[key] for key in

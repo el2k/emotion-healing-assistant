@@ -63,7 +63,7 @@
 - **长周期情绪档案**：90 天+ 情绪画像、情绪日历热力图、心情波动趋势、情绪波动事件（时间·事件）、易波动时段。
 - **AI 情绪洞察**：基于情绪历史生成周报式个性化分析与建议（配置大模型走 LLM，否则本地规则）。
 - **每日情绪小结**：每次进入聊天展示当日小结与贴心提示。
-- **情绪知识库**（`/knowledge`）　内置 18 篇、6 个分类，支持搜索与阅读计数。管理端支持草稿试搜、审核、版本恢复与批量导入，场景卡仅供聊天使用。详见[知识库管理与升级说明](docs/knowledge-admin.md)。
+- **情绪知识库**（`/knowledge`）　内置 18 篇、6 个分类，支持搜索与阅读计数。管理端支持草稿试搜、审核、版本恢复与批量导入，场景卡仅供聊天使用。详见[知识库管理与升级说明](docs/knowledge-admin.md)及[检索反馈与定版记录](docs/knowledge-release.md)。
 
 ### 社区与创作
 
@@ -252,6 +252,8 @@ docker compose run --rm app python migrate_to_pg.py --force   # 清空目标表�
 
 迁移行为：`create_all` 建表 → 按外键依赖序（父→子）搬运 → SQLite 布尔列转真 bool → 保留源主键并对 PG 自增序列 `setval` 对齐 → 非空表默认跳过（可重复执行）。
 
+知识库原文与版本历史按组迁移。目标已有文章时一起跳过，空库先迁移再补默认数据。预演结果与发布前检查见[知识库升级记录](docs/knowledge-upgrade.md)。
+
 ### 换电脑开发与数据备份
 
 只需开发环境时，克隆仓库后可用本地 SQLite 启动；新库自动导入 `backend/seed/llm_models.json` 的模型配置与内置知识库文章，已有数据库仅补齐缺失模型。另一台电脑如需调用大模型，请通过 `backend/.env.example` 配置自己的 `backend/.env`。
@@ -358,6 +360,8 @@ python -m tests.test_api                               # 端到端 API 测试
 | POST   | /api/admin/prompts/preview               | 预览补丁应用后的系统提示词（不落盘）                            |
 | POST   | /api/admin/prompts/restore               | 恢复历史备份（恢复前先备份当前）                                |
 | GET    | /api/admin/knowledge                     | 知识库文章列表（搜索/分类/分页）+ 分类计数 + 摘要                |
+| GET    | /api/admin/knowledge/insights            | 按主题与资料版本汇总对话检索效果 |
+| PUT    | /api/chat/trace/{trace_id}/knowledge-feedback | 本人评价或撤回资料相关性 |
 | GET    | /api/admin/knowledge/{id}                | 单篇文章全文（编辑用，不计阅读数）                              |
 | POST   | /api/admin/knowledge                     | 新增长文或场景卡草稿 |
 | POST   | /api/admin/knowledge/search              | 试搜当前启用资料或指定草稿 |

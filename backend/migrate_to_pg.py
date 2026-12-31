@@ -35,6 +35,7 @@ TABLES = [
     "user_wiki_entries",
     "payment_orders",
     "knowledge_articles",
+    "knowledge_revisions",
     "llm_models",
     "llm_usage_logs",
     "agent_trace_logs",
@@ -60,24 +61,25 @@ def main() -> int:
 
     from sqlalchemy import create_engine, inspect, text
 
-    from app.database import DATABASE_URL, IS_POSTGRES, engine as pg_engine, init_db
+    from app.database import IS_POSTGRES, engine as pg_engine, init_db, seed_initial_data
 
     if not IS_POSTGRES:
         print("!! 当前 DATABASE_URL 未配置 PostgreSQL（可能仍是 SQLite 模式），中止。")
-        print(f"   DATABASE_URL = {DATABASE_URL!r}")
         return 2
     src_path = Path(args.sqlite)
     if not src_path.exists():
         print(f"!! 源 SQLite 不存在：{src_path}")
         return 2
 
-    print(f"目标：{DATABASE_URL.split('@')[-1]}")
+    print(f"目标：{pg_engine.url.host}/{pg_engine.url.database}")
     print(f"源  ：{src_path}")
     sqlite = create_engine(f"sqlite:///{src_path}")
     src = inspect(sqlite)
 
     # 1) 目标建表（幂等）
-    init_db()
+    # Do not seed the destination before the non-empty checks. Otherwise even
+    # a fresh database silently keeps the built-in articles over user edits.
+    init_db(seed_defaults=False)
     print("目标表结构已就绪（create_all）")
 
     with sqlite.connect() as sc, pg_engine.begin() as pc:
@@ -88,7 +90,15 @@ def main() -> int:
             print("已清空目标表（--force）")
 
         total = 0
+        # IDs in a different database can refer to entirely different articles.
+        # Never graft a source revision history onto a skipped destination.
+        migrate_knowledge = args.force or not pc.execute(
+            text("SELECT EXISTS (SELECT 1 FROM knowledge_articles)")
+        ).scalar_one()
         for table in TABLES:
+            if table in {"knowledge_articles", "knowledge_revisions"} and not migrate_knowledge:
+                print(f"  {table:<22} 跳过（目标知识库非空，原文和历史一起保留）")
+                continue
             if not src.has_table(table):
                 print(f"  {table:<22} 跳过（源无此表）")
                 continue
@@ -121,6 +131,8 @@ def main() -> int:
             total += len(rows)
 
     print(f"\n完成：共迁移 {total} 行。")
+
+    seed_initial_data()
 
     # 2) 迁移后统计
     print("\n目标库行数：")

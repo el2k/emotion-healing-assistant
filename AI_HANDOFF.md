@@ -2,7 +2,7 @@
 
 **角色管理已定版。** 先读[全角色定版说明](docs/role-release.md)。第十一轮试验已结束，三组任务书和实测脚本留作归档。
 
-**知识库已完成第三阶段离线验收。** 先读[后台使用与升级说明](docs/knowledge-admin.md)及[检索验收](docs/knowledge-results.md)。[12 张场景卡草稿与结果](docs/knowledge-scenes.md)已备好。正式库未迁移，待在目标库副本核对后再审核发布。
+**知识库已定版，本机 Docker 已更新。** 18 篇长文和 12 张场景卡均已启用。用户授权 Codex 承担审核，首批卡片已逐项核对并发布为 v3，无需再导入。先读[审核记录](docs/knowledge-scenes.md)和[定版与反馈](docs/knowledge-release.md)，按真实反馈处理缺口。
 
 先按用户交给你的任务选下方一段，进入对应文档。多项工作一起交给你时，分开验证、分开汇报。命令默认从仓库根目录的 PowerShell 执行。
 
@@ -11,7 +11,7 @@
 | A 继续精修晴夏，或制作新 3D 形象 | [建模、导出、接入和验收](docs/avatars/README.md) | 初遇、晴夏均已可选。晴夏是可交互的阶段版本，与设定图仍有差距 |
 | B 维护角色对话 | [定版说明](docs/role-release.md) · [第三版架构](docs/architecture/dialogue-engine-v3.md) | 30 个内置角色已统一接入。保留第十轮表达、采用纠错修补，额外推断检查关闭。已在本机验收，未部署。 |
 | C 重构角色广场 UI | [多 AI 开发记录](AI_WORKLOG.md) · `frontend/src/views/Personas.vue` | 本次按精细原画图鉴方向重构；不改变聊天创建、3D 跳转和角色数据 |
-| D 优化知识库 | [内容管理](docs/knowledge-admin.md) · [执行方案](docs/knowledge-plan.md) | 已完成聊天检索和管理后台，实际共享库尚未迁移。 |
+| D 优化知识库 | [内容管理](docs/knowledge-admin.md) · [对话反馈](docs/knowledge-release.md) | 本机 30 条资料已启用，下一步按真实反馈确定选题。 |
 
 本机项目根目录为 `C:\Users\hmx\Desktop\emotion-healing-assistant`。先运行 `git status --short`，区分已有改动与本次工作。若只收到一份文档且不能访问仓库，需要先取得项目文件。换电脑时参考建模文档恢复便携版，本机绝对路径不会跟随仓库迁移。
 

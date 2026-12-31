@@ -20,6 +20,7 @@
       </div>
     </div>
     <KnowledgeSearch :key="epoch" />
+    <KnowledgeInsights @review="openEdit($event, 'history')" />
     <div class="a-card">
       <div class="a-card-hd kb-tools">
         <input class="a-input" type="search" v-model="q" aria-label="搜索内容" placeholder="标题、正文、标签或标识" @keyup.enter="search" />
@@ -171,6 +172,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../api'
+import KnowledgeInsights from '../../components/KnowledgeInsights.vue'
 import KnowledgeSearch from '../../components/KnowledgeSearch.vue'
 
 const counters = [

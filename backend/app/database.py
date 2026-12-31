@@ -212,13 +212,19 @@ def _seed_llm_models() -> None:
 
 
 def _seed_knowledge() -> None:
-    """首次启动把内置知识库文章入库（之后仅在表为空时补种，接口层不再每次请求都检查）。"""
+    """Apply approved changes on each boot. Older installations can use the built-in fallback."""
+    from .services import knowledge_sync
     from .routers.knowledge import seed_articles
     db = SessionLocal()
     try:
-        seed_articles(db)
+        path = knowledge_sync.snapshot_path()
+        if path is None or not path.is_file():
+            seed_articles(db)
+        else:
+            report = knowledge_sync.apply_snapshot(db)
+            logger.info("知识库启动同步 %s", report)
     except Exception:  # noqa: BLE001
         db.rollback()
-        logger.exception("知识库文章种子写入失败")
+        logger.error("知识库快照同步失败，已回滚。请执行 python sync_knowledge.py check 查看详情。")
     finally:
         db.close()

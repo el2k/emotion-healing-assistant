@@ -2,7 +2,7 @@
 
 **角色管理已定版。** 先读[全角色定版说明](docs/role-release.md)。第十一轮试验已结束，三组任务书和实测脚本留作归档。
 
-**知识库已定版，本机 Docker 已更新。** 18 篇长文和 12 张场景卡均已启用。用户授权 Codex 承担审核，首批卡片已逐项核对并发布为 v3，无需再导入。先读[审核记录](docs/knowledge-scenes.md)和[定版与反馈](docs/knowledge-release.md)，按真实反馈处理缺口。
+**知识库已定版，本机 Docker 已更新。** 18 篇长文和 12 张场景卡已启用。发布、停用自动更新 backend/seed/knowledge-published.json，启动时增量同步。先看[跨环境同步](docs/knowledge-sync.md)、[审核记录](docs/knowledge-scenes.md)和[定版与反馈](docs/knowledge-release.md)。用户授权 Codex 负责内容审核。
 
 先按用户交给你的任务选下方一段，进入对应文档。多项工作一起交给你时，分开验证、分开汇报。命令默认从仓库根目录的 PowerShell 执行。
 

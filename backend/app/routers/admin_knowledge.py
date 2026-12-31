@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
+from pydantic import Field, ValidationError
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,38 +18,14 @@ from ..deps import require_admin
 from ..emotion import rule_engine
 from ..models import AgentTraceLog as Trace, KnowledgeArticle as Article, KnowledgeRevision as Revision, Message, User
 from ..services.tracer import NODE_KNOWLEDGE
+from ..services.knowledge_documents import (
+    Document, ImportItem, Strict, current, live, project, snapshot, stable, validate,
+)
+from ..services import knowledge_sync
 from ..services import dialogue_engine, knowledge_retrieval
 
 router = APIRouter(prefix="/knowledge", dependencies=[Depends(require_admin)])
 CATEGORIES = ["情绪认知", "减压练习", "焦虑应对", "抑郁陪伴", "睡眠作息", "危机求助"]
-
-
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-
-class Scene(Strict):
-    triggers: str = Field("", max_length=400)
-    excludes: str = Field("", max_length=300)
-    example: str = Field("", max_length=300)
-    caution: str = Field("", max_length=300)
-
-
-class Document(Strict):
-    kind: Literal["article", "scene"] = "article"
-    title: str = Field(max_length=120)
-    category: str = Field(max_length=32)
-    tags: str = Field("", max_length=200)
-    summary: str = Field("", max_length=300)
-    content: str
-    source: str = Field("", max_length=200)
-    source_url: str = Field("", max_length=500)
-    read_minutes: int = Field(3, ge=1, le=120)
-    scene: Scene | None = None
-
-
-class ImportItem(Document):
-    stable_key: str = Field(pattern=r"^[a-z0-9][a-z0-9_.-]{1,79}$")
 
 
 class Batch(Strict):
@@ -67,57 +43,6 @@ class Search(Strict):
     message: str = Field(min_length=1, max_length=400)
     persona_id: str = "nuan"
     draft_id: int | None = None
-
-
-def validate(doc, publish=False):
-    for key, label in (("title", "标题"), ("category", "分类"), ("content", "正文")):
-        if not getattr(doc, key):
-            raise HTTPException(400, f"{label}不能为空")
-    if doc.source_url:
-        try:
-            url = HttpUrl(doc.source_url)
-        except ValidationError:
-            raise HTTPException(400, "请填写有效的 HTTP 或 HTTPS 来源链接")
-        if url.username or url.password or not doc.source_url.startswith(("https://", "http://")):
-            raise HTTPException(400, "来源链接不能含登录信息，且须以 http:// 或 https:// 开头")
-    if publish and not doc.source:
-        raise HTTPException(400, "启用前请核对并填写参考来源")
-    if doc.kind == "scene":
-        if not doc.scene or not knowledge_retrieval.phrases(doc.scene.triggers):
-            raise HTTPException(400, "场景卡至少需要一个两字以上的触发词")
-        if publish:
-            if (not doc.source_url or not all(doc.scene.model_dump().values())
-                    or not knowledge_retrieval.phrases(doc.scene.excludes)):
-                raise HTTPException(400, "启用场景卡需要来源链接、排除词、示例和提醒")
-            if not knowledge_retrieval.scene_text(doc.content, doc.scene.model_dump()):
-                raise HTTPException(400, "做法、示例与提醒合计超过 420 字，请精简后再启用")
-    elif doc.scene:
-        raise HTTPException(400, "长文不接受场景卡字段")
-    return doc.model_dump(include=set(Document.model_fields))
-
-
-def stable(a):
-    return a.stable_key or f"legacy-{a.id}"
-
-
-def live(a):
-    return dict(kind=a.kind, title=a.title, category=a.category or "", tags=a.tags or "",
-                summary=a.summary or "", content=a.content or "", source=a.source or "",
-                source_url=a.source_url or "", read_minutes=a.read_minutes or 3,
-                scene=json.loads(a.scene) if a.scene else None)
-
-
-def current(a):
-    return json.loads(a.pending) if a.pending else live(a)
-
-
-def project(a, data):
-    for field in Document.model_fields:
-        value = data[field]
-        if field == "scene" and value:
-            value = json.dumps(value, ensure_ascii=False)
-        setattr(a, field, value)
-    return a
 
 
 def status(a):
@@ -143,11 +68,6 @@ def get(db, article_id, *, lock=False, expected=None):
     if expected is not None and expected != a.revision:
         raise HTTPException(409, "版本已变动，请重新打开后核对")
     return a
-
-
-def snapshot(db, a, action, actor):
-    db.add(Revision(article_id=a.id, number=a.revision, stable_key=stable(a),
-                    payload=json.dumps(current(a), ensure_ascii=False), action=action, actor_id=actor))
 
 
 def commit(db):
@@ -188,7 +108,10 @@ def advance(db, a, action, actor, draft=None):
         a.pending = json.dumps(draft, ensure_ascii=False)
     snapshot(db, a, action, actor)
     commit(db)
-    return {"ok": True, **row(a, True)}
+    result = {"ok": True, **row(a, True)}
+    if action in ("publish", "disable"):
+        result.update(knowledge_sync.after_review(db, a.id))
+    return result
 
 
 @router.get("")
@@ -367,7 +290,10 @@ def review(article_id: int, data: Transition, db: Session = Depends(get_db), adm
 @router.delete("/{article_id}")
 def delete(article_id: int, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     a = get(db, article_id, lock=True)
-    if a.live_revision or db.query(Revision).filter_by(article_id=a.id, action="publish").first():
+    released = db.query(Revision).filter(
+        Revision.article_id == a.id, Revision.action.in_(("publish", *knowledge_sync.SYNC_ACTIONS))
+    ).first()
+    if a.live_revision or released:
         raise HTTPException(409, "已有发布记录，请使用停用以保留历史")
     if db.query(Revision).filter_by(article_id=a.id, action="legacy").first():
         raise HTTPException(409, "存量文章请使用停用")

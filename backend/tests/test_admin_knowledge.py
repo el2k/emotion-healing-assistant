@@ -3,6 +3,7 @@
 import os
 # 测试隔离：锁定 SQLite（与 conftest 同款，保证 python -m tests.xxx 直跑也安全）
 os.environ["DATABASE_URL"] = ""
+os.environ["KNOWLEDGE_SNAPSHOT_PATH"] = ""
 import tempfile
 import time
 

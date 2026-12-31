@@ -132,7 +132,7 @@
         <p v-if="editor.error" class="f-err kb-error">{{ editor.error }}</p>
         <div class="ed-foot">
           <button v-if="editor.live_revision" class="a-btn ghost danger" :disabled="saving || dirty" @click="review('disable')">停用</button>
-          <button v-else-if="editor.isEdit && history.every(h=>!['publish','legacy'].includes(h.action))" class="a-btn ghost danger" :disabled="saving || dirty" @click="discard">删除草稿</button>
+          <button v-else-if="editor.isEdit && history.every(h=>!['publish','legacy','sync_enable','sync_disable'].includes(h.action))" class="a-btn ghost danger" :disabled="saving || dirty" @click="discard">删除草稿</button>
           <button class="a-btn ghost" @click="close">关闭</button>
           <button v-if="editor.tab==='preview' && !dirty && editor.status==='draft'" class="a-btn" :disabled="!checked || saving" @click="review('publish')">审核并启用</button>
           <button v-else-if="editor.tab!=='history'" class="a-btn" :disabled="saving || !dirty" @click="save">保存草稿</button>
@@ -181,7 +181,7 @@ const counters = [
   {key:'drafts',name:'待审核草稿',icon:'▤',color:'#d68a2e',tint:'#fff4e8',note:'含已启用内容的修订'},
   {key:'scenes',name:'场景卡',icon:'◉',color:'#d9536b',tint:'#fdf1f5',note:'不显示在用户文章列表'},
 ]
-const actions = { legacy:'迁移前版本', draft:'保存草稿', publish:'审核启用', disable:'停用', restore:'恢复草稿' }
+const actions = { sync_enable:'同步启用', sync_disable:'同步停用', legacy:'迁移前版本', draft:'保存草稿', publish:'审核启用', disable:'停用', restore:'恢复草稿' }
 const statusLabel = a => ({draft:'草稿',published:'已启用',disabled:'已停用'}[a.status] + ' v' + a.revision)
 const loading = ref(false), saving = ref(false), epoch = ref(0)
 const items = ref([]), categories = ref([]), summary = ref({}), total = ref(0), page = ref(1)
@@ -272,7 +272,7 @@ async function change(request,notice,preview=false){
     epoch.value++
     if(preview) await openEdit(data,'preview')
     else editor.show=false
-    toast(notice)
+    toast(data.snapshot_warning || notice)
     await load()
   } catch(e){editor.error=message(e)}
   finally{saving.value=false}

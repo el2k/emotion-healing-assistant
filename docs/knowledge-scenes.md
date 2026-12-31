@@ -1,6 +1,6 @@
 # 首批场景卡 · 发布审核记录
 
-[可导入 JSON](../backend/seed/knowledge-scenes.json) 含 12 张场景卡，覆盖 6 个主题。30 个角色共用，不新增前台长文。[本机已发布](knowledge-release.md)，全部 12 张卡当前为 v3。其他环境启动时不会自动导入。按[后台说明](knowledge-admin.md)先在隔离环境预览批量导入，再逐条试搜、检查来源并决定是否启用。本机无需重复导入。
+[可导入 JSON](../backend/seed/knowledge-scenes.json) 含 12 张场景卡，覆盖 6 个主题。30 个角色共用，不新增前台长文。[本机已发布](knowledge-release.md)，全部 12 张卡当前为 v3。新环境启动时从[发布快照](knowledge-sync.md)同步，不需要再次导入草稿。这里保留原始批量导入文件和验收过程。
 
 ## 内容核对记录
 

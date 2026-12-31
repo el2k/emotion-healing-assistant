@@ -267,6 +267,8 @@ class KnowledgeArticle(Base):
     revision = Column(Integer, nullable=False, default=1, server_default="1")
     live_revision = Column(Integer, nullable=False, default=1, server_default="1")
     stable_key = Column(String(80), nullable=True)
+    # Last agreed snapshot generation and fingerprint, independent of local draft history.
+    sync_token = Column(String(88), nullable=True)
     kind = Column(String(16), nullable=False, default="article", server_default="article")
     pending = Column(Text, nullable=True)
     source_url = Column(String(500), nullable=True)

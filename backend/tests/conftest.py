@@ -14,6 +14,9 @@ import tempfile
 import time
 
 os.environ["DATABASE_URL"] = ""
+# Standalone editor tests use the original 18-article baseline. Snapshot tests
+# opt into a private copy. Never export synthetic test data to the working tree.
+os.environ["KNOWLEDGE_SNAPSHOT_PATH"] = ""
 os.environ["LLM_ENABLED"] = "false"
 os.environ["DB_PATH"] = os.path.join(
     tempfile.gettempdir(), f"test_healing_{int(time.time() * 1000)}.db")

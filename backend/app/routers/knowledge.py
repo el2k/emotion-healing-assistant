@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
 
 def seed_articles(db: Session) -> None:
-    """把内置文章入库（表为空时才插入；由 init_db 启动时调用，请求内不再重复检查）。"""
+    """旧版兼容。没有启用发布快照时，只向空表写入内置长文。"""
     if db.query(func.count(KnowledgeArticle.id)).scalar():
         return
     for a in ARTICLES:

@@ -116,7 +116,7 @@ emotion-healing-assistant/
 │   │   ├── database.py         # 数据库引擎（含轻量列迁移）
 │   │   ├── models.py           # 用户/会话/消息/情绪/社区 模型
 │   │   ├── personas.py         # 角色人设加载/组装（数据外置）
-│   │   ├── knowledge_data.py   # 情绪知识库内置 18 篇文章（首次启动自动入库）
+│   │   ├── knowledge_data.py   # 未启用发布快照时的内置长文
 │   │   ├── security.py         # JWT + 密码哈希
 │   │   ├── emotion/            # 情绪识别引擎（词典/规则/LLM/组合器）
 │   │   ├── services/           # 业务服务（治愈回复/LLM/会话编排/画像/角色卡/人格引擎）
@@ -256,7 +256,7 @@ docker compose run --rm app python migrate_to_pg.py --force   # 清空目标表�
 
 ### 换电脑开发与数据备份
 
-只需开发环境时，克隆仓库后可用本地 SQLite 启动；新库自动导入 `backend/seed/llm_models.json` 的模型配置与内置知识库文章，已有数据库仅补齐缺失模型。另一台电脑如需调用大模型，请通过 `backend/.env.example` 配置自己的 `backend/.env`。
+新环境启动时自动读取 `backend/seed/llm_models.json` 和 [知识库发布快照](backend/seed/knowledge-published.json)。知识库审核启用或停用后会更新快照。检查并提交 JSON 后，其他环境拉取代码并重启服务即可增量同步。草稿、手工修改与版本冲突会保留在本地。详见[知识库跨环境同步](docs/knowledge-sync.md)。模型密钥通过 `backend/.env` 单独配置。
 
 管理后台增删改模型后会自动更新本机 JSON（目录已挂载到宿主机），检查差异后即可随代码提交。自动同步失败时可重新导出：
 
@@ -326,7 +326,7 @@ python -m tests.test_api                               # 端到端 API 测试
 | POST   | /api/forum/posts/{id}/like               | 点赞/取消                                                       |
 | POST   | /api/forum/posts/{id}/comments           | 发表评论                                                        |
 | GET    | /api/forum/tags                          | 热门标签                                                        |
-| GET    | /api/knowledge/categories                | 知识库分类统计（首次启动自动入库 18 篇）                        |
+| GET    | /api/knowledge/categories                | 知识库分类统计（仅启用长文）                        |
 | GET    | /api/knowledge/articles                  | 文章列表（分类/搜索/分页）                                      |
 | GET    | /api/knowledge/articles/{id}             | 文章详情（含正文与来源，阅读计数）                              |
 | GET    | /api/points/me                           | 我的积分（余额/今日是否已领/流水）                              |

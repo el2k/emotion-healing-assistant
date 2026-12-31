@@ -6,6 +6,12 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 知识库 Git 同步 · Codex
+
+从 `28a1499` 干净工作区开始。范围为发布内容快照、审核导出、启动同步、冲突保护、跨环境验证与文档。
+
+完成 knowledge_documents、knowledge_sync、sync_knowledge.py、knowledge-published.json、models、database、knowledge 与 admin_knowledge 路由、Knowledge.vue、测试及同步说明。backend 下运行 .venv/Scripts/python.exe -B -X utf8 -m pytest -q --tb=short 全量 844 项通过，Docker 构建、独立 SQLite 与 PostgreSQL 复测通过。备份后更新本机 app，首次对齐 30 条，原数据和 36 条历史一致。运行 check 和 export 均无待处理项。操作、冲突处理和回退见[跨环境同步](docs/knowledge-sync.md)。未推送远端。
+
 ## 首批场景卡上线审核 · Codex
 
 基于 `05c1c7b` 与本机未提交的知识库升级、定版和反馈改动。用户已授权 Codex 承担原人工审核步骤。范围为 12 张现有草稿的来源复核、排除条件、试搜、分批审核启用与记录，保留原有修改。

@@ -22,7 +22,7 @@
       <div class="a-tags">
         <span v-for="t in a.tags" :key="t">#{{ t }}</span>
       </div>
-      <div class="a-source">📌 {{ a.source }}</div>
+      <div class="a-source">📌 {{ a.source }} <a v-if="a.source_url" :href="a.source_url" target="_blank" rel="noopener noreferrer">查看来源 ↗</a></div>
 
       <div class="a-warn">
         本文为心理健康科普内容，不构成诊疗建议。如果你正在经历难以承受的痛苦，

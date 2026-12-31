@@ -24,7 +24,7 @@ from ..models import ChatSession, EmotionRecord, Message
 from ..timeutil import utcnow
 from . import dialog_flow, dialog_policy, emotion_service, llm_reply, llm_usage, profile_service, wiki_service
 from . import demonstration_service, dialogue_engine, role_card, turn_plan
-from . import knowledge_retrieval
+from . import knowledge_retrieval, knowledge_topics
 from . import persona_memory_service, role_preferences
 from .healing_templates import get_reply as crisis_reply
 from .points_service import CHAT_COST, change_balance
@@ -350,13 +350,16 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
             if personality and decision.get("card"):
                 character_context = dialogue_engine.enrich(
                     personality, frame, content, previous or {}, next_policy_state, decision, history)
-        # 保留原有连续低落时的可选资源卡。拒绝建议、要求安静或换话题时不推送。
-        offer_resource = (decision is not None and persona_id not in dialog_policy.PILOT_PERSONAS
+        # 持续低落时保留被动陪伴资源。主动求助只走本轮主题检索，避免叠加无关行动卡。
+        offer_resource = (decision is not None and trajectory["level"] >= 2
+                          and persona_id not in dialog_policy.PILOT_PERSONAS
                           and not decision.get("recipient_draft")
-                          and decision["behavior"] in ("listen", "help")
+                          and decision["behavior"] == "listen"
+                          and decision.get("reason") not in ("explicit_listen", "explicit_no_question")
                           and next_policy_state.get("advice_preference") != "declined"
                           and next_policy_state.get("question_preference") != "declined"
-                          and decision.get("card", {}).get("move") != "quiet")
+                          and decision.get("card", {}).get("move") != "quiet"
+                          and not knowledge_topics.declines_resource(content))
         if decision is None or decision.get("action_kind") == "crisis" or offer_resource:
             action = dialog_flow.pick_action(trajectory, emotion)
         else:
@@ -457,22 +460,25 @@ async def run_pipeline(db: Session, uid: int, session_id: int, content: str,
         demo_span.output = {"demo_ids": [row["id"] for row in demonstration_rows],
                             "count": len(demonstration_rows)}
 
-    # 3.2) 知识库检索（轻量 RAG）：求助或连续负向时检索段落注入提示词
+    # A policy decision owns eligibility. Only legacy callers use the old intent gate.
     with tracer.span(NODE_KNOWLEDGE,
-                     input_data={"emotion": emotion["emotion_type"], "intent": intent,
+                     input_data={"emotion": emotion["emotion_type"], "intent": effective_intent,
                                  "level": trajectory["level"]}) as span:
-        if decision is not None and not decision.get("kb"):
-            kb = knowledge_retrieval.empty_result(f"决策跳过：{decision.get('reason', '')}")
+        if high_risk or preference or (msg_type == "image" and not content.strip()):
+            kb = knowledge_retrieval.empty_result("跳过 · 本轮使用专用回复")
+        elif decision is not None and not decision.get("kb"):
+            if decision.get("recipient_draft") or card.get("delivery") == "draft":
+                reason = "直接交付代写正文"
+            elif decision["behavior"] == "listen":
+                reason = "本轮只倾听，不主动提供方法"
+            else:
+                reason = "本轮对话无需外部资料"
+            kb = knowledge_retrieval.empty_result(reason)
         else:
-            kb = knowledge_retrieval.retrieve(db, emotion["emotion_type"], intent,
-                                              trajectory["level"])
-        span.output = {"hit": kb["hit"],
-                       "queries": kb["queries"],
-                       "articles": [{"id": a["id"], "title": a["title"],
-                                     "category": a["category"], "keyword": a["keyword"],
-                                     "section": a["section"]}
-                                    for a in kb["articles"]],
-                       "reason": kb.get("reason", "")}
+            kb = knowledge_retrieval.retrieve(
+                db, emotion["emotion_type"], effective_intent, trajectory["level"],
+                message=content if decision is not None else None)
+        span.output = {key: kb[key] for key in ("hit", "status", "queries", "articles", "reason")}
     knowledge_prompt = kb["prompt"]
 
     flow = {key: trajectory[key] for key in

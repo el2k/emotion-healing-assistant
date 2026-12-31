@@ -13,7 +13,7 @@ from ..config import settings
 from .response_focus import tentative_only
 from . import turn_plan
 from .semantic_understanding.rules import (
-    DECLINED_TASK, asks_definition, correction_match, mask_quotes, mask_reported_wills,
+    DECLINED_TASK, asks_definition, asks_method, correction_match, mask_quotes, mask_reported_wills,
     reports_help, reports_opinion, user_corrects_self,
 )
 
@@ -133,7 +133,7 @@ def _topic(text: str, fallback: str) -> str:
 def _is_direct_composition(text: str) -> bool:
     return any(word in text for word in (
         "一句", "一段话", "笑话", "文案", "回同事", "回主管", "写一句", "道歉",
-        "选个办法", "想个办法", "讲讲", "天文", "帮我写", "帮我拟",
+        "选个办法", "想个办法", "天文", "帮我写", "帮我拟",
     ))
 
 
@@ -269,6 +269,9 @@ def decide(*, text: str, persona_id: str, intent: str, risks: list | None,
         behavior, reason = "listen", "reported_opinion"
     elif asks_definition(unquoted) and state["advice_preference"] != "declined":
         behavior, reason = "help", "definition_request"
+    elif (frame and asks_method(unquoted) and not frame.topic_refused
+          and state["advice_preference"] != "declined"):
+        behavior, reason = "help", "method_request"
     elif frame and frame.focus_shift and "不是" in own_text:
         behavior, reason = "listen", "focus_shift"
     elif (frame and turn_plan.enabled(persona_id) and dialogue_act not in ("repair", "close")

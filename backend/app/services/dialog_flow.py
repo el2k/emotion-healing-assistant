@@ -120,11 +120,11 @@ def find_article(db: Session, keyword: str) -> dict | None:
     if not keyword:
         return None
     kw = f"%{keyword}%"
-    a = (db.query(KnowledgeArticle)
+    a = (db.query(KnowledgeArticle).filter(KnowledgeArticle.public())
          .filter(KnowledgeArticle.title.like(kw) | KnowledgeArticle.tags.like(kw))
          .first())
     if not a:
-        a = (db.query(KnowledgeArticle)
+        a = (db.query(KnowledgeArticle).filter(KnowledgeArticle.public())
              .filter(KnowledgeArticle.content.like(kw))
              .order_by(KnowledgeArticle.id).first())
     if not a:

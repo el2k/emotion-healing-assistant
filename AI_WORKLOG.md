@@ -6,6 +6,24 @@
 > 当前基准提交：`52b7bf2`（其后工作区存在多批未提交改动）  
 > 维护方式：每个 AI 开工时登记任务，收尾时追加实际文件、验证结果和遗留问题；不要倒填或猜测归属。
 
+## 知识库第三阶段 · Codex
+
+在本地第二阶段成果上准备 12 张可导入草稿，核对来源、正反例和混合检索，只使用隔离库，不向共享库写入。
+
+完成 backend/seed/knowledge-scenes.json、semantic_understanding/rules.py、test_knowledge_workflow.py 和相关说明。36 条正例首选正确，12 条反例未误选场景卡，全量 830 项通过。来源、限制、后续审核见[场景卡验收](docs/knowledge-scenes.md)。
+
+## 知识库第二阶段 · Codex
+
+基于 `f0a9c60` 与未提交的第一阶段工作区继续。原有检索、角色权限、轨迹、测试和文档改动全部保留。本阶段处理内容管理、试搜、版本、导入及隔离验证。
+
+完成 models、admin、admin_knowledge、knowledge、dialog_flow、knowledge_retrieval、knowledge_topics、Knowledge.vue、KnowledgeSearch.vue、KnowledgeDetail.vue 和相关测试，更新 README、AI_HANDOFF 和计划。后端 829 项通过，生产构建、临时 SQLite 迁移、Chromium 操作流程和窄屏检查通过。本地 dist 已同步。未连接共享数据库或调用模型。详细行为、命令与回退见[内容管理说明](docs/knowledge-admin.md)。
+
+## 知识库第一阶段 · Codex
+
+从 `f0a9c60` 开始，已核对远端 main，初始工作区干净。范围为聊天检索、意图与轨迹、离线回归及结果记录。使用临时库与模拟模型。
+
+已完成 chat_service、dialog_policy、knowledge_retrieval、knowledge_topics、semantic_understanding/rules、TraceDecision.vue、TraceDrawer.vue 及 test_knowledge_retrieval.py 的修改。运行后端专项和全量 pytest，分别 42、826 项通过，前端构建与 git diff --check 通过。已更新本机 dist。未连接共享库、调用付费模型或部署。见[新旧对照、验证命令、局限与回退](docs/knowledge-results.md)。后台内容管理和新增场景卡待做。
+
 ## 知识库换机计划 · Codex
 
 基于 `ada5585`，开始时工作区干净。新增[知识库换机方案](docs/knowledge-plan.md)，更新 AI_HANDOFF.md 和本台账。按方案在 backend 运行 `python -B -X utf8 -m pytest -q tests/test_admin_knowledge.py tests/test_dialog_policy.py tests/test_role_release.py`，现有基线 308 项通过，保留 pytest 依赖警告。业务代码与共享数据库保持原状，第一阶段待实施。撤销本次文档改动即可移除计划入口。

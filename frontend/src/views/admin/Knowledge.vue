@@ -3,314 +3,362 @@
     <div class="a-head">
       <div>
         <h1>知识库管理</h1>
-        <p>心理科普文章维护 · 用户端知识库与聊天参考检索实时读库，保存即生效</p>
+        <p>长文供用户阅读与聊天参考，场景卡只用于聊天。草稿通过审核后生效。</p>
       </div>
       <div class="a-head-actions">
-        <div class="a-search"><input v-model="q" class="a-input" placeholder="搜索标题 / 摘要 / 正文 / 标签" @keyup.enter="search" /></div>
-        <button class="a-btn ghost" :disabled="loading" @click="search">搜索</button>
-        <button class="a-btn" @click="openCreate">+ 新增文章</button>
+        <button class="a-btn ghost" @click="showImport">批量导入</button>
+        <button class="a-btn ghost" @click="openCreate('article')">＋ 新增长文</button>
+        <button class="a-btn" @click="openCreate('scene')">＋ 新增场景卡</button>
       </div>
     </div>
 
-    <!-- KPI -->
     <div class="a-kpis">
-      <div class="a-kpi" style="--kpi-tint:#f0ecff;--kpi-color:#7c6fd0">
-        <div class="k-top"><span class="k-ico">◈</span>文章总数</div>
-        <div class="k-num">{{ summary.total_articles || 0 }}</div>
-        <div class="k-foot">当前筛选命中 {{ total }} 篇</div>
-      </div>
-      <div class="a-kpi" style="--kpi-tint:#e9f8ef;--kpi-color:#2f9e6b">
-        <div class="k-top"><span class="k-ico">▤</span>分类数</div>
-        <div class="k-num">{{ summary.total_categories || 0 }}</div>
-        <div class="k-foot">内置 6 类，可自定义新分类</div>
-      </div>
-      <div class="a-kpi" style="--kpi-tint:#fff4e8;--kpi-color:#d68a2e">
-        <div class="k-top"><span class="k-ico">◉</span>累计阅读</div>
-        <div class="k-num">{{ (summary.total_views || 0).toLocaleString() }}</div>
-        <div class="k-foot">用户端详情页计数</div>
-      </div>
-      <div class="a-kpi" style="--kpi-tint:#fdf1f5;--kpi-color:#d9536b">
-        <div class="k-top"><span class="k-ico">◔</span>平均阅读时长</div>
-        <div class="k-num">{{ summary.avg_read_minutes || 0 }}<small> 分钟</small></div>
-        <div class="k-foot">按文章 read_minutes 均值</div>
+      <div v-for="k in counters" :key="k.key" class="a-kpi" :style="{ '--kpi-color': k.color, '--kpi-tint': k.tint }">
+        <div class="k-top"><span class="k-ico">{{ k.icon }}</span>{{ k.name }}</div>
+        <div class="k-num">{{ (summary[k.key] || 0).toLocaleString() }}</div>
+        <div class="k-foot">{{ k.note }}</div>
       </div>
     </div>
-
-    <!-- 文章列表 -->
+    <KnowledgeSearch :key="epoch" />
     <div class="a-card">
-      <div class="a-card-hd">
-        <div class="cat-chips">
-          <button class="chip" :class="{ on: !cat }" @click="pickCat('')">全部 <span>{{ summary.total_articles || 0 }}</span></button>
-          <button v-for="c in categories" :key="c.name" class="chip" :class="{ on: cat === c.name }"
-                  @click="pickCat(c.name)">{{ c.name }} <span>{{ c.count }}</span></button>
-        </div>
-        <span class="a-tag">保存即生效</span>
+      <div class="a-card-hd kb-tools">
+        <input class="a-input" type="search" v-model="q" aria-label="搜索内容" placeholder="标题、正文、标签或标识" @keyup.enter="search" />
+        <select class="a-input" aria-label="内容类型" v-model="kind" @change="search">
+          <option value="">全部类型</option><option value="article">长文</option><option value="scene">场景卡</option>
+        </select>
+        <select class="a-input" aria-label="审核状态" v-model="state" @change="search">
+          <option value="">全部状态</option><option value="draft">有草稿</option><option value="published">已启用</option><option value="disabled">已停用</option>
+        </select>
+        <button class="a-btn ghost" @click="search">搜索</button>
       </div>
-      <div class="a-card-bd" style="padding-top: 10px">
+      <div class="a-card-bd">
+        <div class="cat-chips">
+          <button class="chip" :class="{ on: !cat }" @click="pickCat('')">全部分类</button>
+          <button v-for="c in categories" :key="c.name" class="chip" :class="{ on: cat === c.name }" @click="pickCat(c.name)">{{ c.name }} <span>{{ c.count }}</span></button>
+        </div>
         <div class="a-table-wrap">
           <table class="a-table">
-            <thead>
-              <tr><th>文章</th><th>分类</th><th>标签</th><th>阅读</th><th>创建时间</th><th>操作</th></tr>
-            </thead>
+            <thead><tr><th>标题 / 摘要</th><th>类型与分类</th><th>审核状态</th><th>来源</th><th>阅读</th><th>操作</th></tr></thead>
             <tbody>
               <tr v-for="a in items" :key="a.id">
-                <td style="max-width: 460px">
-                  <div class="cell-main kb-title">{{ a.title }}</div>
-                  <div class="cell-sub kb-summary">{{ a.summary || '（无摘要）' }}</div>
-                </td>
-                <td><span class="a-tag blue">{{ a.category }}</span></td>
-                <td style="max-width: 200px">
-                  <div class="kb-tags">
-                    <span v-for="t in a.tags.slice(0, 3)" :key="t" class="a-tag">{{ t }}</span>
-                    <span v-if="a.tags.length > 3" class="a-tag off">+{{ a.tags.length - 3 }}</span>
-                    <span v-if="!a.tags.length" class="cell-sub">—</span>
-                  </div>
-                </td>
-                <td class="cell-sub">{{ a.views }} 次 · 约 {{ a.read_minutes }} 分钟</td>
-                <td class="cell-sub">{{ fmtTime(a.created_at) }}</td>
-                <td class="actions">
-                  <button class="a-btn mini ghost" @click="openEdit(a)">编辑</button>
-                  <button class="a-btn mini danger" @click="askDelete(a)">删除</button>
-                </td>
+                <td style="max-width:340px"><div class="cell-main kb-title" :title="a.title">{{ a.title }}</div>
+                  <div class="cell-sub kb-summary">{{ a.summary || a.tags.join(' · ') || '暂无摘要' }}</div></td>
+                <td><span class="a-tag" :class="{blue:a.kind==='article'}">{{ a.kind==='scene' ? '场景卡' : '长文' }}</span> {{ a.category }}</td>
+                <td><span class="a-tag" :class="{ off: !a.live_revision, blue:a.status==='draft' }">{{ statusLabel(a) }}</span>
+                  <div class="cell-sub" v-if="a.status==='draft' && a.live_revision">v{{ a.live_revision }} 仍在使用</div></td>
+                <td><span :title="a.source">{{ a.source_url ? '已附链接' : a.source ? '仅文字' : '待补充' }}</span></td>
+                <td>{{ a.kind==='scene' ? '—' : a.views }}</td>
+                <td><div class="actions">
+                  <button class="a-btn mini ghost" @click="openEdit(a)">{{ a.status==='draft' ? '审核' : '编辑' }}</button>
+                  <button class="a-btn mini ghost" @click="openEdit(a,'history')">版本</button>
+                </div></td>
               </tr>
-              <tr v-if="!items.length">
-                <td colspan="6">
-                  <div class="a-empty"><span class="e-ico"><AdmIcon name="book" :size="26" /></span>{{ q || cat ? '没有匹配的文章' : '知识库为空，点击右上角新增' }}</div>
-                </td>
-              </tr>
+              <tr v-if="!items.length"><td colspan="6"><div class="a-empty">{{ loading ? '加载中…' : '没有匹配的内容' }}</div></td></tr>
             </tbody>
           </table>
         </div>
         <div class="a-pager">
           <span class="pg-info">共 {{ total }} 条 · 第 {{ page }} 页</span>
           <button :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
-          <button :disabled="items.length < 20" @click="goPage(page + 1)">下一页</button>
+          <button :disabled="page * 20 >= total" @click="goPage(page + 1)">下一页</button>
         </div>
       </div>
     </div>
 
-    <!-- 编辑抽屉 -->
-    <div v-if="editor.show" class="a-mask" @click.self="editor.show = false">
-      <div class="a-drawer" style="width: 680px">
+    <Teleport to="body">
+    <div v-if="editor.show" class="a-mask" @click.self="close">
+      <div class="a-drawer kb-drawer" role="dialog" aria-modal="true">
         <div class="a-drawer-hd">
-          <h3>{{ editor.isEdit ? '编辑文章' : '新增文章' }}</h3>
+          <h3>{{ editor.isEdit ? '管理' : '新增' }}{{ isScene ? '场景卡' : '长文' }}</h3>
           <div class="ed-tabs">
-            <button class="chip" :class="{ on: editor.tab === 'edit' }" @click="editor.tab = 'edit'">编辑</button>
-            <button class="chip" :class="{ on: editor.tab === 'preview' }" @click="editor.tab = 'preview'">预览</button>
+            <button class="chip" :class="{ on: editor.tab==='edit' }" @click="editor.tab='edit'">编辑</button>
+            <button class="chip" :class="{ on: editor.tab==='preview' }" @click="editor.tab='preview'">预览与审核</button>
+            <button v-if="editor.isEdit" class="chip" :class="{ on: editor.tab==='history' }" @click="editor.tab='history'">版本</button>
           </div>
-          <button class="x-btn" title="关闭" @click="editor.show = false">✕</button>
+          <button class="x-btn" @click="close" aria-label="关闭编辑">✕</button>
         </div>
-
-        <div v-if="editor.tab === 'edit'" class="a-drawer-bd">
-          <div class="f-row">
-            <label>标题 <i class="req">*</i></label>
-            <input v-model="editor.title" class="a-input" maxlength="120" placeholder="文章标题（120 字以内）" />
-            <span class="f-count">{{ editor.title.length }}/120</span>
+        <div v-if="editor.isEdit" class="kb-version">{{ statusLabel(editor) }} · {{ editor.live_revision ? '当前启用 v'+editor.live_revision : '尚未启用' }} · {{ editor.stable_key }}</div>
+        <div v-if="editor.tab==='edit'" class="a-drawer-bd">
+          <div class="f-row" v-for="field in fields" :key="field.key">
+            <label :for="'kb-'+field.key">{{ field.label }}<i v-if="field.required" class="req"> *</i></label>
+            <textarea v-if="field.rows" v-model="editor[field.key]" class="a-input f-area" :id="'kb-'+field.key"
+                      :placeholder="field.hint" :maxlength="field.max" :rows="field.rows"></textarea>
+            <input v-else v-model="editor[field.key]" class="a-input" :id="'kb-'+field.key" :list="field.key==='category'?'kb-categories':undefined"
+                   :placeholder="field.hint" :maxlength="field.max" />
           </div>
-          <div class="f-row">
-            <label>分类 <i class="req">*</i></label>
-            <input v-model="editor.category" class="a-input" list="kb-cat-options" maxlength="32"
-                   placeholder="选择内置分类或输入新分类" />
-            <datalist id="kb-cat-options">
-              <option v-for="c in categories" :key="c.name" :value="c.name" />
-            </datalist>
+          <datalist id="kb-categories"><option v-for="c in categories" :key="c.name" :value="c.name" /></datalist>
+          <div v-if="!isScene" class="f-row">
+            <label for="kb-minutes">阅读时长（分钟）</label>
+            <input id="kb-minutes" v-model.number="editor.read_minutes" class="a-input" type="number" min="1" max="120" />
           </div>
-          <div class="f-row">
-            <label>标签</label>
-            <input v-model="editor.tags" class="a-input" maxlength="200" placeholder="逗号分隔，如：呼吸,焦虑,练习（影响聊天检索命中）" />
-          </div>
-          <div class="f-row">
-            <label>摘要</label>
-            <textarea v-model="editor.summary" class="a-input f-area" rows="2" maxlength="300"
-                      placeholder="列表页与详情页展示的一句话导读"></textarea>
-            <span class="f-count">{{ editor.summary.length }}/300</span>
-          </div>
-          <div class="f-row f-pair">
-            <div class="f-half">
-              <label>阅读时长（分钟）</label>
-              <input v-model.number="editor.read_minutes" class="a-input" type="number" min="1" max="120" />
-            </div>
-            <div class="f-half">
-              <label>参考来源</label>
-              <input v-model="editor.source" class="a-input" maxlength="200" placeholder="如：参考 WHO / APA 公众科普方向" />
-            </div>
-          </div>
-          <div class="f-row">
-            <label>正文 <i class="req">*</i></label>
-            <textarea v-model="editor.content" class="a-input f-area f-content" rows="14"
-                      placeholder="markdown-lite 格式：&#10;## 小节标题&#10;- 列表项&#10;普通段落"></textarea>
-            <span class="f-tip">「## 小节」会用于聊天参考检索的段落截取；内容为心理科普，不构成诊疗建议。</span>
-          </div>
-          <p v-if="editor.error" class="f-err">{{ editor.error }}</p>
         </div>
-
-        <div v-else class="a-drawer-bd">
+        <div v-else-if="editor.tab==='preview'" class="a-drawer-bd">
+          <KnowledgeSearch v-if="editor.status==='draft' && !dirty" :draft-id="editor.id" />
+          <p v-if="dirty" class="kb-version">当前有未保存的修改。请先存为草稿，再试搜或审核。</p>
           <div class="kb-preview">
-            <div class="pv-meta">
-              <span class="a-tag blue">{{ editor.category || '未分类' }}</span>
-              <span class="cell-sub">约 {{ editor.read_minutes || 3 }} 分钟</span>
-            </div>
-            <h2 class="pv-title">{{ editor.title || '（未填写标题）' }}</h2>
+            <span class="a-tag blue">{{ editor.category || '未分类' }}</span>
+            <h2 class="pv-title">{{ editor.title || '未填写标题' }}</h2>
             <p v-if="editor.summary" class="pv-summary">{{ editor.summary }}</p>
-            <template v-for="(b, i) in previewBlocks" :key="i">
-              <h3 v-if="b.kind === 'h'">{{ b.text }}</h3>
-              <li v-else-if="b.kind === 'li'">{{ b.text }}</li>
-              <p v-else>{{ b.text }}</p>
+            <template v-if="isScene">
+              <p>触发词 · {{ editor.triggers }}</p><p>排除词 · {{ editor.excludes }}</p><h3>具体做法</h3>
             </template>
-            <div v-if="!previewBlocks.length" class="a-empty">正文为空</div>
-            <div v-if="editorTags.length" class="pv-tags"><span v-for="t in editorTags" :key="t" class="a-tag">#{{ t }}</span></div>
-            <div v-if="editor.source" class="pv-source">参考来源：{{ editor.source }}</div>
+            <template v-for="(b,i) in previewBlocks" :key="i">
+              <h3 v-if="b.kind==='h'">{{ b.text }}</h3><li v-else-if="b.kind==='li'">{{ b.text }}</li><p v-else>{{ b.text }}</p>
+            </template>
+            <template v-if="isScene">
+              <h3>示例</h3><p>{{ editor.example }}</p><h3>必要提醒</h3><p>{{ editor.caution }}</p>
+              <p :class="{ 'f-err': sceneSize > 420 }">聊天引用约 {{ sceneSize }} / 420 字</p>
+            </template>
+            <div class="pv-source">参考来源 · {{ editor.source || '待补充' }}
+              <a v-if="/^https?:\/\//.test(editor.source_url)" :href="editor.source_url" target="_blank" rel="noopener noreferrer">核查原文 ↗</a>
+            </div>
+          </div>
+          <label v-if="editor.status==='draft' && !dirty" class="kb-check">
+            <input v-model="checked" type="checkbox" /> 已核对来源、适用范围和必要提醒，确认此版本可以启用
+          </label>
+        </div>
+        <div v-else class="a-drawer-bd">
+          <p class="f-tip">恢复后生成待审核草稿。当前启用版本和历史记录均保留。</p>
+          <details class="kb-history" v-for="h in history" :key="h.number">
+            <summary>v{{ h.number }} · {{ actions[h.action] }} · {{ h.document.title }} <small>{{ fmtTime(h.created_at) }}</small></summary>
+            <p v-if="h.actor_id">操作人 ID {{ h.actor_id }}</p>
+            <dl><template v-for="field in fields" :key="field.key">
+              <dt>{{ field.label }}</dt><dd>{{ h.document[field.key] || h.document.scene?.[field.key] || '—' }}</dd>
+            </template></dl>
+            <button v-if="h.number!==editor.revision || editor.status==='disabled'" class="a-btn ghost" :disabled="saving || dirty" @click="review('restore',h.number)">恢复为草稿</button>
+          </details>
+        </div>
+        <p v-if="editor.error" class="f-err kb-error">{{ editor.error }}</p>
+        <div class="ed-foot">
+          <button v-if="editor.live_revision" class="a-btn ghost danger" :disabled="saving || dirty" @click="review('disable')">停用</button>
+          <button v-else-if="editor.isEdit && history.every(h=>!['publish','legacy'].includes(h.action))" class="a-btn ghost danger" :disabled="saving || dirty" @click="discard">删除草稿</button>
+          <button class="a-btn ghost" @click="close">关闭</button>
+          <button v-if="editor.tab==='preview' && !dirty && editor.status==='draft'" class="a-btn" :disabled="!checked || saving" @click="review('publish')">审核并启用</button>
+          <button v-else-if="editor.tab!=='history'" class="a-btn" :disabled="saving || !dirty" @click="save">保存草稿</button>
+        </div>
+      </div>
+    </div>
+    <div v-if="batch.show" class="a-mask" @click.self="batch.show=false">
+      <div class="a-drawer kb-drawer" role="dialog" aria-modal="true">
+        <div class="a-drawer-hd"><h3>批量导入</h3><button class="x-btn" @click="batch.show=false">✕</button></div>
+        <div class="a-drawer-bd">
+          <p class="f-tip">选择 JSON 文件或粘贴数组，每次最多 100 条。stable_key 为稳定标识。只新增草稿，同名、同标识有改动和批内重复项均不覆盖。</p>
+          <div class="kb-upload">
+            <input aria-label="读取 JSON 文件" type="file" accept=".json,application/json" @change="readFile" />
+            <button class="chip" @click="batch.text=sample">填入场景卡示例</button>
+          </div>
+          <textarea v-model="batch.text" class="a-input f-area kb-json" rows="12" aria-label="导入数据" placeholder="粘贴 JSON 数组"></textarea>
+          <p v-if="batch.error" class="f-err">{{ batch.error }}</p>
+          <div v-if="batch.report">
+            <p class="kb-version">新增 {{ additions }} · 跳过 {{ count('skip') }} · 冲突 {{ count('conflict') }}</p>
+            <div v-for="(r,i) in batch.report.items" :key="i" class="kb-import-row">
+              <span class="a-tag" :class="{ off:r.outcome!=='add' }">{{ outcomes[r.outcome] }}</span>
+              <span>{{ r.title }} · {{ r.stable_key }}</span>
+            </div>
           </div>
         </div>
-
         <div class="ed-foot">
-          <button class="a-btn ghost" @click="editor.show = false">取消</button>
-          <button class="a-btn" :disabled="saving" @click="save">{{ saving ? '保存中…' : '保存' }}</button>
+          <button class="a-btn ghost" :disabled="saving" @click="runImport(false)">预览导入</button>
+          <button class="a-btn" :disabled="saving || !additions" @click="runImport(true)">确认新增 {{ additions }} 条草稿</button>
         </div>
       </div>
     </div>
-
-    <!-- 删除确认 -->
-    <div v-if="delTarget" class="a-modal-mask">
-      <div class="a-modal">
-        <h4>删除文章</h4>
-        <p>确定删除「{{ delTarget.title }}」吗？用户端与聊天参考检索将立即不再命中该文，操作不可恢复。</p>
-        <p v-if="(summary.total_articles || 0) <= 1" class="del-warn">这是最后一篇文章：清空后下次重启会自动重新导入内置文章。</p>
-        <div class="a-modal-ft">
-          <button class="a-btn ghost" @click="delTarget = null">取消</button>
-          <button class="a-btn danger" :disabled="saving" @click="doDelete">确认删除</button>
-        </div>
-      </div>
-    </div>
-
     <transition name="fade"><div v-if="toastMsg" class="a-toast">{{ toastMsg }}</div></transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../api'
-import AdmIcon from '../../components/AdmIcon.vue'
+import KnowledgeSearch from '../../components/KnowledgeSearch.vue'
 
-const loading = ref(false)
-const saving = ref(false)
-const items = ref([])
-const categories = ref([])
-const summary = ref({})
-const total = ref(0)
-const page = ref(1)
-const q = ref('')
-const cat = ref('')
-const delTarget = ref(null)
-const toastMsg = ref('')
-
-const editor = reactive({
-  show: false, isEdit: false, id: 0, tab: 'edit',
-  title: '', category: '', tags: '', summary: '', content: '', source: '',
-  read_minutes: 3, error: '',
-})
-
-const editorTags = computed(() => editor.tags.split(',').map((t) => t.trim()).filter(Boolean))
-
-/* markdown-lite 渲染：与用户端 KnowledgeDetail.vue 保持一致 */
-const previewBlocks = computed(() => {
-  const out = []
-  for (const raw of (editor.content || '').split('\n')) {
-    const line = raw.trim()
-    if (!line) continue
-    if (line.startsWith('## ')) out.push({ kind: 'h', text: line.slice(3) })
-    else if (line.startsWith('- ')) out.push({ kind: 'li', text: line.slice(2) })
-    else out.push({ kind: 'p', text: line })
-  }
-  return out
-})
-
-const fmtTime = (s) => (s ? new Date(s).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
-function toast(m) { toastMsg.value = m; setTimeout(() => { toastMsg.value = '' }, 2200) }
-
+const counters = [
+  {key:'total_articles',name:'全部内容',icon:'◈',color:'#7c6fd0',tint:'#f0ecff',note:'含长文与场景卡'},
+  {key:'live',name:'已启用',icon:'✓',color:'#2f9e6b',tint:'#e9f8ef',note:'聊天可引用'},
+  {key:'drafts',name:'待审核草稿',icon:'▤',color:'#d68a2e',tint:'#fff4e8',note:'含已启用内容的修订'},
+  {key:'scenes',name:'场景卡',icon:'◉',color:'#d9536b',tint:'#fdf1f5',note:'不显示在用户文章列表'},
+]
+const actions = { legacy:'迁移前版本', draft:'保存草稿', publish:'审核启用', disable:'停用', restore:'恢复草稿' }
+const statusLabel = a => ({draft:'草稿',published:'已启用',disabled:'已停用'}[a.status] + ' v' + a.revision)
+const loading = ref(false), saving = ref(false), epoch = ref(0)
+const items = ref([]), categories = ref([]), summary = ref({}), total = ref(0), page = ref(1)
+const q = ref(''), cat = ref(''), state = ref(''), kind = ref(''), toastMsg = ref('')
+const editor = reactive({ show:false }), history = ref([]), snapshot = ref(''), checked = ref(false)
+const isScene = computed(()=>editor.kind==='scene')
+const fields = computed(()=>[
+  {key:'title',label:'标题',max:120,required:true},
+  {key:'category',label:'分类',max:32,required:true,hint:'选择已有分类或直接填写'},
+  {key:'tags',label:'标签',max:200,hint:'用逗号分隔'},
+  {key:'summary',label:isScene.value?'适用场景':'摘要',max:300,rows:2},
+  ...(isScene.value ? [
+    {key:'triggers',label:'触发词',max:400,required:true,hint:'至少两个字，多个短语用逗号分隔'},
+    {key:'excludes',label:'排除词',max:300,hint:'同时出现这些短语时跳过，至少两个字'},
+  ] : []),
+  {key:'content',label:isScene.value?'具体做法':'正文',required:true,rows:isScene.value?4:12,
+    hint:isScene.value?'说明用户可以尝试的一个动作':'以 ## 开头标记小节。步骤和使用限制合计超过 420 字时不引用。'},
+  ...(isScene.value ? [
+    {key:'example',label:'示例',max:300,rows:2},
+    {key:'caution',label:'必要提醒',max:300,rows:2},
+  ] : []),
+  {key:'source',label:'参考来源',max:200,hint:'审核前需填写来源名称'},
+  {key:'source_url',label:'来源链接',max:500,hint:isScene.value?'场景卡启用前必须填写 https://…':'https://…'},
+])
+const sceneSize = computed(()=>Array.from('做法：'+editor.content+'\n示例：'+editor.example+'\n提醒：'+editor.caution).length)
+const previewBlocks = computed(()=> (editor.content || '').split('\n').map(l=>l.trim()).filter(Boolean).map(line=>{
+  if (line.startsWith('## ')) return {kind:'h',text:line.slice(3)}
+  if (line.startsWith('- ')) return {kind:'li',text:line.slice(2)}
+  return {kind:'p',text:line}
+}))
+const fmtTime = s => s ? new Date(s).toLocaleString('zh-CN') : ''
+function toast(m) { toastMsg.value=m; setTimeout(()=>{toastMsg.value=''},2500) }
+function message(e) {
+  const d=e.response?.data?.detail
+  if (Array.isArray(d)) return d.map(i=>i.loc.slice(1).join('.')+' '+i.msg).join(' / ')
+  return d || e.message || '请求失败'
+}
+let loadId=0
 async function load() {
-  loading.value = true
+  const id=++loadId
+  loading.value=true
   try {
-    const { data } = await api.get('/admin/knowledge', {
-      params: { q: q.value, category: cat.value, page: page.value, page_size: 20 },
-    })
-    items.value = data.items || []
-    categories.value = data.categories || []
-    summary.value = data.summary || {}
-    total.value = data.total || 0
-  } catch (e) {
-    alert(e.response?.data?.detail || '加载失败')
-  } finally { loading.value = false }
+    const {data}=await api.get('/admin/knowledge',{params:{q:q.value,category:cat.value,page:page.value,kind:kind.value,state:state.value}})
+    if(id!==loadId) return
+    items.value=data.items
+    categories.value=data.categories
+    summary.value=data.summary
+    total.value=data.total
+    if(!items.value.length && page.value>1) goPage(page.value-1)
+  } catch(e){ toast(message(e)) }
+  finally { if(id===loadId) loading.value=false }
 }
-
-function search() { page.value = 1; load() }
-function pickCat(c) { cat.value = c; page.value = 1; load() }
-function goPage(p) { page.value = p; load() }
-
-function openCreate() {
-  Object.assign(editor, {
-    show: true, isEdit: false, id: 0, tab: 'edit',
-    title: '', category: cat.value || '', tags: '', summary: '', content: '', source: '',
-    read_minutes: 3, error: '',
-  })
+function search(){page.value=1;load()}
+function pickCat(c){cat.value=c;search()}
+function goPage(p){page.value=p;load()}
+function payload() {
+  const {kind,title,category,tags,summary,content,source,source_url,read_minutes,triggers,excludes,example,caution}=editor
+  return {kind,title,category,tags,summary,content,source,source_url,read_minutes,
+    scene:isScene.value?{triggers,excludes,example,caution}:null}
 }
-
-async function openEdit(a) {
+const dirty = computed(()=>JSON.stringify(payload())!==snapshot.value)
+watch(dirty,()=>{checked.value=false})
+function close(){
+  if(!saving.value && (!dirty.value || confirm('放弃尚未保存的修改？'))) editor.show=false
+}
+function setEditor(data,tab) {
+  Object.assign(editor,{id:0,revision:0,live_revision:0,status:'',title:'',category:cat.value,tags:'',summary:'',
+    content:'',source:'',source_url:'',read_minutes:3,triggers:'',excludes:'',example:'',caution:''},
+    data,data.scene || {},{show:true,tab,isEdit:!!data.id,error:''})
+  snapshot.value=JSON.stringify(payload())
+  checked.value=false
+}
+function openCreate(type){history.value=[];setEditor({kind:type},'edit')}
+async function openEdit(a,tab) {
   try {
-    const { data } = await api.get(`/admin/knowledge/${a.id}`)
-    Object.assign(editor, {
-      show: true, isEdit: true, id: data.id, tab: 'edit',
-      title: data.title, category: data.category, tags: data.tags,
-      summary: data.summary, content: data.content, source: data.source,
-      read_minutes: data.read_minutes, error: '',
-    })
-  } catch (e) {
-    alert(e.response?.data?.detail || '读取文章失败')
-  }
+    const base='/admin/knowledge/'+a.id
+    const [doc,versions]=await Promise.all([api.get(base),api.get(base+'/history')])
+    history.value=versions.data.items
+    setEditor(doc.data,tab || (doc.data.status==='draft'?'preview':'edit'))
+  } catch(e){toast(message(e))}
 }
-
-async function save() {
-  editor.error = ''
-  if (!editor.title.trim()) { editor.error = '请填写标题'; editor.tab = 'edit'; return }
-  if (!editor.category.trim()) { editor.error = '请填写分类'; editor.tab = 'edit'; return }
-  if (!editor.content.trim()) { editor.error = '请填写正文'; editor.tab = 'edit'; return }
-  const payload = {
-    title: editor.title.trim(), category: editor.category.trim(),
-    tags: editorTags.value.join(','), summary: editor.summary.trim(),
-    content: editor.content, source: editor.source.trim(),
-    read_minutes: Math.min(120, Math.max(1, Number(editor.read_minutes) || 3)),
-  }
-  saving.value = true
+async function change(request,notice,preview=false){
+  if(saving.value) return
+  saving.value=true
+  editor.error=''
   try {
-    if (editor.isEdit) await api.put(`/admin/knowledge/${editor.id}`, payload)
-    else await api.post('/admin/knowledge', payload)
-    editor.show = false
-    toast(editor.isEdit ? '已保存，前台与聊天检索即时生效' : '文章已创建')
+    const {data}=await request()
+    epoch.value++
+    if(preview) await openEdit(data,'preview')
+    else editor.show=false
+    toast(notice)
     await load()
-  } catch (e) {
-    editor.error = e.response?.data?.detail || '保存失败'
-    editor.tab = 'edit'
-  } finally { saving.value = false }
+  } catch(e){editor.error=message(e)}
+  finally{saving.value=false}
 }
-
-function askDelete(a) { delTarget.value = a }
-async function doDelete() {
-  const a = delTarget.value
-  delTarget.value = null
-  saving.value = true
+function save(){
+  if(!editor.title.trim() || !editor.category.trim() || !editor.content.trim()){
+    editor.error='请填写标题、分类和正文';editor.tab='edit';return
+  }
+  const path='/admin/knowledge'
+  return change(()=>editor.isEdit ? api.put(path+'/'+editor.id,{...payload(),revision:editor.revision}) : api.post(path,payload()),'已保存草稿，可在审核前试搜',true)
+}
+function review(action,number){
+  if(action==='disable' && !confirm('停用后聊天和阅读入口将不再使用此内容，确认停用？')) return
+  if(action==='restore' && !confirm('将 v'+number+' 恢复为新草稿，当前版本保留在历史中。继续？')) return
+  return change(()=>api.post('/admin/knowledge/'+editor.id+'/review',{revision:editor.revision,action,number}),
+    {publish:'已审核启用',disable:'已停用',restore:'已恢复为草稿'}[action],action==='restore')
+}
+function discard(){
+  if(confirm('永久删除这条从未发布的草稿及其历史？')) return change(()=>api.delete('/admin/knowledge/'+editor.id),'已删除草稿')
+}
+const batch=reactive({show:false,text:'',report:null,error:''})
+const outcomes={add:'新增',skip:'一致，跳过',conflict:'冲突，保留原条目'}
+const count=key=>batch.report?.items.filter(i=>i.outcome===key).length || 0
+const additions=computed(()=>count('add'))
+const sample=JSON.stringify([{stable_key:'example-meeting-01',kind:'scene',title:'准备一次会议',category:'工作沟通',
+  tags:'会议,准备',summary:'需要理清会议目标时',content:'先写下希望会议结束时明确的一件事。',source:'',source_url:'',
+  scene:{triggers:'会议准备,准备开会',excludes:'取消会议,不想开会',example:'今天需要确定由谁跟进。',caution:'已取消的会议无需安排。'}}],null,2)
+watch(()=>batch.text,()=>{batch.report=null;batch.error=''})
+function showImport(){Object.assign(batch,{show:true,text:'',report:null,error:''})}
+async function readFile(event){
+  const file=event.target.files[0]
+  if(!file) return
+  try {batch.text=await file.text()} catch {batch.error='文件读取失败'}
+}
+async function runImport(apply){
+  saving.value=true
+  batch.error=''
+  const raw=batch.text
   try {
-    const { data } = await api.delete(`/admin/knowledge/${a.id}`)
-    toast(data.note || '文章已删除')
-    await load()
-  } catch (e) {
-    alert(e.response?.data?.detail || '删除失败')
-  } finally { saving.value = false }
+    const items=JSON.parse(raw)
+    const {data}=await api.post('/admin/knowledge/import',{items,token:apply?batch.report.token:undefined})
+    if(apply){
+      batch.show=false
+      toast('已新增 '+data.applied+' 条草稿')
+      search()
+    } else if(raw===batch.text) batch.report=data
+  } catch(e){batch.error=e instanceof SyntaxError?'JSON 格式不正确，请检查逗号和引号':message(e);batch.report=null}
+  finally{saving.value=false}
 }
-
 onMounted(load)
 </script>
 
 <style scoped>
+.adm-page > .kb-probe { margin-bottom:0 }
+.cat-chips { margin-bottom:12px }
+.kb-drawer .a-drawer-bd { overscroll-behavior:contain }
+.kb-drawer .a-drawer-bd > * { flex-shrink:0 }
+.kb-tools { display:flex; flex-wrap:wrap; gap:10px }
+.kb-tools input { flex:1; min-width:160px }
+.kb-tools select { width:auto }
+.kb-drawer { width:min(720px,100vw) }
+.kb-version,.kb-error { padding:10px 20px; font-size:12px; overflow-wrap:anywhere; background:#f6f5fd; color:#61568b }
+.kb-check,.kb-upload { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; margin:16px 0 }
+.kb-history { border-bottom:1px solid #eee9fa; padding:14px 0; font-size:13px; line-height:1.7; overflow-wrap:anywhere }
+.kb-history summary { cursor:pointer; color:#504284; font-weight:600 }
+.kb-history dt { color:#746e8a; margin:8px 0 0 }
+.kb-history dd { white-space:pre-wrap; margin:0 }
+.kb-history small { color:#837b99 }
+.kb-json { width:100%; font-family:Consolas,monospace; resize:vertical }
+.kb-import-row { display:flex; align-items:center; gap:8px; padding:10px 0; font-size:13px; overflow-wrap:anywhere }
+.ed-foot,.a-drawer-hd { flex-wrap:wrap }
+@media(max-width:700px){
+  .adm-page .a-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .a-kpi { padding:12px 10px }
+  .a-kpi .k-top { font-size:12px; gap:4px }
+  .a-kpi .k-foot,.a-kpi .k-ico,.a-table thead { display:none }
+  .a-table,.a-table tbody { display:block }
+  .a-table tr { display:flex; flex-wrap:wrap; align-items:center; padding:10px 0; border-top:1px solid #eee9fa }
+  .a-table td { border:0; padding:4px; min-width:0; font-size:12px }
+  .a-table td:first-child,.a-table td:last-child { flex-basis:100% }
+  .a-head-actions { gap:6px }
+  .kb-tools input { flex-basis:100% }
+  .kb-tools select { flex:1; padding:6px; min-width:90px; font-size:12px }
+  .ed-foot { padding:10px }
+  .ed-tabs { order:3; width:100%; margin-top:8px }
+  .kb-upload input { max-width:100% }
+}
+
 .a-kpi .k-num small { font-size: 13px; color: #b9b3c9; font-weight: 500; }
 .e-ico { display: flex; justify-content: center; color: #b3a9d6; }
 

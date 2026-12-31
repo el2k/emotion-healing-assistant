@@ -28,7 +28,7 @@ def seed_articles(db: Session) -> None:
 @router.get("/categories")
 def categories(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     rows = (db.query(KnowledgeArticle.category, func.count(KnowledgeArticle.id))
-            .group_by(KnowledgeArticle.category).all())
+            .filter(KnowledgeArticle.public()).group_by(KnowledgeArticle.category).all())
     order = [c for c in ["情绪认知", "减压练习", "焦虑应对", "抑郁陪伴", "睡眠作息", "危机求助"]]
     items = [{"name": k, "count": v} for k, v in rows]
     items.sort(key=lambda x: order.index(x["name"]) if x["name"] in order else 99)
@@ -39,7 +39,7 @@ def categories(db: Session = Depends(get_db), user: User = Depends(get_current_u
 def articles(category: str = "", q: str = "",
              page: int = Query(1, ge=1), page_size: int = Query(12, ge=1, le=50),
              db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    query = db.query(KnowledgeArticle)
+    query = db.query(KnowledgeArticle).filter(KnowledgeArticle.public())
     if category:
         query = query.filter(KnowledgeArticle.category == category)
     if q.strip():
@@ -65,7 +65,7 @@ def articles(category: str = "", q: str = "",
 def article_detail(article_id: int, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
     r = db.execute(
-        update(KnowledgeArticle).where(KnowledgeArticle.id == article_id)
+        update(KnowledgeArticle).where(KnowledgeArticle.id == article_id, KnowledgeArticle.public())
         .values(views=func.coalesce(KnowledgeArticle.views, 0) + 1)
         .returning(KnowledgeArticle)
     ).scalar_one_or_none()
@@ -74,7 +74,7 @@ def article_detail(article_id: int, db: Session = Depends(get_db),
     article = {
         "id": r.id, "title": r.title, "category": r.category,
         "tags": [t for t in (r.tags or "").split(",") if t],
-        "summary": r.summary, "content": r.content, "source": r.source,
+        "summary": r.summary, "content": r.content, "source": r.source, "source_url": r.source_url,
         "read_minutes": r.read_minutes, "views": r.views,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     }

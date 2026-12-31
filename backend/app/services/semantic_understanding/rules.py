@@ -122,13 +122,44 @@ def reports_opinion(text):
 
 def asks_definition(text):
     # Match the question outside a quoted term, never a quoted question.
-    if not re.search(r"(?:是什么意思|指的是什么|怎么定义|的定义是什么)(?:呢|啊|呀)?[？?。！! ]*$", text):
+    explicit_suffix = re.search(r"(?:是什么意思|指的是什么|怎么定义|的定义是什么)(?:呢|啊|呀)?[？?。！! ]*$", text)
+    # Require the question itself outside quotes, not just the named term.
+    term = r"(?:[\w· -]{2,18}|，{3,20})"
+    direct = re.fullmatch(
+        rf"\s*(?:请问|我想知道|想问一下|能解释一下)?[，, ]?(?:什么是{term}|{term}是什么)(?:呢|啊|呀)?[？?。！! ]*",
+        text)
+    if not explicit_suffix and (not direct or re.search(
+            r"你|我(?:的|们|是)|为什么|怎么|到底|关系|原因|感觉|意思是|说|问了|问道|猜|明白|记得|忘了", text)):
         return False
     return not re.search(r"他|她|别人|同事问|朋友问|问我|我问|跟我说|让我|你说|你这|凭什么|到底|不知道", text)
 
+
+def asks_method(text):
+    """Direct how-to questions that do not contain an explicit advice verb."""
+    if re.search(r"(?:都|也)(?:不|没|无)|都一样|都错|也学不会", text):
+        return False
+    # A question may follow a separate description of the problem. Allow
+    # named task subjects, but not arbitrary prefixes such as "他教我".
+    last = re.split(r"[，,。！!；;\n]", text.rstrip("。！! "))[-1].strip()
+    if re.fullmatch(
+            r"(?:请问|我想知道|想问一下)?(?:我|面试|考试|报告|论文|项目|任务|这件事)?(?:该|应该)?"
+            r"(?:(?:怎么|怎样)(?:开始|准备|停下|分清|分辨|理清|表达|婉拒|拒绝|下笔|拆分|安排|"
+            r"跟\w{1,10}约定|(?:和|跟|与)\w{1,10}和好)[\w ·-]{0,26}|"
+            r"(?:怎么|怎样)(?:跟|和|与)\w{1,8}(?:谈|沟通|商量)(?:呢|比较好)?|"
+            r"准备(?:些|点)?什么(?:呢|才好)?)[？?]*", last
+    ) and not re.search(
+            r"问我|问过|问了|问道|问的是|跟我说|别人说|他问|她问|朋友问|同事问|"
+            r"不想知道|只想倾诉|只想说说|只想吐槽|只想被听", text):
+        return True
+    return bool(re.fullmatch(
+        r"\s*(?:请问|我想知道|想问一下)?[，, ]?(?:怎么(?:练习|练|使用|做|写|记录|陪伴|安慰|缓解|应对|拒绝)"
+        r"[\w ·-]{2,26}|什么时候(?:需要|应该)(?:寻求)?(?:专业帮助|心理咨询|就医))"
+        r"(?:呢|啊|呀)?[？?。！! ]*", text))
+
+
 # A reported action can contain exactly the same verb as an imperative.
 # Mask the request cue only, keeping the original clause for event extraction.
-_ASSISTANCE = re.compile(r"帮我(?:写一句|想一句|分析|理清|润色|解决|看看|写|改|选|拟|想|找|讲|把)")
+_ASSISTANCE = re.compile(r"教我(?:怎么|怎样|如何)?|帮我(?:写一句|想一句|分析|理清|润色|解决|看看|写|改|选|拟|想|找|讲|把)")
 _HELPER = re.compile(
     r"(?:(?<![其吉])他|她|" + "|".join(_OTHER_NOUNS) + r")"
     r"(?:[\u4e00-\u9fff]{2,3}(?=正?在|一直|已经|主动|愿意|答应))?"
@@ -152,6 +183,10 @@ def mask_reported_wills(masked: str) -> str:
     # Keep a negated request for quiet out of both legacy preference scans.
     masked = re.sub(r"(?:不是|并非|并不|没有)(?:真的|要|再)?(?:想|需要)(?:自己|一个人)?(?:静一静|静静|安静)",
                     lambda m: "，" * len(m[0]), masked)
+    # "怎么做都不对" reports frustration. Mask only the apparent request,
+    # leaving a later actual question in the same turn eligible.
+    masked = re.sub(r"怎么(?=(?:做|说|问|写|安慰|回复|处理|开口|练习)(?:都不|都没|也不|也没|都错|都一样))",
+                    "，，", masked)
     parts = list(masked)
     for start, _, clause in clause_spans(masked):
         for left, right in _reported_help_spans(clause):
@@ -645,6 +680,8 @@ def analyze_local(text: str, history: list[dict] | None = None,
         intent, reason = "listen", "reported_opinion"
     elif asks_definition(masked):
         intent, reason = "seek_info", "definition_request"
+    elif asks_method(masked):
+        intent, reason = "seek_info", "method_request"
     elif _VALIDATION_RE.search(masked):
         intent, reason = "seek_validation", "validation_seeking"
     elif _REFUSE_RE.search(masked):

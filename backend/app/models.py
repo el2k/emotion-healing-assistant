@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -261,6 +262,31 @@ class KnowledgeArticle(Base):
     read_minutes = Column(Integer, default=3)
     views = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), default=_utcnow, index=True)
+
+    # Existing articles retain the public snapshot and their view counters.
+    revision = Column(Integer, nullable=False, default=1, server_default="1")
+    live_revision = Column(Integer, nullable=False, default=1, server_default="1")
+    stable_key = Column(String(80), nullable=True)
+    kind = Column(String(16), nullable=False, default="article", server_default="article")
+    pending = Column(Text, nullable=True)
+    source_url = Column(String(500), nullable=True)
+    scene = Column(Text, nullable=True)
+
+    @classmethod
+    def public(cls):
+        return (cls.live_revision > 0) & (cls.kind == "article")
+
+
+class KnowledgeRevision(Base):
+    __tablename__ = "knowledge_revisions"
+    article_id = Column(Integer, ForeignKey("knowledge_articles.id", ondelete="CASCADE"), primary_key=True)
+    number = Column(Integer, primary_key=True)
+    stable_key = Column(String(80), nullable=False)
+    payload = Column(Text, nullable=False)
+    action = Column(String(32), nullable=False)
+    actor_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow)
+    __table_args__ = (UniqueConstraint("stable_key", "number"),)
 
 
 class LLMModel(Base):

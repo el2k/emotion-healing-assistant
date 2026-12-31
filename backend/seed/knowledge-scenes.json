@@ -1,0 +1,182 @@
+[
+  {
+    "stable_key": "sleep.replay",
+    "kind": "scene",
+    "category": "睡前思绪",
+    "title": "躺下又在回放白天的对话",
+    "content": "把反复冒出来的那件事写成一句话，约一个白天有空的时间再看。今晚想起它时，提醒自己已经留了位置。",
+    "scene": {
+      "triggers": "睡前复盘,躺下就复盘,躺下就想起,晚上反复回想,睡前反复想,躺下就回想,睡前总想起,睡前回放,睡前一直想,躺下就反复想",
+      "excludes": "工作复盘,复盘会,明天,不想写,不想记,噩梦,闪回",
+      "example": "我还在想会上那句玩笑。明天午饭后再想想要不要解释。",
+      "caution": "写着更清醒或更难受就先停，不需要今晚把细节想完。"
+    },
+    "source": "NHS Every Mind Matters · Tackling your worries",
+    "source_url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/tackling-your-worries/"
+  },
+  {
+    "stable_key": "sleep.tomorrow",
+    "kind": "scene",
+    "category": "睡前思绪",
+    "title": "临睡前怕明天漏事",
+    "content": "从明天的待办里挑出最怕忘的一件，写下能做的第一步和具体时间，再把记录放到明早看得见的地方。",
+    "scene": {
+      "triggers": "盘算明天,躺下就惦记明天,睡前担心明天,睡前怕忘,睡前总怕,躺下就担心明天,睡前想着明天,睡前老想明天,躺下就想明天,晚上惦记明天,睡前想明天",
+      "excludes": "不想列,别列,不要清单,不想写,不想记,面试准备,准备面试,明天考试,噩梦",
+      "example": "明天九点打开电脑，先把报价单发给小林。",
+      "caution": "只记一件也够了。若今晚必须处理，先确认真实截止时间。"
+    },
+    "source": "NHS Every Mind Matters · Tackling your worries",
+    "source_url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/tackling-your-worries/"
+  },
+  {
+    "stable_key": "work.extra",
+    "kind": "scene",
+    "category": "职场边界",
+    "title": "临时加活时说清能接多少",
+    "content": "直接说清今天能承担的范围。若确实可以改期，再给一个可行时间，或请负责人决定哪件事可以往后排。",
+    "scene": {
+      "triggers": "临时加班,拒绝加班,推掉加班,临时加活,临时塞活,额外的活,又给我派活,又给我加活,临时派活,临时塞给我,再接一个活,婉拒加班,临时的加班,临时多接",
+      "excludes": "加班费,劳动法,仲裁,排班表,取消加班,加班申请,加班餐,主动加班,想申请加班",
+      "example": "今天得把对账做完，这份表我明早能接。如果今天就要，咱们先定一下哪件往后挪？",
+      "caution": "不必编理由或承诺做不到的时间。涉及劳动权益时需要另行核实当地规定。"
+    },
+    "source": "西澳 CCI · How to Say No Assertively，第 6 单元",
+    "source_url": "https://www.cci.health.wa.gov.au/-/media/CCI/Consumer-Modules/Assert-Yourself/Assert-Yourself---06---How-to-Say-No-Assertively.pdf"
+  },
+  {
+    "stable_key": "work.messages",
+    "kind": "scene",
+    "category": "职场边界",
+    "title": "下班后约定消息回复时间",
+    "content": "跟团队说明平时查看工作消息的时段，约好普通消息什么时候回复、紧急事项走什么渠道。",
+    "scene": {
+      "triggers": "下班后消息,下班后还要回,下班回消息,下班后回消息,下班了还发,下班后还发,下班还得回,下班后还找,下班后还在发,下班后总发,下班后的消息,非工作时间回,休息日回消息,半夜发工作消息",
+      "excludes": "值班,待命,加班费,劳动法,仲裁,家人,对象,恋人,朋友,快递,客户投诉",
+      "example": "工作群我一般看到六点，晚些的消息次日上班回。急事按团队的应急流程联系，可以吗？",
+      "caution": "先核对岗位要求和已有约定，别擅自改变紧急联络安排。"
+    },
+    "source": "UC Davis Health · How to set boundaries and why it matters for your mental health",
+    "source_url": "https://health.ucdavis.edu/blog/cultivating-health/how-to-set-boundaries-and-why-it-matters-for-your-mental-health/2024/03"
+  },
+  {
+    "stable_key": "conflict.restart",
+    "kind": "scene",
+    "category": "冲突修复",
+    "title": "争执后怎么重新开口",
+    "content": "等双方缓下来，先问对方愿不愿意找个时间谈一件具体的小事，给对方拒绝或改期的空间。",
+    "scene": {
+      "triggers": "吵完架,吵架后,吵完之后,吵完了,吵架了怎么,吵架以后,冷战后,冷战了,朋友和好,重新搭话,和朋友闹僵,闹翻了,打破冷战,朋友闹别扭",
+      "excludes": "不想和好,不再联系,不想联系,别联系,拒绝联系,拉黑,威胁,暴力,打我,跟踪,骚扰,害怕见",
+      "example": "昨天我打断了你。你愿意晚饭后聊聊那件事吗？我想先听你说完。",
+      "caution": "对方拒绝就先停。存在威胁或伤害时优先保护自己，不建议单独见面。"
+    },
+    "source": "明尼苏达大学 Crookston · Conflict Resolution",
+    "source_url": "https://crk.umn.edu/counseling-services/conflict-resolution"
+  },
+  {
+    "stable_key": "conflict.request",
+    "kind": "scene",
+    "category": "冲突修复",
+    "title": "说出不满又不指责对方",
+    "content": "挑一件看得见的事，说出自己受到的影响，再提一个对方能明确回应的请求。",
+    "scene": {
+      "triggers": "表达不满,表达我的不满,表达自己的不满,不指责,不带指责,不带责备,不想指责,说出不满,提意见不伤人,说出我的不满,表达不舒服,说出不舒服",
+      "excludes": "投诉信,差评,举报,威胁,暴力,打我,骚扰,不敢见,不想表达,拒绝沟通",
+      "example": "今天临到出门才知道改了地点，我有点慌。下次能在改好后就发条消息吗？",
+      "caution": "不替对方猜动机。遇到威胁或强迫时，先考虑安全和外部支持。"
+    },
+    "source": "爱荷华大学 · I Statements",
+    "source_url": "https://conflictmanagement.org.uiowa.edu/i-statements"
+  },
+  {
+    "stable_key": "task.start",
+    "kind": "scene",
+    "category": "任务启动",
+    "title": "任务太大时找到第一步",
+    "content": "先选一件最重要的交付物，再把开头拆到一个马上能做、做完看得见的动作。",
+    "scene": {
+      "triggers": "任务太大,任务太多,项目太大,工作量太大,任务从哪,任务拆分,拆解任务,拆分任务,开始拖延,启动任务,任务一直拖,任务无从下手,论文无从下手,项目无从下手,拖延的任务,拖延怎么开始,大任务",
+      "excludes": "游戏任务,定时任务,系统任务,任务管理器,定时器,调度器,代码,怕做不好,害怕失败,不够完美",
+      "example": "写调研报告太大了。先打开空文档，把最想回答的那个问题写成标题。",
+      "caution": "第一步还需要等别人提供材料时，可以先把缺什么写出来。"
+    },
+    "source": "西澳 CCI · Practical Strategies to Stop Procrastination",
+    "source_url": "https://www.cci.health.wa.gov.au/-/media/CCI/Mental-Health-Professionals/Procrastination/Procrastination---Information-Sheets/Procrastination-Information-Sheet---04---Practical-Strategies-to-Stop-Procrastinating.pdf"
+  },
+  {
+    "stable_key": "task.rough",
+    "kind": "scene",
+    "category": "任务启动",
+    "title": "怕做不好时先试写一版",
+    "content": "给自己五分钟做一个只供自己看的小样，时间到了再决定继续还是停下修改。",
+    "scene": {
+      "triggers": "怕做不好,怕写不好,怕做得不好,担心做不好,怕不完美,不够完美,怕做错,怕写错,完美主义拖延,怕失败不敢开始,害怕失败不敢,不敢动笔,迟迟不敢写",
+      "excludes": "已经提交,已经交了,做完了,交卷后,术后,手术,用药,驾驶,开车,操作机器,无法撤销",
+      "example": "先在草稿里写三句最粗的想法，五分钟内不用挑词，也不用发给任何人。",
+      "caution": "只适合可以修改的练习。需要复核的正式操作仍按既有流程进行。"
+    },
+    "source": "西澳 CCI · Practical Strategies to Stop Procrastination",
+    "source_url": "https://www.cci.health.wa.gov.au/-/media/CCI/Mental-Health-Professionals/Procrastination/Procrastination---Information-Sheets/Procrastination-Information-Sheet---04---Practical-Strategies-to-Stop-Procrastinating.pdf"
+  },
+  {
+    "stable_key": "exam.stuck",
+    "kind": "scene",
+    "category": "面试与考试",
+    "title": "考场紧张时先拿回答题节奏",
+    "content": "先看答题规则。允许跳题和返回时，标出卡住的题，先完成一道有把握的，再按时间回看。",
+    "scene": {
+      "triggers": "考试紧张,考试时紧张,考试一紧张,上考场就,考场上紧张,进考场就,考试脑子空白,考场上脑子,考试时脑子,考试卡住,考试就紧张,一考试就,考试临场紧张,考场紧张",
+      "excludes": "已经考完,考试结束,考完了,不能回看,不能回头,不能跳题,不许跳题,面试,路考,驾考",
+      "example": "第二题一时想不起来，先标个记号，去做会的第三题，留出回看的时间。",
+      "caution": "不能返回的考试不要跳过当前题，按本题分值和剩余时间安排。"
+    },
+    "source": "乔治城大学 · Test Anxiety",
+    "source_url": "https://studenthealth.georgetown.edu/health-issues/stress-anxiety-depression/test-anxiety/"
+  },
+  {
+    "stable_key": "interview.prepare",
+    "kind": "scene",
+    "category": "面试与考试",
+    "title": "面试准备先挑一个能证明能力的例子",
+    "content": "对照岗位要求选一项关键能力，找一次真实经历，用背景、任务、自己的行动和结果四句讲清。",
+    "scene": {
+      "triggers": "面试准备,准备面试,面试怎么准备,面试要准备,面试该准备,面试先准备,面试应该准备,面试内容,面试怎么讲,面试怎么说,面试的准备,面试前准备,面试从哪,准备明天的面试,准备明天面试,面试需要准备,去应聘,应聘前,应聘要准备,应聘怎么准备,应聘该准备",
+      "excludes": "面试结束,面试完了,面试结果,面试后,拒绝面试,取消面试,面试官怎么,我要招人,面试别人,穿什么,着装,面试地点,面试穿,面试礼仪,应聘登记表,应聘申请,工资,薪酬,体检,带什么证件",
+      "example": "店里交接常漏单。我负责改善交接，做了一张核对表，接班同事能一眼看到未处理的单子。",
+      "caution": "例子只示范结构。用自己的经历，不虚构业绩或泄露前单位信息。"
+    },
+    "source": "英国 National Careers Service · The STAR method",
+    "source_url": "https://nationalcareers.service.gov.uk/careers-advice/interview-advice/the-star-method"
+  },
+  {
+    "stable_key": "emotion.mixed",
+    "kind": "scene",
+    "category": "情绪识别",
+    "title": "分不清委屈和生气",
+    "content": "回想刚才最刺你的那一刻，分别试试用委屈和生气描述它，看哪个更贴近，也可以两个都留下。",
+    "scene": {
+      "triggers": "委屈还是生气,生气还是委屈,愤怒还是委屈,委屈还是愤怒,又委屈又气,又委屈又生气,又气又委屈,委屈和愤怒,委屈和生气,委屈跟生气,委屈又愤怒,委屈又气,委屈又生气",
+      "excludes": "怎么安慰,哄她,哄他,翻译,造句,反义词,写小说,替我判断他,分析对方",
+      "example": "努力没人看见，我有点委屈。别人没问过我就替我决定，这让我生气。",
+      "caution": "这些词只是候选，只有自己能判断贴不贴切，暂时说不清也可以。"
+    },
+    "source": "新罕布什尔大学 · Recognizing Emotions",
+    "source_url": "https://www.unh.edu/pacs/recognizing-emotions"
+  },
+  {
+    "stable_key": "emotion.entry",
+    "kind": "scene",
+    "category": "情绪识别",
+    "title": "第一次把感受写成三栏",
+    "content": "挑一个小片段，把发生的事、脑中的解释、感受分开各写一行，最后一行也可以记下身体感觉。",
+    "scene": {
+      "triggers": "三栏日记,三列日记,三栏怎么写,三栏笔记,日记第一句,想法和感受,感受和想法,情绪记录怎么写,写下自己的感受,分清想法,情绪笔记怎么写,第一次记情绪,记录心情,心情日记",
+      "excludes": "记账,日记软件,排版,写小说,代写,翻译,孩子的日记,别人的日记,不想写,不想记",
+      "example": "情境是午休时消息没回。冒出的想法是她是不是生我的气。感受是担心，肩膀有点紧。",
+      "caution": "猜测放在想法栏，不当作事实。写到不舒服可以暂停，不必记录隐私细节。"
+    },
+    "source": "项目三栏日记，参考 NHS · Thought record CBT exercise 的前三项简化改编",
+    "source_url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/thought-record/"
+  }
+]

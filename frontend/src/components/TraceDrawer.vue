@@ -51,6 +51,18 @@
                 </div>
                 <p v-if="active.error" class="tr-detail-err">⚠ {{ active.error }}</p>
                 <TraceDecision v-if="hasDecision && active.node_key === 'DIALOG_FLOW'" :nodes="data.nodes" />
+                <section v-if="knowledge" class="tr-panel tr-knowledge">
+                  <div class="tr-panel-hd">
+                    <span>{{ knowledgeLabel[knowledge.status] }}</span>
+                    <span>{{ active.input?.intent }}</span>
+                  </div>
+                  <p>{{ knowledge.reason }}</p>
+                  <div v-for="article in knowledge.articles" :key="article.id">
+                    <strong>{{ article.title }}</strong>
+                    <span v-if="article.section_title"> · {{ article.section_title }}</span>
+                    <details><summary>查看引用内容</summary>{{ article.section }}</details>
+                  </div>
+                </section>
                 <div class="tr-panel">
                   <div class="tr-panel-hd">
                     <span>{{ inputLabel(active) }}</span>
@@ -113,6 +125,11 @@ const active = ref(null)
 const detailsPane = ref(null)
 const drawer = ref(null)
 const decision = computed(() => data.value?.nodes?.find(n => n.node_key === 'DIALOG_FLOW' && n.detail?.persona))
+const knowledgeLabel = { hit: '已选参考资料', miss: '未找到合适资料', skip: '本轮不查知识库' }
+const knowledge = computed(() => {
+  const n = active.value
+  return n?.node_key === 'KNOWLEDGE_RETRIEVAL' && knowledgeLabel[n.output?.status] ? n.output : null
+})
 const hasDecision = computed(() => Boolean(decision.value))
 function selectNode(n) {
   active.value = n
@@ -239,6 +256,10 @@ async function copy(v) {
 .tr-copy { border: none; background: #f0ecff; color: #6f63b8; font-size: 10.5px; border-radius: 7px; padding: 3px 9px; cursor: pointer; }
 .tr-copy:hover { background: #e4dcf9; }
 .tr-json { margin: 0; padding: 12px; font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: #3a3545; font-family: 'Cascadia Code', Consolas, monospace; max-height: 34vh; overflow-y: auto; }
+.tr-knowledge { font-size: 13px; line-height: 1.7; color: #433b54; overflow-wrap: anywhere; }
+.tr-knowledge p, .tr-knowledge > div:not(.tr-panel-hd) { margin: 10px 12px; }
+.tr-knowledge details { white-space: pre-wrap; margin-top: 5px; }
+.tr-knowledge summary { cursor: pointer; color: #28644f; }
 .tr-json-out { color: #2f6e4f; background: #fbfefc; }
 .tr-none { padding: 16px; text-align: center; color: #b9b3c9; font-size: 12px; }
 

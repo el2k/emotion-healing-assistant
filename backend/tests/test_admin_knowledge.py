@@ -33,6 +33,13 @@ def _user_headers(client, phone="13900007777"):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
+def publish(client, headers, aid):
+    doc = client.get(f"/api/admin/knowledge/{aid}", headers=headers).json()
+    response = client.post(f"/api/admin/knowledge/{aid}/review", headers=headers,
+                           json={"action": "publish", "revision": doc["revision"]})
+    assert response.status_code == 200, response.text
+
+
 def test_knowledge_crud_and_visibility(client):
     ah = _admin_headers(client)
     uh = _user_headers(client)
@@ -54,7 +61,10 @@ def test_knowledge_crud_and_visibility(client):
     assert r.status_code == 200, r.text
     aid = r.json()["id"]
 
-    # 管理端搜索命中 + 用户端列表/详情立即可见
+    # 草稿不出现在公开详情，显式发布后才可读。
+    assert client.get(f"/api/knowledge/articles/{aid}", headers=uh).status_code == 404
+    publish(client, ah, aid)
+    # 管理端搜索命中 + 用户端列表/详情可见
     r = client.get("/api/admin/knowledge", headers=ah, params={"q": "呼吸练习补充"})
     assert r.json()["total"] == 1
     r = client.get("/api/knowledge/articles", headers=uh, params={"q": "呼吸练习补充"})
@@ -65,18 +75,22 @@ def test_knowledge_crud_and_visibility(client):
 
     # 编辑：用户端详情即时反映（聊天 RAG 同样实时读库）
     r = client.put(f"/api/admin/knowledge/{aid}", headers=ah,
-                   json={"content": "## 练习步骤\n- 改为四步呼吸法"})
+                   json={"revision": 2, "content": "## 练习步骤\n- 改为四步呼吸法"})
     assert r.status_code == 200, r.text
     r = client.get(f"/api/knowledge/articles/{aid}", headers=uh)
-    assert "四步呼吸法" in r.json()["content"]
+    assert "第二步慢呼吸" in r.json()["content"]
+    publish(client, ah, aid)
+    assert "四步呼吸法" in client.get(f"/api/knowledge/articles/{aid}", headers=uh).json()["content"]
 
     # 聊天参考检索：编辑必然命中的既有文章（4-7-8 呼吸法），检索段落立即用新内容
     r = client.get("/api/admin/knowledge", headers=ah, params={"q": "4-7-8", "page_size": 50})
     breathe_id = next(a["id"] for a in r.json()["items"] if a["title"].startswith("4-7-8"))
     r = client.put(f"/api/admin/knowledge/{breathe_id}", headers=ah,
-                   json={"content": "## 呼吸练习步骤\n- 测试标记：四步呼吸法"})
+                   json={"revision": client.get(f"/api/admin/knowledge/{breathe_id}", headers=ah).json()["revision"],
+                         "content": "## 呼吸练习步骤\n- 测试标记：四步呼吸法"})
     assert r.status_code == 200, r.text
     from app.database import SessionLocal
+    publish(client, ah, breathe_id)
     from app.services import knowledge_retrieval
     db = SessionLocal()
     try:
@@ -87,12 +101,12 @@ def test_knowledge_crud_and_visibility(client):
     finally:
         db.close()
 
-    # 删除：用户端立即 404，重复删除 404
-    r = client.delete(f"/api/admin/knowledge/{aid}", headers=ah)
+    # 已发布文章可停用，保留版本与阅读量。
+    assert client.delete(f"/api/admin/knowledge/{aid}", headers=ah).status_code == 409
+    r = client.post(f"/api/admin/knowledge/{aid}/review", headers=ah,
+                    json={"action": "disable", "revision": 4})
     assert r.status_code == 200
-    assert r.json()["remaining"] == len(ARTICLES)
     assert client.get(f"/api/knowledge/articles/{aid}", headers=uh).status_code == 404
-    assert client.delete(f"/api/admin/knowledge/{aid}", headers=ah).status_code == 404
 
 
 def test_knowledge_validation_and_permission(client):
